@@ -5,8 +5,10 @@ from __future__ import annotations
 from datetime import UTC, datetime, time
 from zoneinfo import ZoneInfo
 
+from aos.app.deciding.advisor import Advisor
 from aos.app.finance.goals import Goals, seed_goals
 from aos.app.finance.ledger import Ledger
+from aos.app.intake.deciding_commands import DecidingCommands
 from aos.app.intake.money_commands import MoneyCommands
 from aos.app.intake.router import Intake
 from aos.app.work.capture import TaskCapture
@@ -124,9 +126,7 @@ class _Goals:
     def __init__(self) -> None:
         from datetime import date
 
-        self.items = {
-            g.key: g for g in seed_goals(None, date(2026, 8, 10), date(2027, 2, 10))
-        }
+        self.items = {g.key: g for g in seed_goals(None, date(2026, 8, 10), date(2027, 2, 10))}
 
     def all(self) -> list:
         return list(self.items.values())
@@ -171,6 +171,15 @@ def build(
         projects=projects,
         tasks=tasks,
         money=_money_commands(),
+        deciding=DecidingCommands(
+            advisor=Advisor(
+                tasks=tasks,  # type: ignore[arg-type]
+                projects=projects,  # type: ignore[arg-type]
+                now=lambda: NOW,
+            ),
+            zone=KOLKATA,
+            now=lambda: NOW,
+        ),
         capture=TaskCapture(
             projects=projects,  # type: ignore[arg-type]
             tasks=tasks,  # type: ignore[arg-type]

@@ -192,9 +192,9 @@ class TestFreeSlots:
         slots = free_slots(a_day(), time(6, 0), time(23, 30))
         desk = [s for s in slots if s.attention is not Attention.AUDIO]
 
-        assert all(
-            not (s.start < time(19, 0) and s.end > time(10, 30)) for s in desk
-        ), "the office day is never offered as free time"
+        assert all(not (s.start < time(19, 0) and s.end > time(10, 30)) for s in desk), (
+            "the office day is never offered as free time"
+        )
 
     def test_the_commute_is_offered_as_audio_time(self) -> None:
         slots = free_slots(a_day(), time(6, 0), time(23, 30))
@@ -206,15 +206,25 @@ class TestFreeSlots:
 class TestPlanning:
     def test_a_plan_leaves_a_buffer(self) -> None:
         """A plan with no slack fails at the first interruption."""
-        plan = build(TODAY, [a_task(f"t{i}", minutes=60) for i in range(20)], a_day(),
-                     time(6, 0), time(23, 30))
+        plan = build(
+            TODAY,
+            [a_task(f"t{i}", minutes=60) for i in range(20)],
+            a_day(),
+            time(6, 0),
+            time(23, 30),
+        )
 
         assert plan.buffer_minutes > 0
         assert not plan.is_overcommitted
 
     def test_work_that_does_not_fit_is_dropped_and_named(self) -> None:
-        plan = build(TODAY, [a_task(f"t{i}", minutes=90) for i in range(12)], a_day(),
-                     time(6, 0), time(23, 30))
+        plan = build(
+            TODAY,
+            [a_task(f"t{i}", minutes=90) for i in range(12)],
+            a_day(),
+            time(6, 0),
+            time(23, 30),
+        )
 
         assert plan.dropped
         assert all(d.reason for d in plan.dropped), "never dropped silently"

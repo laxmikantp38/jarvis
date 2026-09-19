@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse
 
 from aos.common.timeutil import utc_now
 from aos.entrypoints.api.money_pages import register_money_pages
+from aos.entrypoints.api.plan_pages import register_plan_pages
 from aos.entrypoints.api.render import Chrome, empty, instrument, kv, page, table
 
 if TYPE_CHECKING:
@@ -266,6 +267,7 @@ def create_app(runtime: Runtime) -> FastAPI:
         )
 
     register_money_pages(app, runtime, chrome)
+    register_plan_pages(app, runtime, chrome)
     _register_placeholders(app, chrome)
     return app
 

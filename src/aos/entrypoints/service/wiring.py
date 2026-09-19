@@ -35,8 +35,10 @@ from aos.adapters.system.keyring_secrets import KeyringSecretStore
 from aos.adapters.system.settings import Settings
 from aos.adapters.system.system_clock import SystemClock
 from aos.app.content.footage_watch import FootageWatch
+from aos.app.deciding.advisor import Advisor
 from aos.app.finance.goals import Goals
 from aos.app.finance.ledger import Ledger
+from aos.app.intake.deciding_commands import DecidingCommands
 from aos.app.intake.money_commands import MoneyCommands
 from aos.app.intake.router import Intake
 from aos.app.scheduling.scheduler import Scheduler
@@ -67,6 +69,7 @@ class Runtime:
     goal_engine: Goals
     channels: list[Channel]
     notifier: ChannelNotifier
+    advisor: Advisor
     scheduler: Scheduler
     footage_watch: FootageWatch
     intake: Intake
@@ -114,6 +117,7 @@ def build(settings: Settings) -> Runtime:
     ledger = Ledger(revenue=revenue, expenses=expenses, events=events, now=utc_now)
     goal_engine = Goals(goals=goal_store, revenue=revenue, now=utc_now)
     capture = TaskCapture(projects=projects, tasks=tasks, events=events, now=utc_now)
+    advisor = Advisor(tasks=tasks, projects=projects, now=utc_now)
     channels = _channels_for(settings)
     notifier = ChannelNotifier(
         channels=channels,
@@ -138,6 +142,7 @@ def build(settings: Settings) -> Runtime:
         goal_engine=goal_engine,
         channels=channels,
         notifier=notifier,
+        advisor=advisor,
         scheduler=Scheduler(triggers, notifier, zone),
         footage_watch=FootageWatch(
             footage=footage,
@@ -154,6 +159,7 @@ def build(settings: Settings) -> Runtime:
             tasks=tasks,
             capture=capture,
             money=MoneyCommands(ledger=ledger, goals=goal_engine),
+            deciding=DecidingCommands(advisor=advisor, zone=zone, now=utc_now),
             zone=zone,
             agent_name=settings.agent_name,
             horizon_days=settings.content.horizon_days,

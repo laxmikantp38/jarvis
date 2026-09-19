@@ -110,8 +110,7 @@ class Plan:
 
     def describe(self) -> list[str]:
         lines = [
-            f"{p.start:%H:%M}  {p.candidate.title}  ({p.candidate.band})"
-            for p in self.placements
+            f"{p.start:%H:%M}  {p.candidate.title}  ({p.candidate.band})" for p in self.placements
         ]
         if self.dropped:
             lines.append("")
@@ -131,9 +130,7 @@ def free_slots(commitments: list[Commitment], day_start: time, day_end: time) ->
             slots.append(Slot(cursor, commitment.start, Attention.DEEP))
         # A commute is dead time unless it is usable, and then only for audio.
         if commitment.attention_available is not None:
-            slots.append(
-                Slot(commitment.start, commitment.end, commitment.attention_available)
-            )
+            slots.append(Slot(commitment.start, commitment.end, commitment.attention_available))
         cursor = max(cursor, commitment.end)
 
     if cursor < day_end:

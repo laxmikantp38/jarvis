@@ -23,6 +23,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -284,9 +285,28 @@ CLI = "aos.entrypoints.cli"
 SERVICE = "aos.entrypoints.service"
 
 
+def configured_environment() -> str:
+    """Which environment config.toml selects.
+
+    This must agree with what the service itself resolves, or setup migrates
+    one database while the service opens another and the first query fails on
+    a table that was never created. The flag and the variable still win, in
+    that order, so a one-off run against the other environment is possible.
+    """
+    config = ROOT / "config.toml"
+    if not config.exists():
+        return "dev"
+    try:
+        with config.open("rb") as handle:
+            value = tomllib.load(handle).get("environment")
+    except (OSError, tomllib.TOMLDecodeError):
+        return "dev"
+    return value if value in {"dev", "live"} else "dev"
+
+
 def main() -> int:
     args = build_parser().parse_args()
-    environment = args.env or os.environ.get("AOS_ENVIRONMENT") or "dev"
+    environment = args.env or os.environ.get("AOS_ENVIRONMENT") or configured_environment()
 
     if args.register_startup:
         return register_startup()

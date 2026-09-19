@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from aos.app.intake.deciding_commands import DecidingCommands
 from aos.app.intake.money_commands import MoneyCommands
 from aos.app.work.capture import TaskCapture
 from aos.domain.content.footage import FootageReserve, assess
@@ -51,6 +52,7 @@ class Intake:
     tasks: TaskRepository
     capture: TaskCapture
     money: MoneyCommands
+    deciding: DecidingCommands
     zone: ZoneInfo
     agent_name: str
     horizon_days: int
@@ -78,6 +80,11 @@ class Intake:
         """Order matters only where prefixes could overlap."""
         return [
             (_exactly("next", "what's next", "whats next"), lambda _: self._next_up()),
+            (_starting("now", "what now", "what should i do"), self.deciding.what_now),
+            (_exactly("plan", "today", "schedule"), self.deciding.plan),
+            (_exactly("replan", "rest of the day"), self.deciding.replan),
+            (_starting("why"), self.deciding.why),
+            (_exactly("stop", "drop", "cut"), self.deciding.stop),
             (_exactly("status", "how are you"), lambda _: self._status()),
             (_starting("earned", "earn", "received", "got paid"), self.money.earned),
             (_starting("spent", "paid", "bought"), self.money.spent),
@@ -111,7 +118,8 @@ class Intake:
 
     def _help(self) -> str:
         return (
-            "I understand: next, status, goal, money, tasks, task <what>, "
+            "I understand: now, now <minutes>, plan, replan, why <n>, stop, "
+            "next, status, goal, money, tasks, task <what>, "
             "done <n>, projects, footage, footage <n>, "
             "earned <amount> from <source>, spent <amount> on <what>, help."
         )

@@ -14,6 +14,8 @@ from aos.adapters.system.settings import load_settings
 from aos.app.maintenance.backup import BackupService
 from aos.common import paths
 from aos.common.timeutil import utc_now
+from aos.entrypoints.service.wiring import build
+from aos.ports.channel import InboundMessage
 
 
 def _set_secret(name: str) -> int:
@@ -72,6 +74,24 @@ def _show_config() -> int:
     return 0
 
 
+def _say(words: list[str]) -> int:
+    """Talk to the running system from a terminal.
+
+    The same path a Telegram message takes, so anything that works here works
+    from a phone (AD-6). Useful when no channel is configured yet.
+    """
+    runtime = build(load_settings())
+    message = InboundMessage(
+        channel="cli",
+        external_id="",
+        sender="operator",
+        text=" ".join(words),
+        received_at=utc_now(),
+    )
+    runtime.intake.handle(message, print)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aos", description="Operator commands.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -82,6 +102,9 @@ def main(argv: list[str] | None = None) -> int:
     forgetter = sub.add_parser("forget-secret", help="revoke a credential")
     forgetter.add_argument("name")
 
+    speaker = sub.add_parser("say", help="send a message through the intake router")
+    speaker.add_argument("words", nargs="+")
+
     sub.add_parser("config", help="show effective configuration")
     sub.add_parser("backup", help="take a backup and prune expired ones")
     sub.add_parser("restore-drill", help="prove the latest backup restores")
@@ -91,6 +114,8 @@ def main(argv: list[str] | None = None) -> int:
         return _set_secret(args.name)
     if args.command == "forget-secret":
         return _forget_secret(args.name)
+    if args.command == "say":
+        return _say(args.words)
     if args.command == "backup":
         return _backup()
     if args.command == "restore-drill":

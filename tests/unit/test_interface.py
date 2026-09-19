@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from aos.adapters.notification.channel_notifier import ChannelNotifier
 from aos.adapters.system.settings import Settings
+from aos.app.deciding.advisor import Advisor
 from aos.app.finance.goals import Goals, seed_goals
 from aos.app.finance.ledger import Ledger
 from aos.domain.content.footage import FootageReserve
@@ -113,10 +114,7 @@ class _Ledger:
 
 class _GoalStore:
     def __init__(self) -> None:
-        self.items = {
-            g.key: g
-            for g in seed_goals(None, date(2026, 8, 10), date(2027, 2, 10))
-        }
+        self.items = {g.key: g for g in seed_goals(None, date(2026, 8, 10), date(2027, 2, 10))}
 
     def all(self) -> list:
         return list(self.items.values())
@@ -160,12 +158,26 @@ class Runtime:
             revenue=revenue,  # type: ignore[arg-type]
             now=lambda: NOW,
         )
+        self.clock = _Clock()
+        self.advisor = Advisor(
+            tasks=repo,  # type: ignore[arg-type]
+            projects=self.projects,  # type: ignore[arg-type]
+            now=lambda: NOW,
+        )
         self.notifier = ChannelNotifier(
             channels=[Channel("console", real=False)],  # type: ignore[list-item]
             policy=NotificationPolicy(daily_budget=12),
             zone=KOLKATA,
             now=lambda: NOW,
         )
+
+
+class _Clock:
+    def now_utc(self) -> datetime:
+        return NOW
+
+    def now_local(self) -> datetime:
+        return NOW.astimezone(KOLKATA)
 
 
 def client(runtime: Runtime) -> TestClient:

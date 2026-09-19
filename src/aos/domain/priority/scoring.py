@@ -190,7 +190,7 @@ def score(inputs: Inputs, weights: dict[Factor, Decimal] | None = None) -> Score
         )
 
     raw = sum((c.contribution for c in contributions), Decimal(0))
-    normalised = _normalise(raw, weights)
+    normalised = _normalise(raw, contributions)
 
     floored = False
     if inputs.affects_live_users and normalised < LIVE_HARM_FLOOR:
@@ -215,19 +215,26 @@ def band_for(value: Decimal) -> Band:
     return Band.P4
 
 
-def _normalise(raw: Decimal, weights: dict[Factor, Decimal]) -> Decimal:
+def _normalise(raw: Decimal, contributions: list[Contribution]) -> Decimal:
     """Map the achievable range onto 0..1.
 
     Dividing by a fixed constant put a task with nothing going for it at 0.5,
     which made "no merit" look like "middling". The range is derived from the
     weights instead, so the bottom of the scale is genuinely the bottom.
+
+    The range uses *effective* weights, after the estimate discount. Using the
+    full weights meant a task where nothing had been measured could never rise
+    out of the bottom band however good it was, because half its possible
+    score had been discounted away while the denominator kept it. Every real
+    task starts out entirely unmeasured, so in practice the whole scale
+    collapsed into one band.
     """
     best = sum(
-        (weight for factor, weight in weights.items() if not factor.is_a_penalty),
+        (c.effective_weight for c in contributions if not c.factor.is_a_penalty),
         Decimal(0),
     )
     worst = sum(
-        (weight for factor, weight in weights.items() if factor.is_a_penalty),
+        (c.effective_weight for c in contributions if c.factor.is_a_penalty),
         Decimal(0),
     )
     span = best + worst

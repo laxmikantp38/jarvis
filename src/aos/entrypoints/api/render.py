@@ -80,6 +80,8 @@ footer{margin-top:28px;padding-top:12px;border-top:1px solid var(--rule-soft);
 
 SECTIONS: list[tuple[str, str]] = [
     ("/", "Dashboard"),
+    ("/today", "Today"),
+    ("/ranking", "Ranking"),
     ("/agent", "Agent"),
     ("/tasks", "Tasks"),
     ("/schedule", "Schedule"),
