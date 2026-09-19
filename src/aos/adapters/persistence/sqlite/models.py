@@ -193,3 +193,4 @@ class ActionRow(Base):
     not_landed: Mapped[str] = mapped_column(Text, default="")
     error: Mapped[str] = mapped_column(Text, default="")
     stage: Mapped[str] = mapped_column(String(32), default="")
+    contained: Mapped[str] = mapped_column(Text, default="")

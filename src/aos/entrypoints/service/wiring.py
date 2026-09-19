@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 from aos.adapters.channel.stub import StubChannel
 from aos.adapters.channel.telegram_channel import TelegramChannel
 from aos.adapters.execution.filesystem import ListFiles, ReadFile
+from aos.adapters.execution.work_tools import CreateTask
 from aos.adapters.notification.channel_notifier import ChannelNotifier
 from aos.adapters.persistence.sqlite.content_repository import (
     SqliteDailyCheckLog,
@@ -131,7 +132,7 @@ def build(settings: Settings) -> Runtime:
     roots = (paths.project_root().resolve(),)
     executor = Executor(
         registry=build_registry(),
-        tools={t.name: t for t in (ReadFile(roots), ListFiles(roots))},
+        tools={t.name: t for t in (ReadFile(roots), ListFiles(roots), CreateTask(capture))},
         approvals=SqliteApprovalRepository(sessions),
         actions=SqliteActionLog(sessions),
         now=utc_now,

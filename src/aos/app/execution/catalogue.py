@@ -30,6 +30,7 @@ MVP_TOOLS: tuple[ToolSpec, ...] = (
         inputs=("path",),
         outputs=("entries",),
         idempotent=True,
+        reads_untrusted_content=False,
     ),
     ToolSpec(
         name="repo.read",
@@ -77,6 +78,7 @@ MVP_TOOLS: tuple[ToolSpec, ...] = (
         side_effects="adds a row and an event, both reversible",
         level=Level.SAFE,
         inputs=("project", "title"),
+        reads_untrusted_content=False,
     ),
     ToolSpec(
         name="repo.issue",

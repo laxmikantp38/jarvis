@@ -18,6 +18,7 @@ from uuid import uuid4
 
 from aos.domain.execution.action import Action, Result
 from aos.domain.execution.approval import ApprovalError, Channel, Outcome, Request
+from aos.domain.execution.containment import contain
 from aos.domain.execution.permission import Level
 from aos.domain.execution.registry import Registry, ToolDisabled, UnregisteredTool
 from aos.ports.execution import ActionLog, ApprovalRepository, Tool, ToolResult
@@ -171,7 +172,30 @@ class Executor:
                 ok=False, error=f"{type(failure).__name__}: {failure}", stage="invoke"
             )
 
-        return self._record(attempt, outcome)
+        return self._record(attempt, self._contained(attempt.tool, outcome))
+
+    def _contained(self, tool_name: str, outcome: ToolResult) -> ToolResult:
+        """Note anything in the output that is trying to give orders (AD-13).
+
+        Recorded on the action rather than blocked. The permission model is
+        what actually stops a hostile README from doing damage; this makes the
+        attempt visible instead of silent.
+        """
+        if not outcome.ok or not self.registry.get(tool_name).reads_untrusted_content:
+            return outcome
+
+        # One entry per passage, not per output key, so the count in the
+        # summary is the count in the log.
+        attempts = [
+            f"{tool_name}:{key}: {passage}"
+            for key, value in outcome.outputs.items()
+            for passage in contain(f"{tool_name}:{key}", value).suspicions
+        ]
+        if not attempts:
+            return outcome
+
+        log.warning("%s returned instruction-shaped content: %s", tool_name, attempts)
+        return replace(outcome, contained=tuple(attempts))
 
     def _record(self, attempt: _Attempt, outcome: ToolResult) -> Action:
         approval = attempt.approval
@@ -191,6 +215,7 @@ class Executor:
             not_landed=outcome.not_landed,
             error=outcome.error,
             stage=outcome.stage,
+            contained=outcome.contained,
         )
         self.actions.append(action)
         return action

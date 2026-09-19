@@ -46,6 +46,14 @@ class Action:
     stage: str = ""
     """Where it stopped, so the answer is not just "it broke"."""
 
+    contained: tuple[str, ...] = ()
+    """Content that tried to give instructions (AD-13).
+
+    Kept apart from `not_landed` on purpose. A file full of prompt injection
+    was still read successfully - the read did not partly fail, and calling it
+    partial would make "partial" mean nothing.
+    """
+
     def __post_init__(self) -> None:
         if self.result is Result.PARTIAL and not (self.landed or self.not_landed):
             msg = "a partial result that names nothing is indistinguishable from a lie"
@@ -63,9 +71,19 @@ class Action:
         """Deliberately narrow. Partial is not success."""
         return self.result is Result.SUCCEEDED
 
+    @property
+    def carried_an_injection_attempt(self) -> bool:
+        return bool(self.contained)
+
     def describe(self) -> str:
         if self.result is Result.SUCCEEDED:
-            return f"{self.tool}: done ({self.duration_ms} ms)"
+            note = (
+                f" - content tried to give instructions, treated as data "
+                f"({len(self.contained)} passage(s))"
+                if self.contained
+                else ""
+            )
+            return f"{self.tool}: done ({self.duration_ms} ms){note}"
         if self.result is Result.PARTIAL:
             return (
                 f"{self.tool}: partly done. "

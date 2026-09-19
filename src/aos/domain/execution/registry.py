@@ -36,6 +36,15 @@ class ToolSpec:
     idempotent: bool = False
     """When false, the executor must duplicate-guard it instead (FR-45)."""
 
+    reads_untrusted_content: bool = True
+    """Whether its output came from somewhere the user does not control.
+
+    Defaults to true for the same reason the permission level defaults to L2:
+    a tool nobody thought about is assumed to be reading something hostile,
+    not assumed to be safe. Only set this false where the output is generated
+    by this system itself.
+    """
+
     def __post_init__(self) -> None:
         if not self.name:
             msg = "a tool without a name cannot be looked up"

@@ -98,6 +98,7 @@ class SqliteActionLog:
                     not_landed=_joined(action.not_landed),
                     error=action.error,
                     stage=action.stage,
+                    contained=_joined(action.contained),
                 )
             )
 
@@ -154,4 +155,5 @@ def _to_action(row: ActionRow) -> Action:
         not_landed=_split(row.not_landed),
         error=row.error,
         stage=row.stage,
+        contained=_split(row.contained),
     )

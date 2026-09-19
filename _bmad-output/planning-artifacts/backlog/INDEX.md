@@ -20,11 +20,11 @@
 |---|---|---|---|---|
 | **R1 — Survive and measure** | 1–3 | 21 | **21** | **Complete** |
 | ⏸ Stop and earn | — | — | — | ~4 months, no build |
-| R2 — Leverage | 4–6 | 25 | **8** | **Pulled forward — Epic 4 done** |
+| R2 — Leverage | 4–6 | 25 | **15** | **Pulled forward — Epic 4 done, Epic 5 safety core done** |
 | R3 — Judgement and reach | 7–9 | 20 | 0 | Later |
 | R4 — The office floor | 10 | 7 | 0 | Later |
 
-**Next action:** Epic 5 — it does work when I ask. Story 5.1, refuse anything not in the registry.
+**Next action:** Epic 5 stories 5.5–5.7 and 5.12 — the repository and web tools. **Blocked:** needs the Ghumr repo location and `gh auth login`.
 
 **Epics 1, 2, 3 and 4 are complete.** R2 was pulled forward from month 7 because the system is in daily use now and the ordering question — what to do next — was the live pain.
 
@@ -117,18 +117,18 @@ A realistic daily plan that respects fixed commitments and leaves buffer, and on
 Executes approved work — nothing above a safe local draft without approval, everything audited.
 **Covers:** FR-34–FR-41, FR-45, FR-76–FR-79, FR-90–FR-92
 
-| | Story | Status |
-|---|---|---|
-| 5.1 | Refuse anything not in the registry | ⚪ |
-| 5.2 | Ask before you act | ⚪ |
-| 5.3 | Approve from wherever I am | ⚪ |
-| 5.4 | Never act twice | ⚪ |
+| | Story | Status | Notes |
+|---|---|---|---|
+| 5.1 | Refuse anything not in the registry | ✅ | Registry fails closed; unregistered and disabled both refused |
+| 5.2 | Ask before you act | ✅ | Default L2; prompt names action, target and what cannot be undone |
+| 5.3 | Approve from wherever I am | ✅ | Any channel, except L3 - local UI only, enforced on the real channel |
+| 5.4 | Never act twice | ✅ | Fingerprint guard; approvals spent on use, expiry from the clock |
 | 5.5 | Read my repositories | ⚪ |
 | 5.6 | Draft and file, but don't push | ⚪ |
 | 5.7 | Work with my files and the web | ⚪ |
-| 5.8 | Treat what you read as data, not orders | ⚪ |
-| 5.9 | Tell me the truth when it fails | ⚪ |
-| 5.10 | Show me everything you did and who approved it | ⚪ |
+| 5.8 | Treat what you read as data, not orders | ✅ | Tool output wrapped and fenced; attempts recorded, not silent |
+| 5.9 | Tell me the truth when it fails | ✅ | Partial names both halves; a failure must say what failed |
+| 5.10 | Show me everything you did and who approved it | ✅ | action_record append-only at the database, verified live |
 | 5.11 | Show me who's working | ⚪ |
 | 5.12 | Know what's wrong with Railzy | ⚪ |
 

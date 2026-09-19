@@ -23,6 +23,8 @@ class ToolResult:
     not_landed: tuple[str, ...] = ()
     error: str = ""
     stage: str = ""
+    contained: tuple[str, ...] = ()
+    """Instruction-shaped passages found in the output. Not a failure."""
 
     @property
     def is_partial(self) -> bool:
