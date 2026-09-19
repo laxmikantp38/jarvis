@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse
 from aos.common.timeutil import utc_now
 from aos.domain.context.mode import suppressed_in
 from aos.entrypoints.api.agent_pages import register_agent_pages
+from aos.entrypoints.api.content_pages import register_content_pages
 from aos.entrypoints.api.judgement_pages import register_judgement_pages
 from aos.entrypoints.api.money_pages import register_money_pages
 from aos.entrypoints.api.plan_pages import register_plan_pages
@@ -280,4 +281,5 @@ def create_app(runtime: Runtime) -> FastAPI:
     register_plan_pages(app, runtime, chrome)
     register_agent_pages(app, runtime, chrome)
     register_judgement_pages(app, runtime, chrome)
+    register_content_pages(app, runtime, chrome)
     return app

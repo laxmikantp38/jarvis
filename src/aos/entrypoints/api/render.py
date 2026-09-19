@@ -85,6 +85,7 @@ SECTIONS: list[tuple[str, str]] = [
     ("/agent", "Agent"),
     ("/tasks", "Tasks"),
     ("/schedule", "Schedule"),
+    ("/content", "Content"),
     ("/projects", "Projects"),
     ("/goals", "Goals"),
     ("/revenue", "Revenue"),

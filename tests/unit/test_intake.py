@@ -13,6 +13,7 @@ from aos.app.execution.executor import Executor
 from aos.app.finance.goals import Goals, seed_goals
 from aos.app.finance.ledger import Ledger
 from aos.app.intake.commute_commands import CommuteCommands
+from aos.app.intake.content_commands import ContentCommands
 from aos.app.intake.deciding_commands import DecidingCommands
 from aos.app.intake.execution_commands import ExecutionCommands
 from aos.app.intake.judgement_commands import JudgementCommands
@@ -152,6 +153,25 @@ class _Goals:
         return []
 
 
+class _Content:
+    def __init__(self) -> None:
+        self.items: list = []
+
+    def save(self, item: object) -> None:
+        self.items.append(item)
+
+    def get(self, item_id: str) -> None:
+        return None
+
+    def all(self) -> list:
+        return list(self.items)
+
+    def record(self, reading: object) -> None: ...
+
+    def readings(self) -> list:
+        return []
+
+
 class _Decisions:
     def __init__(self) -> None:
         self.items: list = []
@@ -270,6 +290,12 @@ def build(
                 projects=projects,  # type: ignore[arg-type]
                 now=lambda: NOW,
             ),
+            zone=KOLKATA,
+            now=lambda: NOW,
+        ),
+        reels=ContentCommands(
+            content=_Content(),  # type: ignore[arg-type]
+            footage=footage,
             zone=KOLKATA,
             now=lambda: NOW,
         ),

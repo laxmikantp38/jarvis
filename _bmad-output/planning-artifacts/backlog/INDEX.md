@@ -21,10 +21,10 @@
 | **R1 — Survive and measure** | 1–3 | 21 | **21** | **Complete** |
 | ⏸ Stop and earn | — | — | — | ~4 months, no build |
 | R2 — Leverage | 4–6 | 25 | **19** | **Epic 4 done · Epic 5 safety core done · Epic 6 all but speech I/O** |
-| R3 — Judgement and reach | 7–9 | 20 | **6** | **Epic 7 mostly done** |
+| R3 — Judgement and reach | 7–9 | 20 | **10** | **Epic 7 and 9 mostly done; Epic 8 untouched** |
 | R4 — The office floor | 10 | 7 | 0 | Later |
 
-**Next action:** Epic 9 (the reel ships itself) or Epic 10 (the office floor). **Blocked and waiting on you:** Epic 5 stories 5.5–5.7 and 5.12 need the Ghumr repo location and `gh auth login`; Epic 6 story 6.1 needs a microphone and TTS on the phone rather than this host.
+**Next action:** Epic 10 (the office floor) — the isometric UI as the agent surface. **Blocked and waiting on you:** Epic 5 stories 5.5–5.7 and 5.12 need the Ghumr repo location and `gh auth login`; Epic 6 story 6.1 needs a microphone and TTS on the phone rather than this host.
 
 **Epics 1, 2, 3 and 4 are complete.** R2 was pulled forward from month 7 because the system is in daily use now and the ordering question — what to do next — was the live pain.
 
@@ -187,13 +187,13 @@ WhatsApp nudges, a ringing wake-up call, and a phone view of the latest encrypte
 Content calendar, per-platform generation, shipping reduced to a single approval.
 **Covers:** FR-51, FR-52, FR-53, FR-55, FR-56 *(FR-54's warning already ships in Story 1.7)*
 
-| | Story | Status |
-|---|---|---|
-| 9.1 | Track every piece of content through its lifecycle | ⚪ |
-| 9.2 | Show me the calendar and what's missing | ⚪ |
-| 9.3 | Draft titles, hooks, descriptions, tags and captions per platform | ⚪ |
-| 9.4 | Reduce shipping to one approval | ⚪ |
-| 9.5 | Learn what actually performs | ⚪ |
+| | Story | Status | Notes |
+|---|---|---|---|
+| 9.1 | Track every piece of content through its lifecycle | ✅ | Idea captured in four words; everything after it optional |
+| 9.2 | Show me the calendar and what's missing | ✅ | Seven-day calendar; days with nothing ready are named with a reason |
+| 9.3 | Draft titles, hooks, descriptions, tags and captions per platform | 🟡 | Copy is stored and gaps flagged per platform; generation needs a model |
+| 9.4 | Reduce shipping to one approval | ✅ | One bundle with every platform's copy, marked NOT READY when short |
+| 9.5 | Learn what actually performs | ✅ | Manual entry; patterns cite sample size and read provisional under 5 |
 
 ---
 

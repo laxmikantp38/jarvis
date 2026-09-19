@@ -170,6 +170,7 @@ class Runtime:
             now=lambda: NOW,
         )
         self.clock = _Clock()
+        self.reels = _Content()
         self.decisions = _Judgements()
         self.experiments = _Judgements()
         self.modes = Modes(
@@ -205,6 +206,21 @@ class Runtime:
             zone=KOLKATA,
             now=lambda: NOW,
         )
+
+
+class _Content:
+    def all(self) -> list:
+        return []
+
+    def get(self, item_id: str) -> None:
+        return None
+
+    def save(self, item: object) -> None: ...
+
+    def record(self, reading: object) -> None: ...
+
+    def readings(self) -> list:
+        return []
 
 
 class _Judgements:

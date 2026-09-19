@@ -15,6 +15,7 @@ from aos.adapters.channel.telegram_channel import TelegramChannel
 from aos.adapters.execution.filesystem import ListFiles, ReadFile
 from aos.adapters.execution.work_tools import CreateTask
 from aos.adapters.notification.channel_notifier import ChannelNotifier
+from aos.adapters.persistence.sqlite.content_pipeline_repository import SqliteContentRepository
 from aos.adapters.persistence.sqlite.content_repository import (
     SqliteDailyCheckLog,
     SqliteFootageRepository,
@@ -53,6 +54,7 @@ from aos.app.execution.executor import Executor
 from aos.app.finance.goals import Goals
 from aos.app.finance.ledger import Ledger
 from aos.app.intake.commute_commands import CommuteCommands
+from aos.app.intake.content_commands import ContentCommands
 from aos.app.intake.deciding_commands import DecidingCommands
 from aos.app.intake.execution_commands import ExecutionCommands
 from aos.app.intake.judgement_commands import JudgementCommands
@@ -90,6 +92,7 @@ class Runtime:
     advisor: Advisor
     modes: Modes
     briefing: CommuteBriefing
+    reels: SqliteContentRepository
     decisions: SqliteDecisionRepository
     experiments: SqliteExperimentRepository
     review: WeeklyReview
@@ -143,6 +146,7 @@ def build(settings: Settings) -> Runtime:
     capture = TaskCapture(projects=projects, tasks=tasks, events=events, now=utc_now)
     advisor = Advisor(tasks=tasks, projects=projects, now=utc_now)
     modes = Modes(facts=facts, zone=zone, now=utc_now)
+    reels = SqliteContentRepository(sessions)
     decisions = SqliteDecisionRepository(sessions)
     experiments = SqliteExperimentRepository(sessions)
     review = WeeklyReview(
@@ -193,6 +197,7 @@ def build(settings: Settings) -> Runtime:
         advisor=advisor,
         modes=modes,
         briefing=briefing,
+        reels=reels,
         decisions=decisions,
         experiments=experiments,
         review=review,
@@ -216,6 +221,7 @@ def build(settings: Settings) -> Runtime:
             deciding=DecidingCommands(advisor=advisor, zone=zone, now=utc_now),
             execution=ExecutionCommands(executor=executor, zone=zone, now=utc_now),
             commute=CommuteCommands(modes=modes, briefing=briefing),
+            reels=ContentCommands(content=reels, footage=footage, zone=zone, now=utc_now),
             judgement=JudgementCommands(
                 decisions=decisions, experiments=experiments, zone=zone, now=utc_now
             ),

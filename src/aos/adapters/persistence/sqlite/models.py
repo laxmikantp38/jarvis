@@ -234,3 +234,53 @@ class ExperimentRow(Base):
     conclusion: Mapped[str | None] = mapped_column(String(20), nullable=True)
     learned: Mapped[str] = mapped_column(Text, default="")
     decision_id: Mapped[str] = mapped_column(String(36), default="")
+
+
+class ContentItemRow(Base):
+    __tablename__ = "content_item"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    idea: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    stage: Mapped[str] = mapped_column(String(16), default="idea")
+    content_format: Mapped[str] = mapped_column(String(16), default="talking head")
+    concept: Mapped[str] = mapped_column(Text, default="")
+    footage_ref: Mapped[str] = mapped_column(String(200), default="")
+    thumbnail_idea: Mapped[str] = mapped_column(Text, default="")
+    publish_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    platforms: Mapped[str] = mapped_column(String(120), default="")
+    learnings: Mapped[str] = mapped_column(Text, default="")
+
+
+class ContentCopyRow(Base):
+    """One row per platform per item. The primary key is the invariant."""
+
+    __tablename__ = "content_copy"
+
+    item_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("content_item.id"), primary_key=True
+    )
+    platform: Mapped[str] = mapped_column(String(16), primary_key=True)
+    title: Mapped[str] = mapped_column(Text, default="")
+    hook: Mapped[str] = mapped_column(Text, default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    tags: Mapped[str] = mapped_column(Text, default="")
+    caption: Mapped[str] = mapped_column(Text, default="")
+
+
+class ContentPerformanceRow(Base):
+    __tablename__ = "content_performance"
+
+    item_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("content_item.id"), primary_key=True
+    )
+    platform: Mapped[str] = mapped_column(String(16), primary_key=True)
+    measured_on: Mapped[date] = mapped_column(Date)
+    views: Mapped[int] = mapped_column(Integer, default=0)
+    watch_seconds: Mapped[int] = mapped_column(Integer, default=0)
+    likes: Mapped[int] = mapped_column(Integer, default=0)
+    comments: Mapped[int] = mapped_column(Integer, default=0)
+    shares: Mapped[int] = mapped_column(Integer, default=0)
+    saves: Mapped[int] = mapped_column(Integer, default=0)
+    followers_gained: Mapped[int] = mapped_column(Integer, default=0)
+    revenue_paise: Mapped[int] = mapped_column(BigInteger, default=0)

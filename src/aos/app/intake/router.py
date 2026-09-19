@@ -15,6 +15,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from aos.app.intake.commute_commands import CommuteCommands
+from aos.app.intake.content_commands import ContentCommands
 from aos.app.intake.deciding_commands import DecidingCommands
 from aos.app.intake.execution_commands import ExecutionCommands
 from aos.app.intake.judgement_commands import JudgementCommands
@@ -60,6 +61,7 @@ class Intake:
     execution: ExecutionCommands
     commute: CommuteCommands
     judgement: JudgementCommands
+    reels: ContentCommands
     review: WeeklyReview
     zone: ZoneInfo
     agent_name: str
@@ -108,6 +110,17 @@ class Intake:
             (_starting("done"), lambda raw: self._complete(_after("done", raw))),
             (_exactly("projects"), lambda _: self._projects()),
             (_starting("footage"), lambda raw: self._footage(raw.lower())),
+            (_starting("idea", "reel"), self.reels.idea),
+            (_exactly("ideas", "reels"), self.reels.ideas),
+            # Bare "schedule" is the day plan, matched above. With an argument
+            # it is a publish date.
+            (_starting("schedule"), self.reels.schedule),
+            (_exactly("calendar", "content"), self.reels.calendar),
+            (_exactly("supply", "footage gap"), self.reels.supply),
+            (_starting("write"), self.reels.write),
+            (_starting("bundle", "publish"), self.reels.bundle),
+            (_starting("measured", "measure"), self.reels.measured),
+            (_exactly("patterns", "what works"), self.reels.patterns),
             (_starting("decide", "decided", "decision"), self.judgement.decide),
             (_exactly("decisions"), self.judgement.decisions_list),
             (_starting("experiment", "try"), self.judgement.experiment),
@@ -163,6 +176,9 @@ class Intake:
         return (
             "I understand: now, now <minutes>, plan, replan, why <n>, stop, "
             "brief, mode, mode <name>, shape, review, "
+            "idea <what>, ideas, schedule <id> <day>, calendar, supply, "
+            "write <id> <platform> <title> | <hook>, bundle <id>, "
+            "measured <id> <platform> <views> <followers>, patterns, "
             "decide <what> because <why>, decisions, why did we <thing>, "
             "experiment <what> <n> to <n>, experiments, conclude <id> <n> <learned>, "
             "tools, waiting, approve <id>, deny <id>, history, why did you <id>, "
