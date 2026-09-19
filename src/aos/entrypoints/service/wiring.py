@@ -12,12 +12,17 @@ from zoneinfo import ZoneInfo
 
 from aos.adapters.channel.stub import StubChannel
 from aos.adapters.channel.telegram_channel import TelegramChannel
+from aos.adapters.execution.filesystem import ListFiles, ReadFile
 from aos.adapters.notification.channel_notifier import ChannelNotifier
 from aos.adapters.persistence.sqlite.content_repository import (
     SqliteDailyCheckLog,
     SqliteFootageRepository,
 )
 from aos.adapters.persistence.sqlite.engine import create_sqlite_engine, session_factory
+from aos.adapters.persistence.sqlite.execution_repository import (
+    SqliteActionLog,
+    SqliteApprovalRepository,
+)
 from aos.adapters.persistence.sqlite.finance_repository import (
     SqliteExpenseRepository,
     SqliteGoalRepository,
@@ -36,9 +41,12 @@ from aos.adapters.system.settings import Settings
 from aos.adapters.system.system_clock import SystemClock
 from aos.app.content.footage_watch import FootageWatch
 from aos.app.deciding.advisor import Advisor
+from aos.app.execution.catalogue import build_registry
+from aos.app.execution.executor import Executor
 from aos.app.finance.goals import Goals
 from aos.app.finance.ledger import Ledger
 from aos.app.intake.deciding_commands import DecidingCommands
+from aos.app.intake.execution_commands import ExecutionCommands
 from aos.app.intake.money_commands import MoneyCommands
 from aos.app.intake.router import Intake
 from aos.app.scheduling.scheduler import Scheduler
@@ -70,6 +78,7 @@ class Runtime:
     channels: list[Channel]
     notifier: ChannelNotifier
     advisor: Advisor
+    executor: Executor
     scheduler: Scheduler
     footage_watch: FootageWatch
     intake: Intake
@@ -118,6 +127,15 @@ def build(settings: Settings) -> Runtime:
     goal_engine = Goals(goals=goal_store, revenue=revenue, now=utc_now)
     capture = TaskCapture(projects=projects, tasks=tasks, events=events, now=utc_now)
     advisor = Advisor(tasks=tasks, projects=projects, now=utc_now)
+    # Confined to the project itself until he says which other trees are fair game.
+    roots = (paths.project_root().resolve(),)
+    executor = Executor(
+        registry=build_registry(),
+        tools={t.name: t for t in (ReadFile(roots), ListFiles(roots))},
+        approvals=SqliteApprovalRepository(sessions),
+        actions=SqliteActionLog(sessions),
+        now=utc_now,
+    )
     channels = _channels_for(settings)
     notifier = ChannelNotifier(
         channels=channels,
@@ -143,6 +161,7 @@ def build(settings: Settings) -> Runtime:
         channels=channels,
         notifier=notifier,
         advisor=advisor,
+        executor=executor,
         scheduler=Scheduler(triggers, notifier, zone),
         footage_watch=FootageWatch(
             footage=footage,
@@ -160,6 +179,7 @@ def build(settings: Settings) -> Runtime:
             capture=capture,
             money=MoneyCommands(ledger=ledger, goals=goal_engine),
             deciding=DecidingCommands(advisor=advisor, zone=zone, now=utc_now),
+            execution=ExecutionCommands(executor=executor, zone=zone, now=utc_now),
             zone=zone,
             agent_name=settings.agent_name,
             horizon_days=settings.content.horizon_days,

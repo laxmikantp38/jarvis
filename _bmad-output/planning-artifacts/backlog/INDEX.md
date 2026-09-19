@@ -18,15 +18,15 @@
 
 | Release | Epics | Stories | Done | Status |
 |---|---|---|---|---|
-| **R1 — Survive and measure** | 1–3 | 21 | **14** | **Build now** |
+| **R1 — Survive and measure** | 1–3 | 21 | **21** | **Complete** |
 | ⏸ Stop and earn | — | — | — | ~4 months, no build |
-| R2 — Leverage | 4–6 | 25 | 0 | Month 7+ |
+| R2 — Leverage | 4–6 | 25 | **8** | **Pulled forward — Epic 4 done** |
 | R3 — Judgement and reach | 7–9 | 20 | 0 | Later |
 | R4 — The office floor | 10 | 7 | 0 | Later |
 
-**Next action:** Epic 3 — the money. Story 3.1, log an earning in seconds.
+**Next action:** Epic 5 — it does work when I ask. Story 5.1, refuse anything not in the registry.
 
-**Epics 1 and 2 are complete.**
+**Epics 1, 2, 3 and 4 are complete.** R2 was pulled forward from month 7 because the system is in daily use now and the ordering question — what to do next — was the live pain.
 
 **Epic 1 is complete.** The system wakes him, nudges on his real routine, says what it missed, spends attention deliberately, and warns about footage while there is still a day to act in.
 
@@ -76,13 +76,13 @@ Log an earning or expense in seconds; see required pace, trajectory, gap and net
 
 | | Story | Status | Notes |
 |---|---|---|---|
-| 3.1 | Log an earning in seconds | ⬜ | ≤3 inputs, inferred stream, integer minor units |
-| 3.2 | Log an expense the same way | ⬜ | Categories, project attribution, recurrence auto-generates |
-| 3.3 | Set any goal, not just a money one | ⬜ | **Deleting every goal must leave a working system** |
-| 3.4 | See required pace and where I actually am | ⬜ | `insufficient_history` below 14 days; Actual only in trajectory |
-| 3.5 | Tell me when it doesn't add up | ⬜ | Names what must change; raised at most weekly |
-| 3.6 | Show me net, not just gross | ⬜ | Per-project profitability, bleed flagged, cancel candidates |
-| 3.7 | Propose the split once there's evidence | ⬜ | Proposal only, never auto-applied. Review 2026-09-07 |
+| 3.1 | Log an earning in seconds | ✅ | ≤3 inputs, inferred stream, integer paise |
+| 3.2 | Log an expense the same way | ✅ | Categories, project attribution, recurrence auto-generates |
+| 3.3 | Set any goal, not just a money one | ✅ | Deleting every goal leaves a working system |
+| 3.4 | See required pace and where I actually am | ✅ | `insufficient_history` below 14 days; Actual only in trajectory |
+| 3.5 | Tell me when it doesn't add up | ✅ | Names what must change; raised at most weekly |
+| 3.6 | Show me net, not just gross | ✅ | Per-project profitability, bleed flagged, cancel candidates |
+| 3.7 | Propose the split once there's evidence | ✅ | Proposal only, never auto-applied |
 
 ---
 
@@ -101,16 +101,16 @@ Log an earning or expense in seconds; see required pace, trajectory, gap and net
 A realistic daily plan that respects fixed commitments and leaves buffer, and one answer with reasoning whenever asked.
 **Covers:** FR-1, FR-2, FR-12–FR-24
 
-| | Story | Status |
-|---|---|---|
-| 4.1 | Score every task against my goals | ⚪ |
-| 4.2 | Sort my backlog into do-now, this-week, scheduled and delete | ⚪ |
-| 4.3 | Build me a realistic day | ⚪ |
-| 4.4 | Protect the time that never gets protected | ⚪ |
-| 4.5 | Ask what to do right now | ⚪ |
-| 4.6 | Tell me when I'm about to waste an evening | ⚪ |
-| 4.7 | Replan when the day breaks | ⚪ |
-| 4.8 | Explain any ranking | ⚪ |
+| | Story | Status | Notes |
+|---|---|---|---|
+| 4.1 | Score every task against my goals | ✅ | Nine factors, estimates at half weight, full breakdown kept |
+| 4.2 | Sort my backlog into do-now, this-week, scheduled and delete | ✅ | Bands are thresholds; nothing claims live-user harm unprompted |
+| 4.3 | Build me a realistic day | ✅ | Real Tue–Sat week, 20% buffer, estimates never compressed |
+| 4.4 | Protect the time that never gets protected | ✅ | Protected blocks placed before score ordering |
+| 4.5 | Ask what to do right now | ✅ | `now`, `now 20` — one answer, or an honest "nothing" |
+| 4.6 | Tell me when I'm about to waste an evening | ✅ | Band gap only, said once, ends "Your call." |
+| 4.7 | Replan when the day breaks | ✅ | `replan` from the current moment, names what the day cost |
+| 4.8 | Explain any ranking | ✅ | `why <n>`, /ranking — arithmetic and which inputs are guesses |
 
 ## Epic 5: It does work when I ask
 

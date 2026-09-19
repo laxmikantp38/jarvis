@@ -15,6 +15,7 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
 from aos.common.timeutil import utc_now
+from aos.entrypoints.api.agent_pages import register_agent_pages
 from aos.entrypoints.api.money_pages import register_money_pages
 from aos.entrypoints.api.plan_pages import register_plan_pages
 from aos.entrypoints.api.render import Chrome, empty, instrument, kv, page, table
@@ -268,6 +269,7 @@ def create_app(runtime: Runtime) -> FastAPI:
 
     register_money_pages(app, runtime, chrome)
     register_plan_pages(app, runtime, chrome)
+    register_agent_pages(app, runtime, chrome)
     _register_placeholders(app, chrome)
     return app
 
@@ -279,7 +281,6 @@ def _register_placeholders(app: FastAPI, chrome: Callable[[], Chrome]) -> None:
     it to life rather than showing an empty chart.
     """
     pending = {
-        "/agent": ("Agent", "Who is working, and what needs your approval.", "epic 5"),
         "/decisions": ("Decisions", "What was chosen, why, and whether it still holds.", "epic 7"),
         "/experiments": ("Experiments", "Hypotheses that reach a conclusion.", "epic 7"),
     }

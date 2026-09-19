@@ -8,8 +8,18 @@ from aos.common import paths
 
 
 def test_environment_defaults_to_dev() -> None:
-    """A run that has not chosen must never be the one that can message people."""
-    assert Settings(_env_file=None).environment == "dev"
+    """A run that has not chosen must never be the one that can message people.
+
+    Pointed at an empty config on purpose. Reading the real one made this
+    assert whatever the developer's machine happened to be set to, so it went
+    green for the wrong reason and red the moment that file said "live".
+    """
+    empty = paths.config_file().parent / "does-not-exist.toml"
+
+    class Isolated(Settings):
+        model_config = Settings.model_config | {"toml_file": empty}
+
+    assert Isolated(_env_file=None).environment == "dev"
 
 
 def test_server_must_bind_loopback(monkeypatch: pytest.MonkeyPatch) -> None:

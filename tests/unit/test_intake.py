@@ -6,9 +6,12 @@ from datetime import UTC, datetime, time
 from zoneinfo import ZoneInfo
 
 from aos.app.deciding.advisor import Advisor
+from aos.app.execution.catalogue import build_registry
+from aos.app.execution.executor import Executor
 from aos.app.finance.goals import Goals, seed_goals
 from aos.app.finance.ledger import Ledger
 from aos.app.intake.deciding_commands import DecidingCommands
+from aos.app.intake.execution_commands import ExecutionCommands
 from aos.app.intake.money_commands import MoneyCommands
 from aos.app.intake.router import Intake
 from aos.app.work.capture import TaskCapture
@@ -144,6 +147,33 @@ class _Goals:
         return []
 
 
+class _Approvals:
+    def __init__(self) -> None:
+        self.items: dict[str, object] = {}
+
+    def save(self, request: object) -> None:
+        self.items[request.id] = request  # type: ignore[attr-defined]
+
+    def get(self, request_id: str) -> object | None:
+        return self.items.get(request_id)
+
+    def pending(self) -> list:
+        return []
+
+    def by_fingerprint(self, fingerprint: str) -> list:
+        return []
+
+
+class _Actions:
+    def append(self, action: object) -> None: ...
+
+    def recent(self, limit: int = 50) -> list:
+        return []
+
+    def completed_fingerprints(self) -> set[str]:
+        return set()
+
+
 def _money_commands() -> MoneyCommands:
     revenue = _Revenue()
     ledger = Ledger(
@@ -175,6 +205,17 @@ def build(
             advisor=Advisor(
                 tasks=tasks,  # type: ignore[arg-type]
                 projects=projects,  # type: ignore[arg-type]
+                now=lambda: NOW,
+            ),
+            zone=KOLKATA,
+            now=lambda: NOW,
+        ),
+        execution=ExecutionCommands(
+            executor=Executor(
+                registry=build_registry(),
+                tools={},
+                approvals=_Approvals(),  # type: ignore[arg-type]
+                actions=_Actions(),  # type: ignore[arg-type]
                 now=lambda: NOW,
             ),
             zone=KOLKATA,

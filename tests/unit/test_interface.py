@@ -15,6 +15,8 @@ from fastapi.testclient import TestClient
 from aos.adapters.notification.channel_notifier import ChannelNotifier
 from aos.adapters.system.settings import Settings
 from aos.app.deciding.advisor import Advisor
+from aos.app.execution.catalogue import build_registry
+from aos.app.execution.executor import Executor
 from aos.app.finance.goals import Goals, seed_goals
 from aos.app.finance.ledger import Ledger
 from aos.domain.content.footage import FootageReserve
@@ -159,6 +161,13 @@ class Runtime:
             now=lambda: NOW,
         )
         self.clock = _Clock()
+        self.executor = Executor(
+            registry=build_registry(),
+            tools={},
+            approvals=_Approvals(),  # type: ignore[arg-type]
+            actions=_ActionLog(),  # type: ignore[arg-type]
+            now=lambda: NOW,
+        )
         self.advisor = Advisor(
             tasks=repo,  # type: ignore[arg-type]
             projects=self.projects,  # type: ignore[arg-type]
@@ -170,6 +179,29 @@ class Runtime:
             zone=KOLKATA,
             now=lambda: NOW,
         )
+
+
+class _Approvals:
+    def save(self, request: object) -> None: ...
+
+    def get(self, request_id: str) -> None:
+        return None
+
+    def pending(self) -> list:
+        return []
+
+    def by_fingerprint(self, fingerprint: str) -> list:
+        return []
+
+
+class _ActionLog:
+    def append(self, action: object) -> None: ...
+
+    def recent(self, limit: int = 50) -> list:
+        return []
+
+    def completed_fingerprints(self) -> set[str]:
+        return set()
 
 
 class _Clock:
@@ -204,10 +236,17 @@ class TestEverySectionExists:
         assert "<html" in response.text
 
     def test_sections_without_a_feature_yet_say_which_epic_brings_them(self) -> None:
-        body = client(Runtime(Repo())).get("/agent").text
+        body = client(Runtime(Repo())).get("/decisions").text
 
         assert "Nothing here yet" in body
-        assert "epic 5" in body
+        assert "epic 7" in body
+
+    def test_the_agent_page_states_every_capability_and_its_level(self) -> None:
+        body = client(Runtime(Repo())).get("/agent").text
+
+        assert "shell.run" in body, "the dangerous ones are listed, not hidden"
+        assert "destructive or irreversible" in body
+        assert "Nothing pending" in body
 
 
 class TestHonestEmptyStates:

@@ -16,6 +16,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    Text,
     Time,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -154,3 +155,41 @@ class GoalRow(Base):
     rollup: Mapped[str] = mapped_column(String(16))
     weight: Mapped[int] = mapped_column(Integer, default=1)
     status: Mapped[str] = mapped_column(String(16))
+
+
+class ApprovalRow(Base):
+    __tablename__ = "approval_request"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tool: Mapped[str] = mapped_column(String(64))
+    level: Mapped[int] = mapped_column(Integer)
+    action: Mapped[str] = mapped_column(Text)
+    target: Mapped[str] = mapped_column(Text)
+    consequences: Mapped[str] = mapped_column(Text, default="")
+    requested_at: Mapped[datetime] = mapped_column(DateTime)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    outcome: Mapped[str] = mapped_column(String(16), default="pending")
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    decided_by: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
+
+class ActionRow(Base):
+    """Append-only. Database triggers reject an update or a delete (AD-8)."""
+
+    __tablename__ = "action_record"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tool: Mapped[str] = mapped_column(String(64))
+    level: Mapped[int] = mapped_column(Integer)
+    inputs: Mapped[str] = mapped_column(Text, default="{}")
+    outputs: Mapped[str] = mapped_column(Text, default="{}")
+    started_at: Mapped[datetime] = mapped_column(DateTime)
+    finished_at: Mapped[datetime] = mapped_column(DateTime)
+    result: Mapped[str] = mapped_column(String(16))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    approved_by: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    approval_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    landed: Mapped[str] = mapped_column(Text, default="")
+    not_landed: Mapped[str] = mapped_column(Text, default="")
+    error: Mapped[str] = mapped_column(Text, default="")
+    stage: Mapped[str] = mapped_column(String(32), default="")

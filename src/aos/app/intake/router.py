@@ -15,6 +15,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from aos.app.intake.deciding_commands import DecidingCommands
+from aos.app.intake.execution_commands import ExecutionCommands
 from aos.app.intake.money_commands import MoneyCommands
 from aos.app.work.capture import TaskCapture
 from aos.domain.content.footage import FootageReserve, assess
@@ -53,6 +54,7 @@ class Intake:
     capture: TaskCapture
     money: MoneyCommands
     deciding: DecidingCommands
+    execution: ExecutionCommands
     zone: ZoneInfo
     agent_name: str
     horizon_days: int
@@ -68,7 +70,7 @@ class Intake:
         text = raw.lower()
         log.info("inbound from %s: %s", message.channel, text[:80])
 
-        for matches, respond in self._commands():
+        for matches, respond in self._commands(message.channel):
             if matches(text):
                 reply(respond(raw))
                 return
@@ -76,8 +78,13 @@ class Intake:
         # Saying so beats inventing an answer.
         reply("I don't understand that yet. Try 'help' to see what I can do.")
 
-    def _commands(self) -> list[tuple[Matcher, Responder]]:
-        """Order matters only where prefixes could overlap."""
+    def _commands(self, channel: str) -> list[tuple[Matcher, Responder]]:
+        """Order matters only where prefixes could overlap.
+
+        The channel is closed over rather than stored, because an approval's
+        legitimacy depends on where the message came from and the router holds
+        no per-message state.
+        """
         return [
             (_exactly("next", "what's next", "whats next"), lambda _: self._next_up()),
             (_starting("now", "what now", "what should i do"), self.deciding.what_now),
@@ -95,6 +102,13 @@ class Intake:
             (_starting("done"), lambda raw: self._complete(_after("done", raw))),
             (_exactly("projects"), lambda _: self._projects()),
             (_starting("footage"), lambda raw: self._footage(raw.lower())),
+            (_exactly("tools", "what can you do"), self.execution.tools),
+            (_exactly("waiting", "pending", "approvals"), self.execution.waiting),
+            (_starting("approve", "yes"), lambda raw: self.execution.approve(raw, channel)),
+            (_starting("deny", "refuse", "no"), lambda raw: self.execution.deny(raw, channel)),
+            (_exactly("history", "what did you do"), self.execution.history),
+            (_starting("why did you"), self.execution.why_did_you),
+            (_starting("permission"), self.execution.permission),
             (_exactly("help", "?"), lambda _: self._help()),
         ]
 
@@ -119,6 +133,7 @@ class Intake:
     def _help(self) -> str:
         return (
             "I understand: now, now <minutes>, plan, replan, why <n>, stop, "
+            "tools, waiting, approve <id>, deny <id>, history, why did you <id>, "
             "next, status, goal, money, tasks, task <what>, "
             "done <n>, projects, footage, footage <n>, "
             "earned <amount> from <source>, spent <amount> on <what>, help."

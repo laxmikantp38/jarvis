@@ -248,9 +248,7 @@ class Advisor:
         revised = self.plan_today(remaining, start, day_end, protected, on)
 
         kept = {p.candidate.task_id for p in revised.placements}
-        lost = tuple(
-            p.candidate.title for p in full.placements if p.candidate.task_id not in kept
-        )
+        lost = tuple(p.candidate.title for p in full.placements if p.candidate.task_id not in kept)
         return Replan(plan=revised, from_time=start, lost=lost)
 
 
