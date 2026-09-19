@@ -20,6 +20,7 @@ from aos.app.intake.judgement_commands import JudgementCommands
 from aos.app.intake.money_commands import MoneyCommands
 from aos.app.intake.router import Intake
 from aos.app.review.weekly import WeeklyReview
+from aos.app.scheduling.waking import Waking
 from aos.app.work.capture import TaskCapture
 from aos.domain.content.footage import FootageReserve
 from aos.domain.scheduling.recurrence import EVERY_DAY, Recurrence
@@ -151,6 +152,20 @@ class _Goals:
 
     def add_missing(self, goals: list) -> list[str]:
         return []
+
+
+class _NoAlarm:
+    @property
+    def is_sounding(self) -> bool:
+        return False
+
+    def start(self) -> None: ...
+
+    def stop(self) -> None: ...
+
+
+class _SilentNotifier:
+    def submit(self, request: object) -> None: ...
 
 
 class _Content:
@@ -291,6 +306,11 @@ def build(
                 now=lambda: NOW,
             ),
             zone=KOLKATA,
+            now=lambda: NOW,
+        ),
+        waking=Waking(
+            notifier=_SilentNotifier(),  # type: ignore[arg-type]
+            alarm=_NoAlarm(),
             now=lambda: NOW,
         ),
         reels=ContentCommands(

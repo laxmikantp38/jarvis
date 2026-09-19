@@ -260,6 +260,7 @@ class ServiceHost:
         now = utc_now()
         runtime.scheduler.tick(now)
         runtime.footage_watch.run_if_due(now)
+        runtime.waking.tick()
         runtime.notifier.release_due()
         runtime.heartbeat.beat()
 

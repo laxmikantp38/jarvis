@@ -21,6 +21,7 @@ from aos.app.intake.execution_commands import ExecutionCommands
 from aos.app.intake.judgement_commands import JudgementCommands
 from aos.app.intake.money_commands import MoneyCommands
 from aos.app.review.weekly import WeeklyReview
+from aos.app.scheduling.waking import Waking
 from aos.app.work.capture import TaskCapture
 from aos.domain.content.footage import FootageReserve, assess
 from aos.ports.channel import InboundMessage
@@ -63,6 +64,7 @@ class Intake:
     judgement: JudgementCommands
     reels: ContentCommands
     review: WeeklyReview
+    waking: Waking
     zone: ZoneInfo
     agent_name: str
     horizon_days: int
@@ -76,6 +78,12 @@ class Intake:
         """
         raw = message.text.strip()
         text = raw.lower()
+
+        # Any message at all stops the alarm. Making him find a particular
+        # word at 06:00 would be absurd, and the reply still goes out below.
+        stopped = self.waking.acknowledge()
+        if stopped is not None:
+            reply(stopped)
         log.info("inbound from %s: %s", message.channel, text[:80])
 
         for matches, respond in self._commands(message.channel):

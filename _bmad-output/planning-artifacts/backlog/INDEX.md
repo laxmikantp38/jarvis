@@ -21,10 +21,10 @@
 | **R1 — Survive and measure** | 1–3 | 21 | **21** | **Complete** |
 | ⏸ Stop and earn | — | — | — | ~4 months, no build |
 | R2 — Leverage | 4–6 | 25 | **19** | **Epic 4 done · Epic 5 safety core done · Epic 6 all but speech I/O** |
-| R3 — Judgement and reach | 7–9 | 20 | **10** | **Epic 7 and 9 mostly done; Epic 8 untouched** |
+| R3 — Judgement and reach | 7–9 | 20 | **11** | **Epic 7 and 9 mostly done; Epic 8 needs your decisions** |
 | R4 — The office floor | 10 | 7 | **7** | **Complete** |
 
-**Next action:** Epic 8 (WhatsApp, wake-up call, phone screen view) is the last untouched epic. **Blocked and waiting on you:** Epic 5 stories 5.5–5.7 and 5.12 need the Ghumr repo location and `gh auth login`; Epic 6 story 6.1 needs a microphone and TTS on the phone rather than this host.
+**Next action:** nothing is buildable without you. See the blocked list below. **Blocked and waiting on you:** Epic 5 stories 5.5–5.7 and 5.12 need the Ghumr repo location and `gh auth login`; Epic 6 story 6.1 needs a microphone and TTS on the phone rather than this host.
 
 **Epics 1, 2, 3 and 4 are complete.** R2 was pulled forward from month 7 because the system is in daily use now and the ordering question — what to do next — was the live pain.
 
@@ -172,15 +172,26 @@ Recommendations with evidence, a decision journal, experiments that conclude, an
 WhatsApp nudges, a ringing wake-up call, and a phone view of the latest encrypted screen capture.
 **Covers:** FR-30 (WhatsApp), FR-33
 
+> **Story 8.2 is done and needs nothing from anyone.** The 06:00 wake escalates
+> message → insist → an audible alarm on this machine, and any inbound message
+> stops it. FR-33 left the mechanism open; the local alarm was chosen because it
+> costs nothing, needs no account, and is the only option that works while the
+> machine is the thing already running.
+>
+> **Stories 8.3–8.5 are not started, deliberately.** The screen relay puts a
+> capture of this machine on a rented server. Freelance client work happens on
+> this machine, so that is a confidentiality decision rather than a technical
+> one, and it is yours to make.
+>
 > **Blocked on external lead time.** WhatsApp Business API verification through a BSP, a second number (the Business Platform number cannot be a personal WhatsApp number), and pre-approved templates for messages outside the 24-hour service window. **Worth starting the paperwork early** — it runs in parallel with everything else.
 
-| | Story | Status |
-|---|---|---|
-| 8.1 | Nudge me on WhatsApp | 🟡 |
-| 8.2 | Actually wake me up | 🟡 |
-| 8.3 | Put a courier on a server that can't do anything | ⚪ |
-| 8.4 | Let me see my screen from my phone | ⚪ |
-| 8.5 | Command it from anywhere | ⚪ |
+| | Story | Status | Notes |
+|---|---|---|---|
+| 8.1 | Nudge me on WhatsApp | 🟡 | Blocked on a WhatsApp Business account, a second number and templates |
+| 8.2 | Actually wake me up | ✅ | Message, insist, then a real alarm on this machine; any reply stops it |
+| 8.3 | Put a courier on a server that can't do anything | ⬜ | Needs a server and your decision - see the note below |
+| 8.4 | Let me see my screen from my phone | ⬜ | Puts your screen on a server; not built without your call |
+| 8.5 | Command it from anywhere | ⬜ | Follows 8.3 |
 
 ## Epic 9: The reel ships itself
 

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from aos.app.scheduling.waking import Waking
 from aos.domain.scheduling.trigger import Trigger
 from aos.ports.notification import NotificationRequest, Notifier, dedupe_key
 from aos.ports.persistence.triggers import TriggerRepository
@@ -32,10 +33,12 @@ class Scheduler:
         triggers: TriggerRepository,
         notifier: Notifier,
         zone: ZoneInfo,
+        waking: Waking | None = None,
     ) -> None:
         self._triggers = triggers
         self._notifier = notifier
         self._zone = zone
+        self._waking = waking
 
     def prepare(self, now: datetime) -> None:
         """Give any unscheduled trigger its first due instant."""
@@ -86,6 +89,11 @@ class Scheduler:
         return fired
 
     def _submit(self, trigger: Trigger, due_at: datetime, *, late: bool) -> None:
+        # A critical trigger escalates rather than being sent once. If the
+        # escalation takes it, it owns every message from here.
+        if not late and self._waking is not None and self._waking.begin(trigger, due_at):
+            return
+
         self._notifier.submit(
             NotificationRequest(
                 dedupe_key=dedupe_key(trigger.key, due_at),

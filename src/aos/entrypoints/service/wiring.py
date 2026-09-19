@@ -41,6 +41,7 @@ from aos.adapters.persistence.sqlite.work_repository import (
     SqliteTaskRepository,
     SqliteUserFactRepository,
 )
+from aos.adapters.system.alarm import SilentAlarm, SystemAlarm
 from aos.adapters.system.file_heartbeat import FileHeartbeat
 from aos.adapters.system.keyring_secrets import KeyringSecretStore
 from aos.adapters.system.settings import Settings
@@ -62,6 +63,7 @@ from aos.app.intake.money_commands import MoneyCommands
 from aos.app.intake.router import Intake
 from aos.app.review.weekly import WeeklyReview
 from aos.app.scheduling.scheduler import Scheduler
+from aos.app.scheduling.waking import Waking
 from aos.app.work.capture import TaskCapture
 from aos.common import paths
 from aos.common.timeutil import utc_now
@@ -97,6 +99,7 @@ class Runtime:
     experiments: SqliteExperimentRepository
     review: WeeklyReview
     executor: Executor
+    waking: Waking
     scheduler: Scheduler
     footage_watch: FootageWatch
     intake: Intake
@@ -177,6 +180,10 @@ def build(settings: Settings) -> Runtime:
         now=utc_now,
         modes=modes,
     )
+    # Only a live run is allowed to make the machine shriek. In dev the noisy
+    # adapter is never constructed, so nothing can do it by accident.
+    alarm = SystemAlarm() if settings.is_live else SilentAlarm()
+    waking = Waking(notifier=notifier, alarm=alarm, now=utc_now)
 
     return Runtime(
         settings=settings,
@@ -202,7 +209,8 @@ def build(settings: Settings) -> Runtime:
         experiments=experiments,
         review=review,
         executor=executor,
-        scheduler=Scheduler(triggers, notifier, zone),
+        waking=waking,
+        scheduler=Scheduler(triggers, notifier, zone, waking),
         footage_watch=FootageWatch(
             footage=footage,
             checks=SqliteDailyCheckLog(sessions),
@@ -226,6 +234,7 @@ def build(settings: Settings) -> Runtime:
                 decisions=decisions, experiments=experiments, zone=zone, now=utc_now
             ),
             review=review,
+            waking=waking,
             zone=zone,
             agent_name=settings.agent_name,
             horizon_days=settings.content.horizon_days,
