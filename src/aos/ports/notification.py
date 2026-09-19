@@ -26,6 +26,13 @@ class NotificationRequest:
     late: bool = False
     """Raised after the fact, because the machine was off when it came due."""
 
+    project_key: str = ""
+    """Which venture this concerns, so a mode can hold it back (FR-61).
+
+    Empty means it belongs to no venture and is never suppressed on that
+    basis - a wake-up call is not Railzy business.
+    """
+
 
 class Notifier(Protocol):
     def submit(self, request: NotificationRequest) -> None:

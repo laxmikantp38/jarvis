@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from aos.adapters.notification.channel_notifier import ChannelNotifier
 from aos.adapters.system.settings import Settings
+from aos.app.context.modes import Modes
 from aos.app.deciding.advisor import Advisor
 from aos.app.execution.catalogue import build_registry
 from aos.app.execution.executor import Executor
@@ -80,6 +81,13 @@ class Facts:
 
     def all(self) -> dict[str, str]:
         return dict(self._values)
+
+    def get(self, key: str) -> tuple[str, object] | None:
+        value = self._values.get(key)
+        return (value, None) if value is not None else None
+
+    def set(self, key: str, value: str, confidentiality: object) -> None:
+        self._values[key] = value
 
 
 class Channel:
@@ -161,6 +169,11 @@ class Runtime:
             now=lambda: NOW,
         )
         self.clock = _Clock()
+        self.modes = Modes(
+            facts=self.facts,  # type: ignore[arg-type]
+            zone=KOLKATA,
+            now=lambda: NOW,
+        )
         self.executor = Executor(
             registry=build_registry(),
             tools={},

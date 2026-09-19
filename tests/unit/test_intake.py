@@ -5,11 +5,14 @@ from __future__ import annotations
 from datetime import UTC, datetime, time
 from zoneinfo import ZoneInfo
 
+from aos.app.briefing.commute import CommuteBriefing
+from aos.app.context.modes import Modes
 from aos.app.deciding.advisor import Advisor
 from aos.app.execution.catalogue import build_registry
 from aos.app.execution.executor import Executor
 from aos.app.finance.goals import Goals, seed_goals
 from aos.app.finance.ledger import Ledger
+from aos.app.intake.commute_commands import CommuteCommands
 from aos.app.intake.deciding_commands import DecidingCommands
 from aos.app.intake.execution_commands import ExecutionCommands
 from aos.app.intake.money_commands import MoneyCommands
@@ -147,6 +150,21 @@ class _Goals:
         return []
 
 
+class _Facts:
+    def __init__(self) -> None:
+        self._values: dict[str, str] = {}
+
+    def get(self, key: str) -> tuple[str, object] | None:
+        value = self._values.get(key)
+        return (value, None) if value is not None else None
+
+    def set(self, key: str, value: str, confidentiality: object) -> None:
+        self._values[key] = value
+
+    def all(self) -> dict[str, str]:
+        return dict(self._values)
+
+
 class _Approvals:
     def __init__(self) -> None:
         self.items: dict[str, object] = {}
@@ -209,6 +227,19 @@ def build(
             ),
             zone=KOLKATA,
             now=lambda: NOW,
+        ),
+        commute=CommuteCommands(
+            modes=Modes(facts=_Facts(), zone=KOLKATA, now=lambda: NOW),  # type: ignore[arg-type]
+            briefing=CommuteBriefing(
+                advisor=Advisor(
+                    tasks=tasks,  # type: ignore[arg-type]
+                    projects=projects,  # type: ignore[arg-type]
+                    now=lambda: NOW,
+                ),
+                goals=Goals(goals=_Goals(), revenue=_Revenue(), now=lambda: NOW),  # type: ignore[arg-type]
+                zone=KOLKATA,
+                now=lambda: NOW,
+            ),
         ),
         execution=ExecutionCommands(
             executor=Executor(

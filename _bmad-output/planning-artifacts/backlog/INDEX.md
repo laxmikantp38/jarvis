@@ -20,11 +20,11 @@
 |---|---|---|---|---|
 | **R1 — Survive and measure** | 1–3 | 21 | **21** | **Complete** |
 | ⏸ Stop and earn | — | — | — | ~4 months, no build |
-| R2 — Leverage | 4–6 | 25 | **15** | **Pulled forward — Epic 4 done, Epic 5 safety core done** |
+| R2 — Leverage | 4–6 | 25 | **19** | **Epic 4 done · Epic 5 safety core done · Epic 6 all but speech I/O** |
 | R3 — Judgement and reach | 7–9 | 20 | 0 | Later |
 | R4 — The office floor | 10 | 7 | 0 | Later |
 
-**Next action:** Epic 5 stories 5.5–5.7 and 5.12 — the repository and web tools. **Blocked:** needs the Ghumr repo location and `gh auth login`.
+**Next action:** Epic 7 — it advises me (decision journal, experiments, weekly review). **Blocked and waiting on you:** Epic 5 stories 5.5–5.7 and 5.12 need the Ghumr repo location and `gh auth login`; Epic 6 story 6.1 needs a microphone and TTS on the phone rather than this host.
 
 **Epics 1, 2, 3 and 4 are complete.** R2 was pulled forward from month 7 because the system is in daily use now and the ordering question — what to do next — was the live pain.
 
@@ -137,13 +137,13 @@ Executes approved work — nothing above a safe local draft without approval, ev
 Spoken commute briefing; create, reschedule and ask by voice without touching a screen.
 **Covers:** FR-57–FR-62
 
-| | Story | Status |
-|---|---|---|
-| 6.1 | Talk to me on the drive | ⚪ |
-| 6.2 | Brief me before I arrive | ⚪ |
-| 6.3 | Change my plan by voice | ⚪ |
-| 6.4 | Know where I am | ⚪ |
-| 6.5 | Never make me look at a screen mid-drive | ⚪ |
+| | Story | Status | Notes |
+|---|---|---|---|
+| 6.1 | Talk to me on the drive | 🟡 | Deferred - needs a mic and TTS on the phone, not this host |
+| 6.2 | Brief me before I arrive | ✅ | Briefing composed and budgeted; 20s of speech against a 90s ceiling |
+| 6.3 | Change my plan by voice | ✅ | Voice-shaped commands answered through the one intake path |
+| 6.4 | Know where I am | ✅ | Five modes inferred from his real week; override dies at the next boundary |
+| 6.5 | Never make me look at a screen mid-drive | ✅ | No reply ends in "check the screen"; L3 already refused off-device |
 
 ---
 

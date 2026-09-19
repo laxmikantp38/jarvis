@@ -15,6 +15,7 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
 from aos.common.timeutil import utc_now
+from aos.domain.context.mode import suppressed_in
 from aos.entrypoints.api.agent_pages import register_agent_pages
 from aos.entrypoints.api.money_pages import register_money_pages
 from aos.entrypoints.api.plan_pages import register_plan_pages
@@ -69,6 +70,7 @@ def create_app(runtime: Runtime) -> FastAPI:
             else instrument("Next up", empty("Nothing scheduled", "No triggers are enabled."))
         )
 
+        context = runtime.modes.current()
         footage_state = "crit" if reserve.days_covered == 0 else "ok"
         return page(
             chrome(),
@@ -96,6 +98,15 @@ def create_app(runtime: Runtime) -> FastAPI:
                 '<p class="sub" style="margin:6px 0 0">days of uploads covered</p>',
                 stripe=footage_state,
                 pill="none left" if reserve.days_covered == 0 else "",
+            )
+            + instrument(
+                "Right now",
+                f'<div class="big">{context.mode.value}</div>'
+                f'<p class="sub" style="margin:6px 0 0">{context.mode.describe}</p>'
+                + kv("inferred", context.inferred.value)
+                + kv("held back", ", ".join(sorted(suppressed_in(context.mode))) or "nothing"),
+                stripe="warn" if context.is_overridden else "idle",
+                pill="you set this" if context.is_overridden else "",
             )
             + instrument(
                 "Today's attention",

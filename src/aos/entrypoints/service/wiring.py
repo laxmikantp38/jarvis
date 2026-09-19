@@ -40,12 +40,15 @@ from aos.adapters.system.file_heartbeat import FileHeartbeat
 from aos.adapters.system.keyring_secrets import KeyringSecretStore
 from aos.adapters.system.settings import Settings
 from aos.adapters.system.system_clock import SystemClock
+from aos.app.briefing.commute import CommuteBriefing
 from aos.app.content.footage_watch import FootageWatch
+from aos.app.context.modes import Modes
 from aos.app.deciding.advisor import Advisor
 from aos.app.execution.catalogue import build_registry
 from aos.app.execution.executor import Executor
 from aos.app.finance.goals import Goals
 from aos.app.finance.ledger import Ledger
+from aos.app.intake.commute_commands import CommuteCommands
 from aos.app.intake.deciding_commands import DecidingCommands
 from aos.app.intake.execution_commands import ExecutionCommands
 from aos.app.intake.money_commands import MoneyCommands
@@ -79,6 +82,8 @@ class Runtime:
     channels: list[Channel]
     notifier: ChannelNotifier
     advisor: Advisor
+    modes: Modes
+    briefing: CommuteBriefing
     executor: Executor
     scheduler: Scheduler
     footage_watch: FootageWatch
@@ -128,6 +133,8 @@ def build(settings: Settings) -> Runtime:
     goal_engine = Goals(goals=goal_store, revenue=revenue, now=utc_now)
     capture = TaskCapture(projects=projects, tasks=tasks, events=events, now=utc_now)
     advisor = Advisor(tasks=tasks, projects=projects, now=utc_now)
+    modes = Modes(facts=facts, zone=zone, now=utc_now)
+    briefing = CommuteBriefing(advisor=advisor, goals=goal_engine, zone=zone, now=utc_now)
     # Confined to the project itself until he says which other trees are fair game.
     roots = (paths.project_root().resolve(),)
     executor = Executor(
@@ -143,6 +150,7 @@ def build(settings: Settings) -> Runtime:
         policy=settings.notifications.as_policy(),
         zone=zone,
         now=utc_now,
+        modes=modes,
     )
 
     return Runtime(
@@ -162,6 +170,8 @@ def build(settings: Settings) -> Runtime:
         channels=channels,
         notifier=notifier,
         advisor=advisor,
+        modes=modes,
+        briefing=briefing,
         executor=executor,
         scheduler=Scheduler(triggers, notifier, zone),
         footage_watch=FootageWatch(
@@ -181,6 +191,7 @@ def build(settings: Settings) -> Runtime:
             money=MoneyCommands(ledger=ledger, goals=goal_engine),
             deciding=DecidingCommands(advisor=advisor, zone=zone, now=utc_now),
             execution=ExecutionCommands(executor=executor, zone=zone, now=utc_now),
+            commute=CommuteCommands(modes=modes, briefing=briefing),
             zone=zone,
             agent_name=settings.agent_name,
             horizon_days=settings.content.horizon_days,

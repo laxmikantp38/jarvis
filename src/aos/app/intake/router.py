@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from aos.app.intake.commute_commands import CommuteCommands
 from aos.app.intake.deciding_commands import DecidingCommands
 from aos.app.intake.execution_commands import ExecutionCommands
 from aos.app.intake.money_commands import MoneyCommands
@@ -55,6 +56,7 @@ class Intake:
     money: MoneyCommands
     deciding: DecidingCommands
     execution: ExecutionCommands
+    commute: CommuteCommands
     zone: ZoneInfo
     agent_name: str
     horizon_days: int
@@ -102,6 +104,9 @@ class Intake:
             (_starting("done"), lambda raw: self._complete(_after("done", raw))),
             (_exactly("projects"), lambda _: self._projects()),
             (_starting("footage"), lambda raw: self._footage(raw.lower())),
+            (_starting("brief", "briefing"), self.commute.brief),
+            (_starting("mode"), self.commute.mode),
+            (_exactly("shape", "day shape"), self.commute.today_shape),
             (_exactly("tools", "what can you do"), self.execution.tools),
             (_exactly("waiting", "pending", "approvals"), self.execution.waiting),
             (_starting("approve", "yes"), lambda raw: self.execution.approve(raw, channel)),
@@ -133,6 +138,7 @@ class Intake:
     def _help(self) -> str:
         return (
             "I understand: now, now <minutes>, plan, replan, why <n>, stop, "
+            "brief, mode, mode <name>, shape, "
             "tools, waiting, approve <id>, deny <id>, history, why did you <id>, "
             "next, status, goal, money, tasks, task <what>, "
             "done <n>, projects, footage, footage <n>, "

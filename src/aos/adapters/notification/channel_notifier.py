@@ -10,9 +10,12 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
+from typing import Protocol
 from zoneinfo import ZoneInfo
 
+from aos.domain.context.mode import Context, may_interrupt, suppressed_in
 from aos.domain.notification.policy import NotificationPolicy, Verdict
+from aos.domain.scheduling.trigger import NotificationClass
 from aos.ports.channel import Channel, OutboundMessage
 from aos.ports.notification import NotificationRequest
 
@@ -41,6 +44,14 @@ class Held:
     reason: str
 
 
+class ModeGate(Protocol):
+    """Only what the notifier needs, so it does not depend on the whole app."""
+
+    def current(self) -> Context: ...
+
+    def next_change(self) -> datetime: ...
+
+
 class ChannelNotifier:
     def __init__(
         self,
@@ -48,12 +59,14 @@ class ChannelNotifier:
         policy: NotificationPolicy,
         zone: ZoneInfo,
         now: Callable[[], datetime],
+        modes: ModeGate | None = None,
     ) -> None:
         if not channels:
             msg = "a notifier with no channel would deliver nothing, silently"
             raise ValueError(msg)
         self._channels = channels
         self._policy = policy
+        self._modes = modes
         self._zone = zone
         self._now = now
         self._delivered: set[str] = set()
@@ -72,6 +85,13 @@ class ChannelNotifier:
             log.debug("suppressed duplicate %s", request.dedupe_key)
             return
 
+        blocked = self._mode_blocks(request)
+        if blocked is not None and self._modes is not None:
+            # Released at the next mode boundary, not at the end of a quiet
+            # window - there may not be one today, and there was not.
+            self._hold_until(request, self._modes.next_change(), blocked)
+            return
+
         decision = self._policy.decide(
             request.notification_class, now, self._zone, self._tally.delivered
         )
@@ -84,6 +104,27 @@ class ChannelNotifier:
             log.info("batched %s: %s", request.dedupe_key, decision.reason)
         else:
             self._deliver(request)
+
+    def _mode_blocks(self, request: NotificationRequest) -> str | None:
+        """What the current situation will not accept right now (FR-61).
+
+        Held rather than dropped. The point of a mode is to move something to
+        a better moment, not to lose it - and a suppressed Naxova prompt is
+        still a thing he needs to see this evening.
+        """
+        if self._modes is None:
+            return None
+        if request.notification_class is NotificationClass.CRITICAL:
+            # Critical means it interrupts. If a mode could hold it back, the
+            # word would mean nothing - and the one it holds will be the one
+            # that mattered.
+            return None
+        context = self._modes.current()
+        if request.project_key and request.project_key in suppressed_in(context.mode):
+            return f"{request.project_key} is held back in {context.mode.value} mode"
+        if not may_interrupt(context.mode, request.notification_class):
+            return f"{request.notification_class.value} does not interrupt {context.mode.value}"
+        return None
 
     def release_due(self) -> int:
         """Send anything whose window has opened. Called on each tick."""
@@ -111,10 +152,14 @@ class ChannelNotifier:
     # --- delivery --------------------------------------------------------
 
     def _hold(self, request: NotificationRequest, now: datetime, reason: str) -> None:
+        """Held because of the policy, so the policy says when it comes back."""
         release_at = self._policy.releases_at(now, self._zone)
-        if release_at is None:  # pragma: no cover - defer implies a window
+        if release_at is None:  # pragma: no cover - a policy defer implies a window
             self._deliver(request)
             return
+        self._hold_until(request, release_at, reason)
+
+    def _hold_until(self, request: NotificationRequest, release_at: datetime, reason: str) -> None:
         self._held.append(Held(request=request, release_at=release_at, reason=reason))
         self._tally.deferred += 1
         log.info("holding %s until %s (%s)", request.dedupe_key, release_at.isoformat(), reason)
