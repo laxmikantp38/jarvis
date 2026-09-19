@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from aos.app.agent.loop import Agent
 from aos.app.intake.commute_commands import CommuteCommands
 from aos.app.intake.content_commands import ContentCommands
 from aos.app.intake.deciding_commands import DecidingCommands
@@ -65,6 +66,7 @@ class Intake:
     reels: ContentCommands
     review: WeeklyReview
     waking: Waking
+    agent: Agent | None
     zone: ZoneInfo
     agent_name: str
     horizon_days: int
@@ -91,8 +93,9 @@ class Intake:
                 reply(respond(raw))
                 return
 
-        # Saying so beats inventing an answer.
-        reply("I don't understand that yet. Try 'help' to see what I can do.")
+        # Not a known command, so it is a job rather than a lookup. The agent
+        # does it; only if there is no agent does the old apology apply.
+        reply(self._delegate(raw))
 
     def _commands(self, channel: str) -> list[tuple[Matcher, Responder]]:
         """Order matters only where prefixes could overlap.
@@ -147,6 +150,21 @@ class Intake:
             (_starting("permission"), self.execution.permission),
             (_exactly("help", "?"), lambda _: self._help()),
         ]
+
+    def _delegate(self, raw: str) -> str:
+        if self.agent is None:
+            return (
+                "No model is configured, so I can only do the commands I know. "
+                "Run: python run.py --set-secret anthropic_api_key"
+            )
+        try:
+            outcome = self.agent.handle(raw)
+        except Exception as failure:
+            # A model or network failure must not look like a refusal to work.
+            log.exception("agent failed on: %s", raw[:80])
+            return f"I could not finish that: {failure}"
+        log.info("agent used %s steps on: %s", outcome.steps, raw[:60])
+        return outcome.describe()
 
     def _why(self, raw: str) -> str:
         """`why 2` explains a ranking; `why did we...` recalls a decision.

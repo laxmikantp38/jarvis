@@ -178,6 +178,7 @@ class Runtime:
             zone=KOLKATA,
             now=lambda: NOW,
         )
+        self.agent = None
         self.executor = Executor(
             registry=build_registry(),
             tools={},

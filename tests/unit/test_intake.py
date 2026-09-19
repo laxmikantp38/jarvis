@@ -308,6 +308,7 @@ def build(
             zone=KOLKATA,
             now=lambda: NOW,
         ),
+        agent=None,
         waking=Waking(
             notifier=_SilentNotifier(),  # type: ignore[arg-type]
             alarm=_NoAlarm(),
@@ -409,12 +410,18 @@ def test_status_names_the_configured_assistant() -> None:
     assert "Friday" in replies[0], "the name comes from configuration, not code"
 
 
-def test_an_unknown_command_says_so_rather_than_inventing() -> None:
+def test_anything_that_is_not_a_command_becomes_a_job() -> None:
+    """A request the parser does not recognise is work, not a typo.
+
+    With no model configured there is nothing to hand it to, so it says that
+    and says how to fix it - rather than the old apology, which told him the
+    system could not do something it now can.
+    """
     intake, replies, _ = build()
     intake.handle(message("book me a flight to Goa"), replies.append)
 
-    assert "don't understand" in replies[0]
-    assert "help" in replies[0], "and it points at what it can do"
+    assert "No model is configured" in replies[0]
+    assert "--set-secret" in replies[0], "and it says exactly how to fix that"
 
 
 def test_commands_are_case_and_space_insensitive() -> None:

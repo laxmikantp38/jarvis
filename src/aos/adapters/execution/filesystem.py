@@ -19,7 +19,7 @@ MAX_ENTRIES = 500
 
 
 @dataclass(frozen=True)
-class _Confined:
+class Confined:
     roots: tuple[Path, ...]
 
     def resolve(self, raw: str) -> Path:
@@ -44,7 +44,7 @@ class ReadFile:
 
     def invoke(self, inputs: dict[str, str]) -> ToolResult:
         try:
-            path = _Confined(self.roots).resolve(inputs["path"])
+            path = Confined(self.roots).resolve(inputs["path"])
         except KeyError:
             return ToolResult(ok=False, error="no path given", stage="inputs")
         except PermissionError as refusal:
@@ -77,7 +77,7 @@ class ListFiles:
 
     def invoke(self, inputs: dict[str, str]) -> ToolResult:
         try:
-            path = _Confined(self.roots).resolve(inputs.get("path", "."))
+            path = Confined(self.roots).resolve(inputs.get("path", "."))
         except PermissionError as refusal:
             return ToolResult(ok=False, error=str(refusal), stage="confinement")
 

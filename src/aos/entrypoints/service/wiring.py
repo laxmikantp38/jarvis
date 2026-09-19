@@ -7,13 +7,17 @@ development run cannot reach a real channel.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from aos.adapters.channel.stub import StubChannel
 from aos.adapters.channel.telegram_channel import TelegramChannel
 from aos.adapters.execution.filesystem import ListFiles, ReadFile
+from aos.adapters.execution.shell_tools import RunCommand, WriteFile
 from aos.adapters.execution.work_tools import CreateTask
+from aos.adapters.model.claude import ClaudeProvider
 from aos.adapters.notification.channel_notifier import ChannelNotifier
 from aos.adapters.persistence.sqlite.content_pipeline_repository import SqliteContentRepository
 from aos.adapters.persistence.sqlite.content_repository import (
@@ -46,6 +50,7 @@ from aos.adapters.system.file_heartbeat import FileHeartbeat
 from aos.adapters.system.keyring_secrets import KeyringSecretStore
 from aos.adapters.system.settings import Settings
 from aos.adapters.system.system_clock import SystemClock
+from aos.app.agent.loop import Agent
 from aos.app.briefing.commute import CommuteBriefing
 from aos.app.content.footage_watch import FootageWatch
 from aos.app.context.modes import Modes
@@ -72,6 +77,22 @@ from aos.ports.channel import Channel
 log = logging.getLogger(__name__)
 
 TELEGRAM_TOKEN = "telegram_token"  # noqa: S105 - the lookup name, not a secret
+ANTHROPIC_KEY = "anthropic_api_key"
+
+
+def _agent_for(executor: Executor, now: Callable[[], datetime]) -> Agent | None:
+    """None when no key is stored, so the system runs without one.
+
+    Everything deterministic keeps working; only the "just ask it" path is
+    unavailable, and the router says so rather than failing obscurely.
+    """
+    key = KeyringSecretStore().get(ANTHROPIC_KEY)
+    if not key:
+        log.info("no model key stored; the agent is unavailable")
+        return None
+
+    provider = ClaudeProvider(api_key=key)
+    return Agent(executor=executor, talk=provider.converse, now=now)
 
 
 @dataclass(frozen=True)
@@ -99,6 +120,7 @@ class Runtime:
     experiments: SqliteExperimentRepository
     review: WeeklyReview
     executor: Executor
+    agent: Agent | None
     waking: Waking
     scheduler: Scheduler
     footage_watch: FootageWatch
@@ -167,7 +189,16 @@ def build(settings: Settings) -> Runtime:
     roots = (paths.project_root().resolve(),)
     executor = Executor(
         registry=build_registry(),
-        tools={t.name: t for t in (ReadFile(roots), ListFiles(roots), CreateTask(capture))},
+        tools={
+            t.name: t
+            for t in (
+                ReadFile(roots),
+                ListFiles(roots),
+                WriteFile(roots),
+                CreateTask(capture),
+                RunCommand(roots[0]),
+            )
+        },
         approvals=SqliteApprovalRepository(sessions),
         actions=SqliteActionLog(sessions),
         now=utc_now,
@@ -182,6 +213,7 @@ def build(settings: Settings) -> Runtime:
     )
     # Only a live run is allowed to make the machine shriek. In dev the noisy
     # adapter is never constructed, so nothing can do it by accident.
+    agent = _agent_for(executor, utc_now)
     alarm = SystemAlarm() if settings.is_live else SilentAlarm()
     waking = Waking(notifier=notifier, alarm=alarm, now=utc_now)
 
@@ -209,6 +241,7 @@ def build(settings: Settings) -> Runtime:
         experiments=experiments,
         review=review,
         executor=executor,
+        agent=agent,
         waking=waking,
         scheduler=Scheduler(triggers, notifier, zone, waking),
         footage_watch=FootageWatch(
@@ -235,6 +268,7 @@ def build(settings: Settings) -> Runtime:
             ),
             review=review,
             waking=waking,
+            agent=agent,
             zone=zone,
             agent_name=settings.agent_name,
             horizon_days=settings.content.horizon_days,
