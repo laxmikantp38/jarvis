@@ -20,6 +20,7 @@ from aos.app.execution.catalogue import build_registry
 from aos.app.execution.executor import Executor
 from aos.app.finance.goals import Goals, seed_goals
 from aos.app.finance.ledger import Ledger
+from aos.app.review.weekly import WeeklyReview
 from aos.domain.content.footage import FootageReserve
 from aos.domain.notification.policy import NotificationPolicy
 from aos.domain.scheduling.recurrence import EVERY_DAY, Recurrence
@@ -169,6 +170,8 @@ class Runtime:
             now=lambda: NOW,
         )
         self.clock = _Clock()
+        self.decisions = _Judgements()
+        self.experiments = _Judgements()
         self.modes = Modes(
             facts=self.facts,  # type: ignore[arg-type]
             zone=KOLKATA,
@@ -186,12 +189,40 @@ class Runtime:
             projects=self.projects,  # type: ignore[arg-type]
             now=lambda: NOW,
         )
+        self.review = WeeklyReview(
+            advisor=self.advisor,
+            ledger=self.ledger,
+            goals=self.goal_engine,
+            projects=self.projects,  # type: ignore[arg-type]
+            tasks=repo,  # type: ignore[arg-type]
+            events=repo,  # type: ignore[arg-type]
+            zone=KOLKATA,
+            now=lambda: NOW,
+        )
         self.notifier = ChannelNotifier(
             channels=[Channel("console", real=False)],  # type: ignore[list-item]
             policy=NotificationPolicy(daily_budget=12),
             zone=KOLKATA,
             now=lambda: NOW,
         )
+
+
+class _Judgements:
+    """Stands in for both the decision and experiment repositories."""
+
+    def save(self, item: object) -> None: ...
+
+    def get(self, item_id: str) -> None:
+        return None
+
+    def all(self) -> list:
+        return []
+
+    def matching(self, phrase: str) -> list:
+        return []
+
+    def concluded(self) -> list:
+        return []
 
 
 class _Approvals:
@@ -248,11 +279,13 @@ class TestEverySectionExists:
         assert response.status_code == 200
         assert "<html" in response.text
 
-    def test_sections_without_a_feature_yet_say_which_epic_brings_them(self) -> None:
+    def test_every_section_is_now_real(self) -> None:
+        """No placeholders left. A page that lies about what exists is worse
+        than one that is missing."""
         body = client(Runtime(Repo())).get("/decisions").text
 
-        assert "Nothing here yet" in body
-        assert "epic 7" in body
+        assert "Nothing here yet" not in body
+        assert "decide we will not build the app" in body, "it says how to make one"
 
     def test_the_agent_page_states_every_capability_and_its_level(self) -> None:
         body = client(Runtime(Repo())).get("/agent").text

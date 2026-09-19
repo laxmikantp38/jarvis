@@ -17,7 +17,9 @@ from zoneinfo import ZoneInfo
 from aos.app.intake.commute_commands import CommuteCommands
 from aos.app.intake.deciding_commands import DecidingCommands
 from aos.app.intake.execution_commands import ExecutionCommands
+from aos.app.intake.judgement_commands import JudgementCommands
 from aos.app.intake.money_commands import MoneyCommands
+from aos.app.review.weekly import WeeklyReview
 from aos.app.work.capture import TaskCapture
 from aos.domain.content.footage import FootageReserve, assess
 from aos.ports.channel import InboundMessage
@@ -57,6 +59,8 @@ class Intake:
     deciding: DecidingCommands
     execution: ExecutionCommands
     commute: CommuteCommands
+    judgement: JudgementCommands
+    review: WeeklyReview
     zone: ZoneInfo
     agent_name: str
     horizon_days: int
@@ -92,7 +96,7 @@ class Intake:
             (_starting("now", "what now", "what should i do"), self.deciding.what_now),
             (_exactly("plan", "today", "schedule"), self.deciding.plan),
             (_exactly("replan", "rest of the day"), self.deciding.replan),
-            (_starting("why"), self.deciding.why),
+            (_starting("why"), self._why),
             (_exactly("stop", "drop", "cut"), self.deciding.stop),
             (_exactly("status", "how are you"), lambda _: self._status()),
             (_starting("earned", "earn", "received", "got paid"), self.money.earned),
@@ -104,6 +108,12 @@ class Intake:
             (_starting("done"), lambda raw: self._complete(_after("done", raw))),
             (_exactly("projects"), lambda _: self._projects()),
             (_starting("footage"), lambda raw: self._footage(raw.lower())),
+            (_starting("decide", "decided", "decision"), self.judgement.decide),
+            (_exactly("decisions"), self.judgement.decisions_list),
+            (_starting("experiment", "try"), self.judgement.experiment),
+            (_exactly("experiments"), self.judgement.experiments_list),
+            (_starting("conclude"), self.judgement.conclude),
+            (_exactly("review", "weekly", "weekly review"), self._review),
             (_starting("brief", "briefing"), self.commute.brief),
             (_starting("mode"), self.commute.mode),
             (_exactly("shape", "day shape"), self.commute.today_shape),
@@ -116,6 +126,20 @@ class Intake:
             (_starting("permission"), self.execution.permission),
             (_exactly("help", "?"), lambda _: self._help()),
         ]
+
+    def _why(self, raw: str) -> str:
+        """`why 2` explains a ranking; `why did we...` recalls a decision.
+
+        One word, two questions. Splitting on whether a number follows is what
+        he would expect, and asking him to remember two verbs is not.
+        """
+        argument = raw[len("why") :].strip()
+        if argument.isdigit():
+            return self.deciding.why(raw)
+        return self.judgement.why_not(raw)
+
+    def _review(self, _: str) -> str:
+        return self.review.compose().render()
 
     def _next_up(self) -> str:
         upcoming = sorted(
@@ -138,7 +162,9 @@ class Intake:
     def _help(self) -> str:
         return (
             "I understand: now, now <minutes>, plan, replan, why <n>, stop, "
-            "brief, mode, mode <name>, shape, "
+            "brief, mode, mode <name>, shape, review, "
+            "decide <what> because <why>, decisions, why did we <thing>, "
+            "experiment <what> <n> to <n>, experiments, conclude <id> <n> <learned>, "
             "tools, waiting, approve <id>, deny <id>, history, why did you <id>, "
             "next, status, goal, money, tasks, task <what>, "
             "done <n>, projects, footage, footage <n>, "

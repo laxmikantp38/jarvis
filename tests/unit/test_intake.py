@@ -15,8 +15,10 @@ from aos.app.finance.ledger import Ledger
 from aos.app.intake.commute_commands import CommuteCommands
 from aos.app.intake.deciding_commands import DecidingCommands
 from aos.app.intake.execution_commands import ExecutionCommands
+from aos.app.intake.judgement_commands import JudgementCommands
 from aos.app.intake.money_commands import MoneyCommands
 from aos.app.intake.router import Intake
+from aos.app.review.weekly import WeeklyReview
 from aos.app.work.capture import TaskCapture
 from aos.domain.content.footage import FootageReserve
 from aos.domain.scheduling.recurrence import EVERY_DAY, Recurrence
@@ -150,6 +152,49 @@ class _Goals:
         return []
 
 
+class _Decisions:
+    def __init__(self) -> None:
+        self.items: list = []
+
+    def save(self, decision: object) -> None:
+        self.items.append(decision)
+
+    def get(self, decision_id: str) -> None:
+        return None
+
+    def all(self) -> list:
+        return list(self.items)
+
+    def matching(self, phrase: str) -> list:
+        return []
+
+
+class _Experiments:
+    def __init__(self) -> None:
+        self.items: list = []
+
+    def save(self, experiment: object) -> None:
+        self.items.append(experiment)
+
+    def get(self, experiment_id: str) -> None:
+        return None
+
+    def all(self) -> list:
+        return list(self.items)
+
+    def concluded(self) -> list:
+        return []
+
+
+def _ledger_for() -> Ledger:
+    return Ledger(
+        revenue=_Revenue(),  # type: ignore[arg-type]
+        expenses=_Expenses(),  # type: ignore[arg-type]
+        events=FakeEvents(),  # type: ignore[arg-type]
+        now=lambda: NOW,
+    )
+
+
 class _Facts:
     def __init__(self) -> None:
         self._values: dict[str, str] = {}
@@ -225,6 +270,26 @@ def build(
                 projects=projects,  # type: ignore[arg-type]
                 now=lambda: NOW,
             ),
+            zone=KOLKATA,
+            now=lambda: NOW,
+        ),
+        judgement=JudgementCommands(
+            decisions=_Decisions(),  # type: ignore[arg-type]
+            experiments=_Experiments(),  # type: ignore[arg-type]
+            zone=KOLKATA,
+            now=lambda: NOW,
+        ),
+        review=WeeklyReview(
+            advisor=Advisor(
+                tasks=tasks,  # type: ignore[arg-type]
+                projects=projects,  # type: ignore[arg-type]
+                now=lambda: NOW,
+            ),
+            ledger=_ledger_for(),
+            goals=Goals(goals=_Goals(), revenue=_Revenue(), now=lambda: NOW),  # type: ignore[arg-type]
+            projects=projects,  # type: ignore[arg-type]
+            tasks=tasks,  # type: ignore[arg-type]
+            events=FakeEvents(),  # type: ignore[arg-type]
             zone=KOLKATA,
             now=lambda: NOW,
         ),

@@ -29,6 +29,10 @@ from aos.adapters.persistence.sqlite.finance_repository import (
     SqliteGoalRepository,
     SqliteRevenueRepository,
 )
+from aos.adapters.persistence.sqlite.judgement_repository import (
+    SqliteDecisionRepository,
+    SqliteExperimentRepository,
+)
 from aos.adapters.persistence.sqlite.trigger_repository import SqliteTriggerRepository
 from aos.adapters.persistence.sqlite.work_repository import (
     SqliteEventStore,
@@ -51,8 +55,10 @@ from aos.app.finance.ledger import Ledger
 from aos.app.intake.commute_commands import CommuteCommands
 from aos.app.intake.deciding_commands import DecidingCommands
 from aos.app.intake.execution_commands import ExecutionCommands
+from aos.app.intake.judgement_commands import JudgementCommands
 from aos.app.intake.money_commands import MoneyCommands
 from aos.app.intake.router import Intake
+from aos.app.review.weekly import WeeklyReview
 from aos.app.scheduling.scheduler import Scheduler
 from aos.app.work.capture import TaskCapture
 from aos.common import paths
@@ -84,6 +90,9 @@ class Runtime:
     advisor: Advisor
     modes: Modes
     briefing: CommuteBriefing
+    decisions: SqliteDecisionRepository
+    experiments: SqliteExperimentRepository
+    review: WeeklyReview
     executor: Executor
     scheduler: Scheduler
     footage_watch: FootageWatch
@@ -134,6 +143,18 @@ def build(settings: Settings) -> Runtime:
     capture = TaskCapture(projects=projects, tasks=tasks, events=events, now=utc_now)
     advisor = Advisor(tasks=tasks, projects=projects, now=utc_now)
     modes = Modes(facts=facts, zone=zone, now=utc_now)
+    decisions = SqliteDecisionRepository(sessions)
+    experiments = SqliteExperimentRepository(sessions)
+    review = WeeklyReview(
+        advisor=advisor,
+        ledger=ledger,
+        goals=goal_engine,
+        projects=projects,
+        tasks=tasks,
+        events=events,
+        zone=zone,
+        now=utc_now,
+    )
     briefing = CommuteBriefing(advisor=advisor, goals=goal_engine, zone=zone, now=utc_now)
     # Confined to the project itself until he says which other trees are fair game.
     roots = (paths.project_root().resolve(),)
@@ -172,6 +193,9 @@ def build(settings: Settings) -> Runtime:
         advisor=advisor,
         modes=modes,
         briefing=briefing,
+        decisions=decisions,
+        experiments=experiments,
+        review=review,
         executor=executor,
         scheduler=Scheduler(triggers, notifier, zone),
         footage_watch=FootageWatch(
@@ -192,6 +216,10 @@ def build(settings: Settings) -> Runtime:
             deciding=DecidingCommands(advisor=advisor, zone=zone, now=utc_now),
             execution=ExecutionCommands(executor=executor, zone=zone, now=utc_now),
             commute=CommuteCommands(modes=modes, briefing=briefing),
+            judgement=JudgementCommands(
+                decisions=decisions, experiments=experiments, zone=zone, now=utc_now
+            ),
+            review=review,
             zone=zone,
             agent_name=settings.agent_name,
             horizon_days=settings.content.horizon_days,

@@ -91,6 +91,7 @@ SECTIONS: list[tuple[str, str]] = [
     ("/memory", "Memory"),
     ("/decisions", "Decisions"),
     ("/experiments", "Experiments"),
+    ("/review", "Review"),
     ("/notifications", "Notifications"),
     ("/integrations", "Integrations"),
     ("/audit", "Audit"),

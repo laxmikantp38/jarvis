@@ -21,10 +21,10 @@
 | **R1 — Survive and measure** | 1–3 | 21 | **21** | **Complete** |
 | ⏸ Stop and earn | — | — | — | ~4 months, no build |
 | R2 — Leverage | 4–6 | 25 | **19** | **Epic 4 done · Epic 5 safety core done · Epic 6 all but speech I/O** |
-| R3 — Judgement and reach | 7–9 | 20 | 0 | Later |
+| R3 — Judgement and reach | 7–9 | 20 | **6** | **Epic 7 mostly done** |
 | R4 — The office floor | 10 | 7 | 0 | Later |
 
-**Next action:** Epic 7 — it advises me (decision journal, experiments, weekly review). **Blocked and waiting on you:** Epic 5 stories 5.5–5.7 and 5.12 need the Ghumr repo location and `gh auth login`; Epic 6 story 6.1 needs a microphone and TTS on the phone rather than this host.
+**Next action:** Epic 9 (the reel ships itself) or Epic 10 (the office floor). **Blocked and waiting on you:** Epic 5 stories 5.5–5.7 and 5.12 need the Ghumr repo location and `gh auth login`; Epic 6 story 6.1 needs a microphone and TTS on the phone rather than this host.
 
 **Epics 1, 2, 3 and 4 are complete.** R2 was pulled forward from month 7 because the system is in daily use now and the ordering question — what to do next — was the live pain.
 
@@ -154,18 +154,18 @@ Spoken commute briefing; create, reschedule and ask by voice without touching a 
 Recommendations with evidence, a decision journal, experiments that conclude, and a weekly review ending in exactly three focus items.
 **Covers:** FR-3, FR-4, FR-5, FR-46–FR-50, FR-63–FR-72
 
-| | Story | Status |
-|---|---|---|
-| 7.1 | Show your working | ⚪ |
-| 7.2 | Disagree with me when the data supports it | ⚪ |
-| 7.3 | Remember why we decided things | ⚪ |
-| 7.4 | Tell me when a past decision has expired | ⚪ |
-| 7.5 | Run experiments that actually conclude | ⚪ |
-| 7.6 | Learn how wrong my estimates are | ⚪ |
-| 7.7 | Brief me each morning and review each night | ⚪ |
-| 7.8 | Give me three things a week, not twenty | ⚪ |
-| 7.9 | Call out what I keep avoiding | ⚪ |
-| 7.10 | Show me where my time actually went | ⚪ |
+| | Story | Status | Notes |
+|---|---|---|---|
+| 7.1 | Show your working | ✅ | Every score carries its arithmetic and says which inputs are guesses |
+| 7.2 | Disagree with me when the data supports it | ✅ | `stop`, the wasted-evening warning, and signals that name the evidence |
+| 7.3 | Remember why we decided things | ✅ | `decide X because Y`; reasoning mandatory. `why did we <thing>` recalls it |
+| 7.4 | Tell me when a past decision has expired | ✅ | Date and threshold triggers; `revisit if users passes 4000` parsed |
+| 7.5 | Run experiments that actually conclude | ✅ | Baseline mandatory up front; inconclusive is a first-class verdict |
+| 7.6 | Learn how wrong my estimates are | 🟡 | Prior experiments are cited, but estimate-vs-actual needs time tracking |
+| 7.7 | Brief me each morning and review each night | 🟡 | Commute briefing done; the 22:30 end-of-day review is not built |
+| 7.8 | Give me three things a week, not twenty | ✅ | Weekly review ends in exactly three, chosen not listed |
+| 7.9 | Call out what I keep avoiding | 🟡 | Proliferation fires on real data; postponement needs a reschedule command |
+| 7.10 | Show me where my time actually went | ⬜ | Needs time tracking, which nothing records yet |
 
 ## Epic 8: It reaches me anywhere 🟡
 

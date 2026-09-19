@@ -1,0 +1,26 @@
+from typing import Protocol
+
+from aos.domain.judgement.decision import Decision
+from aos.domain.judgement.experiment import Experiment
+
+
+class DecisionRepository(Protocol):
+    def save(self, decision: Decision) -> None: ...
+
+    def get(self, decision_id: str) -> Decision | None: ...
+
+    def all(self) -> list[Decision]: ...
+
+    def matching(self, phrase: str) -> list[Decision]:
+        """Found by the words he used, not by an identifier he never saw."""
+        ...
+
+
+class ExperimentRepository(Protocol):
+    def save(self, experiment: Experiment) -> None: ...
+
+    def get(self, experiment_id: str) -> Experiment | None: ...
+
+    def all(self) -> list[Experiment]: ...
+
+    def concluded(self) -> list[Experiment]: ...

@@ -7,7 +7,6 @@ say so plainly rather than rendering a zero (NFR-18).
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -17,14 +16,13 @@ from fastapi.responses import HTMLResponse
 from aos.common.timeutil import utc_now
 from aos.domain.context.mode import suppressed_in
 from aos.entrypoints.api.agent_pages import register_agent_pages
+from aos.entrypoints.api.judgement_pages import register_judgement_pages
 from aos.entrypoints.api.money_pages import register_money_pages
 from aos.entrypoints.api.plan_pages import register_plan_pages
 from aos.entrypoints.api.render import Chrome, empty, instrument, kv, page, table
 
 if TYPE_CHECKING:
     from aos.entrypoints.service.wiring import Runtime
-
-NOT_BUILT_YET = "Nothing here yet"
 
 
 def create_app(runtime: Runtime) -> FastAPI:
@@ -281,37 +279,5 @@ def create_app(runtime: Runtime) -> FastAPI:
     register_money_pages(app, runtime, chrome)
     register_plan_pages(app, runtime, chrome)
     register_agent_pages(app, runtime, chrome)
-    _register_placeholders(app, chrome)
+    register_judgement_pages(app, runtime, chrome)
     return app
-
-
-def _register_placeholders(app: FastAPI, chrome: Callable[[], Chrome]) -> None:
-    """Sections whose feature has not been built yet.
-
-    They exist so the navigation does not lie, and each says which story brings
-    it to life rather than showing an empty chart.
-    """
-    pending = {
-        "/decisions": ("Decisions", "What was chosen, why, and whether it still holds.", "epic 7"),
-        "/experiments": ("Experiments", "Hypotheses that reach a conclusion.", "epic 7"),
-    }
-
-    for path, (title, subtitle, when) in pending.items():
-
-        def make(
-            path: str = path,
-            title: str = title,
-            subtitle: str = subtitle,
-            when: str = when,
-        ) -> None:
-            @app.get(path, response_class=HTMLResponse)
-            def view() -> str:
-                return page(
-                    chrome(),
-                    path,
-                    title,
-                    subtitle,
-                    empty(NOT_BUILT_YET, f"This arrives with {when}."),
-                )
-
-        make()

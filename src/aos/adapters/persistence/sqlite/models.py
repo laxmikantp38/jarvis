@@ -194,3 +194,43 @@ class ActionRow(Base):
     error: Mapped[str] = mapped_column(Text, default="")
     stage: Mapped[str] = mapped_column(String(32), default="")
     contained: Mapped[str] = mapped_column(Text, default="")
+
+
+class DecisionRow(Base):
+    __tablename__ = "decision"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    statement: Mapped[str] = mapped_column(Text)
+    reasoning: Mapped[str] = mapped_column(Text)
+    decided_on: Mapped[date] = mapped_column(Date)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime)
+    alternatives: Mapped[str] = mapped_column(Text, default="")
+    expected: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(16), default="active")
+    project_key: Mapped[str] = mapped_column(String(32), default="")
+    goal_key: Mapped[str] = mapped_column(String(48), default="")
+    superseded_by: Mapped[str] = mapped_column(String(36), default="")
+    revisit_note: Mapped[str] = mapped_column(Text, default="")
+    trigger_kind: Mapped[str] = mapped_column(String(16), default="never")
+    trigger_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    trigger_metric: Mapped[str] = mapped_column(String(64), default="")
+    trigger_crosses: Mapped[Decimal | None] = mapped_column(Numeric, nullable=True)
+    trigger_event: Mapped[str] = mapped_column(Text, default="")
+
+
+class ExperimentRow(Base):
+    __tablename__ = "experiment"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    hypothesis: Mapped[str] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(Text)
+    metric: Mapped[str] = mapped_column(String(64))
+    baseline: Mapped[Decimal] = mapped_column(Numeric)
+    target: Mapped[Decimal] = mapped_column(Numeric)
+    started_on: Mapped[date] = mapped_column(Date)
+    ends_on: Mapped[date] = mapped_column(Date)
+    project_key: Mapped[str] = mapped_column(String(32), default="")
+    result: Mapped[Decimal | None] = mapped_column(Numeric, nullable=True)
+    conclusion: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    learned: Mapped[str] = mapped_column(Text, default="")
+    decision_id: Mapped[str] = mapped_column(String(36), default="")
