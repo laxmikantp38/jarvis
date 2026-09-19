@@ -19,6 +19,7 @@ from aos.entrypoints.api.agent_pages import register_agent_pages
 from aos.entrypoints.api.content_pages import register_content_pages
 from aos.entrypoints.api.judgement_pages import register_judgement_pages
 from aos.entrypoints.api.money_pages import register_money_pages
+from aos.entrypoints.api.office import register_office
 from aos.entrypoints.api.plan_pages import register_plan_pages
 from aos.entrypoints.api.render import Chrome, empty, instrument, kv, page, table
 
@@ -282,4 +283,5 @@ def create_app(runtime: Runtime) -> FastAPI:
     register_agent_pages(app, runtime, chrome)
     register_judgement_pages(app, runtime, chrome)
     register_content_pages(app, runtime, chrome)
+    register_office(app, runtime, chrome)
     return app

@@ -22,9 +22,9 @@
 | ⏸ Stop and earn | — | — | — | ~4 months, no build |
 | R2 — Leverage | 4–6 | 25 | **19** | **Epic 4 done · Epic 5 safety core done · Epic 6 all but speech I/O** |
 | R3 — Judgement and reach | 7–9 | 20 | **10** | **Epic 7 and 9 mostly done; Epic 8 untouched** |
-| R4 — The office floor | 10 | 7 | 0 | Later |
+| R4 — The office floor | 10 | 7 | **7** | **Complete** |
 
-**Next action:** Epic 10 (the office floor) — the isometric UI as the agent surface. **Blocked and waiting on you:** Epic 5 stories 5.5–5.7 and 5.12 need the Ghumr repo location and `gh auth login`; Epic 6 story 6.1 needs a microphone and TTS on the phone rather than this host.
+**Next action:** Epic 8 (WhatsApp, wake-up call, phone screen view) is the last untouched epic. **Blocked and waiting on you:** Epic 5 stories 5.5–5.7 and 5.12 need the Ghumr repo location and `gh auth login`; Epic 6 story 6.1 needs a microphone and TTS on the phone rather than this host.
 
 **Epics 1, 2, 3 and 4 are complete.** R2 was pulled forward from month 7 because the system is in daily use now and the ordering question — what to do next — was the live pain.
 
@@ -129,7 +129,7 @@ Executes approved work — nothing above a safe local draft without approval, ev
 | 5.8 | Treat what you read as data, not orders | ✅ | Tool output wrapped and fenced; attempts recorded, not silent |
 | 5.9 | Tell me the truth when it fails | ✅ | Partial names both halves; a failure must say what failed |
 | 5.10 | Show me everything you did and who approved it | ✅ | action_record append-only at the database, verified live |
-| 5.11 | Show me who's working | ⚪ |
+| 5.11 | Show me who's working | ✅ | Five desks derived from the action log; list view is the default |
 | 5.12 | Know what's wrong with Railzy | ⚪ |
 
 ## Epic 6: I can use it in the car
@@ -204,15 +204,15 @@ Content calendar, per-platform generation, shipping reduced to a single approval
 The isometric office as the full agent surface. *Story 5.11 already covers the functional need with a list view — this epic is the surface itself.*
 **Covers:** FR-88, FR-89
 
-| | Story | Status |
-|---|---|---|
-| 10.1 | Build the isometric floor | ⚪ |
-| 10.2 | Give every role a recognisable person | ⚪ |
-| 10.3 | Make assignment visible | ⚪ |
-| 10.4 | Make approvals arrive at my desk | ⚪ |
-| 10.5 | Light the room | ⚪ |
-| 10.6 | Handle a real floor, not a demo | ⚪ |
-| 10.7 | Stay cheap enough to leave open all day | ⚪ |
+| | Story | Status | Notes |
+|---|---|---|---|
+| 10.1 | Build the isometric floor | ✅ | CSS transform, no canvas or animation loop; flattens on mobile |
+| 10.2 | Give every role a recognisable person | ✅ | Five roles, each a lens over the tool registry by prefix |
+| 10.3 | Make assignment visible | ✅ | Desk shows state, what it is on, elapsed, and today's count |
+| 10.4 | Make approvals arrive at my desk | ✅ | Owner's corner links to /agent, where L3 is granted |
+| 10.5 | Light the room | ✅ | Stripe per state - idle dim, working green, blocked red |
+| 10.6 | Handle a real floor, not a demo | ✅ | Fixed seats so the room never rearranges; expiry honoured |
+| 10.7 | Stay cheap enough to leave open all day | ✅ | Static HTML, no polling, no framework - free to leave open |
 
 ---
 
