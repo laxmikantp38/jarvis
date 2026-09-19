@@ -54,11 +54,21 @@ nav a{display:flex;justify-content:space-between;align-items:center;
 nav a.on{color:var(--ink);border-left-color:var(--accent);
   background:linear-gradient(90deg,var(--accent-glow),transparent 78%)}
 nav a:hover{text-decoration:none;color:var(--ink);background:rgba(255,255,255,.03)}
-nav .count{font-family:var(--mono);font-size:10px;color:var(--faint)}
+nav .count{font-family:var(--mono);font-size:10px;color:var(--faint);
+  background:rgba(255,255,255,.05);border-radius:999px;padding:1px 6px}
+nav .group{font-family:var(--mono);font-size:9px;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--faint);margin:16px 0 5px;padding:0 16px}
+.live{display:inline-block;width:6px;height:6px;border-radius:50%;
+  background:var(--ok);margin-right:6px;vertical-align:middle;
+  box-shadow:0 0 0 3px rgba(87,196,134,.16)}
 
 main{padding:26px 28px 64px;max-width:1060px}
-h1{font-size:23px;margin:0 0 4px;font-weight:600;letter-spacing:-.015em}
-.sub{color:var(--dim);font-size:13px;margin:0 0 22px}
+header{display:flex;align-items:flex-start;justify-content:space-between;
+  gap:20px;margin:0 0 22px;padding-bottom:16px;
+  border-bottom:1px solid var(--rule-soft)}
+h1{font-size:25px;margin:0 0 5px;font-weight:600;letter-spacing:-.02em}
+.sub{color:var(--dim);font-size:13px;margin:0;max-width:62ch}
+header .pill{flex:none;margin-top:6px}
 .legend{font-family:var(--mono);font-size:10px;letter-spacing:.16em;
   text-transform:uppercase;color:var(--faint);margin:0}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(272px,1fr))}
@@ -131,28 +141,64 @@ footer{margin-top:30px;padding-top:12px;border-top:1px solid var(--rule-soft);
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 """
 
-SECTIONS: list[tuple[str, str]] = [
-    ("/", "Dashboard"),
-    ("/ask", "Ask"),
-    ("/today", "Today"),
-    ("/ranking", "Ranking"),
-    ("/agent", "Agent"),
-    ("/office", "Office"),
-    ("/tasks", "Tasks"),
-    ("/schedule", "Schedule"),
-    ("/content", "Content"),
-    ("/projects", "Projects"),
-    ("/goals", "Goals"),
-    ("/revenue", "Revenue"),
-    ("/memory", "Memory"),
-    ("/decisions", "Decisions"),
-    ("/experiments", "Experiments"),
-    ("/review", "Review"),
-    ("/notifications", "Notifications"),
-    ("/integrations", "Integrations"),
-    ("/audit", "Audit"),
-    ("/settings", "Settings"),
+# Grouped, because twenty flat links is a database admin panel rather than a
+# product. The order is the order of a day: ask it something, see today, then
+# the things that only matter weekly.
+GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
+    (
+        "",
+        [
+            ("/", "Dashboard"),
+            ("/ask", "Ask"),
+        ],
+    ),
+    (
+        "Today",
+        [
+            ("/today", "Today"),
+            ("/tasks", "Tasks"),
+            ("/ranking", "Ranking"),
+            ("/schedule", "Schedule"),
+        ],
+    ),
+    (
+        "The agent",
+        [
+            ("/agent", "Approvals"),
+            ("/office", "Office"),
+            ("/audit", "Audit"),
+        ],
+    ),
+    (
+        "The ventures",
+        [
+            ("/projects", "Projects"),
+            ("/content", "Content"),
+            ("/revenue", "Revenue"),
+            ("/goals", "Goals"),
+        ],
+    ),
+    (
+        "Judgement",
+        [
+            ("/review", "Review"),
+            ("/decisions", "Decisions"),
+            ("/experiments", "Experiments"),
+            ("/memory", "Memory"),
+        ],
+    ),
+    (
+        "System",
+        [
+            ("/notifications", "Notifications"),
+            ("/integrations", "Integrations"),
+            ("/settings", "Settings"),
+        ],
+    ),
 ]
+
+# Flat, for anything that needs to walk every page.
+SECTIONS: list[tuple[str, str]] = [item for _, items in GROUPS for item in items]
 
 
 @dataclass(frozen=True)
@@ -169,7 +215,8 @@ def page(chrome: Chrome, path: str, title: str, subtitle: str, body: str) -> str
         f"<title>{escape(title)} &middot; {escape(chrome.agent_name)}</title>"
         f'<style>{STYLE}</style></head><body><div class="layout">'
         f"{_nav(chrome, path)}"
-        f'<main><h1>{escape(title)}</h1><p class="sub">{escape(subtitle)}</p>'
+        f"<main><header><div><h1>{escape(title)}</h1>"
+        f'<p class="sub">{escape(subtitle)}</p></div>{_status(chrome)}</header>'
         f"{body}"
         f"<footer>{escape(chrome.agent_name)} &middot; {escape(chrome.environment)} "
         "&middot; local only, not reachable from another machine</footer>"
@@ -178,16 +225,29 @@ def page(chrome: Chrome, path: str, title: str, subtitle: str, body: str) -> str
 
 
 def _nav(chrome: Chrome, current: str) -> str:
-    links = []
-    for path, label in SECTIONS:
-        count = chrome.counts.get(label.lower())
-        badge = f'<span class="count">{count}</span>' if count else ""
-        on = " on" if path == current else ""
-        links.append(f'<a class="item{on}" href="{path}">{escape(label)}{badge}</a>')
+    blocks = []
+    for heading, items in GROUPS:
+        if heading:
+            blocks.append(f'<p class="group">{escape(heading)}</p>')
+        for path, label in items:
+            count = chrome.counts.get(label.lower())
+            badge = f'<span class="count">{count}</span>' if count else ""
+            on = " on" if path == current else ""
+            blocks.append(f'<a class="item{on}" href="{path}">{escape(label)}{badge}</a>')
+
     return (
         f'<nav><div class="brand"><b>{escape(chrome.agent_name.upper())}</b>'
-        f"<span>{escape(chrome.environment)}</span></div>{''.join(links)}</nav>"
+        f'<span><i class="live"></i>{escape(chrome.environment)}</span></div>'
+        f"{''.join(blocks)}</nav>"
     )
+
+
+def _status(chrome: Chrome) -> str:
+    """Top right, so the state of the thing is visible on every page."""
+    pending = chrome.counts.get("approvals", 0)
+    if pending:
+        return f'<span class="pill warn">{pending} waiting on you</span>'
+    return '<span class="pill ok">running</span>'
 
 
 def instrument(label: str, body: str, *, stripe: str = "idle", pill: str = "") -> str:

@@ -15,6 +15,7 @@ from fastapi.responses import HTMLResponse
 
 from aos.common.timeutil import utc_now
 from aos.domain.context.mode import suppressed_in
+from aos.domain.execution.approval import Outcome
 from aos.entrypoints.api.agent_pages import register_agent_pages
 from aos.entrypoints.api.ask import register_ask
 from aos.entrypoints.api.content_pages import register_content_pages
@@ -38,6 +39,11 @@ def create_app(runtime: Runtime) -> FastAPI:
             counts={
                 "tasks": len(runtime.tasks.open_tasks()),
                 "projects": len(runtime.projects.all()),
+                "approvals": sum(
+                    1
+                    for request in runtime.executor.approvals.pending()
+                    if request.status(utc_now()) is Outcome.PENDING
+                ),
             },
         )
 
@@ -73,12 +79,19 @@ def create_app(runtime: Runtime) -> FastAPI:
 
         context = runtime.modes.current()
         footage_state = "crit" if reserve.days_covered == 0 else "ok"
+        ask_here = (
+            '<form class="ask" method="post" action="/ask">'
+            '<input name="text" autocomplete="off" '
+            'placeholder="Tell it what you want done...">'
+            "<button>Send</button></form>"
+        )
         return page(
             chrome(),
             "/",
             "Dashboard",
             f"{runtime.settings.agent_name} is running. Everything on this page is local.",
-            '<div class="grid">'
+            ask_here
+            + '<div class="grid">'
             + next_up
             + instrument(
                 "Open work",
