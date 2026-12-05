@@ -1,0 +1,88 @@
+"""Speech to text for the wake gate (and the fallback turn): Groq's hosted Whisper.
+
+Only speech segments are sent, never a continuous stream. Groq's firewall refuses requests
+without a User-Agent, so one is always set. The key comes from the OS credential store and is
+never logged.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import urllib.error
+import urllib.request
+import wave
+from uuid import uuid4
+
+from aos.voice_app.wake import SAMPLE_RATE
+
+ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions"
+MODEL = "whisper-large-v3-turbo"
+USER_AGENT = "aos-voice/1.0"
+TIMEOUT_S = 10.0
+
+
+class TranscribeError(RuntimeError):
+    """The transcript could not be had; the reason is safe to show."""
+
+
+def wav_bytes(pcm: bytes, rate: int = SAMPLE_RATE) -> bytes:
+    """16-bit mono PCM wrapped as a WAV file, in memory."""
+    out = io.BytesIO()
+    with wave.open(out, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(rate)
+        wav.writeframes(pcm)
+    return out.getvalue()
+
+
+def multipart(fields: dict[str, str], audio: bytes) -> tuple[bytes, str]:
+    """A multipart/form-data body with the fields and one `file` part; returns (body, type)."""
+    boundary = uuid4().hex
+    parts: list[bytes] = []
+    for name, value in fields.items():
+        parts.append(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n'
+            f"{value}\r\n".encode()
+        )
+    parts.append(
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="speech.wav"\r\n'
+        "Content-Type: audio/wav\r\n\r\n".encode()
+    )
+    parts.append(audio)
+    parts.append(f"\r\n--{boundary}--\r\n".encode())
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
+
+
+class GroqTranscriber:
+    def __init__(self, key: str, prompt: str = "", endpoint: str = ENDPOINT) -> None:
+        self._key = key
+        self._prompt = prompt
+        self._endpoint = endpoint
+
+    def transcribe(self, pcm: bytes) -> str:
+        fields = {"model": MODEL, "response_format": "json", "temperature": "0"}
+        if self._prompt:
+            fields["prompt"] = self._prompt  # names the wake word, so Whisper spells it right
+        body, content_type = multipart(fields, wav_bytes(pcm))
+        request = urllib.request.Request(  # noqa: S310 - a fixed https endpoint
+            self._endpoint,
+            data=body,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {self._key}",
+                "Content-Type": content_type,
+                "User-Agent": USER_AGENT,
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:  # noqa: S310
+                answer = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as failure:
+            raise TranscribeError(f"transcription refused (HTTP {failure.code})") from failure
+        except (urllib.error.URLError, TimeoutError, OSError) as failure:
+            raise TranscribeError("transcription service unreachable") from failure
+        except json.JSONDecodeError as failure:
+            raise TranscribeError("transcription answer unreadable") from failure
+        return str(answer.get("text", "")).strip() if isinstance(answer, dict) else ""

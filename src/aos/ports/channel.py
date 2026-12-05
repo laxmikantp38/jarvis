@@ -23,10 +23,52 @@ class OutboundMessage:
     body: str
     notification_class: NotificationClass
     late: bool = False
+    workspace: str = ""
+    """The display name of the workspace this is about; empty when it is about none."""
+    urgent: bool = False
+    """An approval or a reply to the owner: it never waits behind a rate limit."""
+    voice: bool = False
+    """Also deliver it spoken, where the channel can; the text always goes first."""
+    approvals: tuple[str, ...] = ()
+    """Approval ids this message asks about: the only thing that earns it answer buttons."""
+    feedback: str = ""
+    """The job whose final reply this is: it earns good and poor buttons, where the channel can."""
+    speaker: str = ""
+    """The member key whose voice says it when it goes as a voice note; empty for the chief."""
 
     def rendered(self) -> str:
         prefix = "(missed while I was off) " if self.late else ""
-        return f"{prefix}{self.title}\n{self.body}".strip()
+        return with_workspace(self.workspace, f"{prefix}{self.title}\n{self.body}".strip())
+
+
+def with_workspace(name: str, text: str) -> str:
+    """`GHUMR: ` in front of a message about a workspace, once and never twice."""
+    if not name or text.startswith(f"{name}:"):
+        return text
+    return f"{name}: {text}"
+
+
+SLASH_COMMANDS: tuple[tuple[str, str], ...] = (
+    ("help", "What I understand"),
+    ("status", "Is everything running"),
+    ("projects", "Every project and workspace"),
+    ("team", "Who is working on what"),
+    ("tasks", "What is open"),
+    ("approvals", "What waits on your OK"),
+    ("reports", "The weekly review"),
+    ("videos", "Recent videos"),
+    ("alarms", "What is scheduled next"),
+    ("ghumr", "GHUMR summary"),
+    ("bazaar", "GHUMR Bazaar summary"),
+    ("railzy", "Railzy summary"),
+    ("etu", "Explore The Unmapped summary"),
+    ("meeting", "Call the team to the meeting room"),
+    ("model", "Switch an employee's model for a while"),
+    ("pause", "Pause everything: schedule, marketing run and jobs"),
+    ("resume", "Resume after a pause"),
+    ("stop", "Emergency stop: pause and cancel every open job"),
+)
+"""The command menu Telegram shows; the router answers each of them."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +80,12 @@ class InboundMessage:
     sender: str
     text: str
     received_at: datetime
+    voice: bool = False
+    """The words were spoken (a voice note or the microphone), not typed."""
+    member: str = ""
+    """Whose thread the owner has open when this is free text; empty for the chief."""
+    reply_to_text: str = ""
+    """The text of the message this one answers, where the channel says; empty otherwise."""
 
 
 @dataclass(frozen=True, slots=True)

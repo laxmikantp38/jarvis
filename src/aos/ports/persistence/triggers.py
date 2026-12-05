@@ -15,6 +15,10 @@ class TriggerRepository(Protocol):
         """Insert or update by key."""
         ...
 
+    def delete(self, key: str) -> bool:
+        """Remove one. Returns whether it existed."""
+        ...
+
     def add_missing(self, triggers: list[Trigger]) -> list[str]:
         """Insert only those whose key is absent. Returns the keys inserted.
 

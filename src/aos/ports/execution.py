@@ -49,6 +49,10 @@ class ApprovalRepository(Protocol):
 
     def by_fingerprint(self, fingerprint: str) -> list[Request]: ...
 
+    def recent(self, limit: int) -> list[Request]:
+        """The newest requests of any outcome, newest first."""
+        ...
+
 
 class ActionLog(Protocol):
     """Append-only, like the event store. No update, no delete."""

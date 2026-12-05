@@ -98,3 +98,50 @@ def test_state_survives_a_new_connection(engine: Engine) -> None:
 
     reopened = SqliteTriggerRepository(session_factory(engine))
     assert reopened.get("standup") is not None
+
+
+def test_an_alarm_with_every_new_field_comes_back_identical(repository: TriggerRepository) -> None:
+    from datetime import date
+
+    from aos.domain.scheduling.trigger import Channel, Kind
+
+    moment = datetime(2026, 11, 29, 5, 30, tzinfo=UTC)
+    once = Trigger(
+        key="alarm-1",
+        title="Review campaign",
+        body="Review campaign",
+        recurrence=Recurrence(at=time(11, 0), on=date(2026, 11, 29)),
+        notification_class=NotificationClass.IMPORTANT,
+        next_due_at=moment,
+        kind=Kind.BRIEFING,
+        channel=Channel.IN_APP,
+        snooze_until=moment,
+        acknowledged_at=moment,
+    )
+    monthly = Trigger(
+        key="alarm-2",
+        title="Rent",
+        body="Rent",
+        recurrence=Recurrence(at=time(9, 0), month_day=31),
+        channel=Channel.BEEP,
+    )
+    repository.save(once)
+    repository.save(monthly)
+    assert repository.get("alarm-1") == once
+    assert repository.get("alarm-2") == monthly
+
+
+def test_delete_removes_one_and_says_whether_it_existed(repository: TriggerRepository) -> None:
+    repository.save(a_trigger())
+    assert repository.delete("standup") is True
+    assert repository.get("standup") is None
+    assert repository.delete("standup") is False
+
+
+def test_a_telegram_voice_channel_round_trips(repository: TriggerRepository) -> None:
+    from aos.domain.scheduling.trigger import Channel
+
+    voiced = replace(a_trigger("voiced"), channel=Channel.TELEGRAM_VOICE)
+    repository.save(voiced)
+    assert repository.get("voiced") == voiced
+    assert repository.get("voiced").channel.value == "telegram-voice"  # type: ignore[union-attr]

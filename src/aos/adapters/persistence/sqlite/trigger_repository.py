@@ -13,13 +13,21 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from aos.adapters.persistence.sqlite.models import TriggerRow
 from aos.domain.scheduling.recurrence import Recurrence
-from aos.domain.scheduling.trigger import NotificationClass, Trigger
+from aos.domain.scheduling.trigger import Channel, Delivery, Kind, NotificationClass, Trigger
 
 
 def _as_utc(moment: datetime | None) -> datetime | None:
     if moment is None:
         return None
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def _known[E: (Kind, Channel, Delivery)](kind: type[E], value: str | None, default: E) -> E:
+    """The stored word as its enum; a row written by something newer falls back, never crashes."""
+    try:
+        return kind(value or default.value)
+    except ValueError:
+        return default
 
 
 def _to_domain(row: TriggerRow) -> Trigger:
@@ -30,11 +38,18 @@ def _to_domain(row: TriggerRow) -> Trigger:
         recurrence=Recurrence(
             at=row.at,
             days=frozenset(int(d) for d in row.days.split(",") if d),
+            on=row.on_date,
+            month_day=row.month_day,
         ),
         notification_class=NotificationClass(row.notification_class),
         enabled=row.enabled,
         last_fired_at=_as_utc(row.last_fired_at),
         next_due_at=_as_utc(row.next_due_at),
+        kind=_known(Kind, row.kind, Kind.ALARM),
+        channel=_known(Channel, row.channel, Channel.TELEGRAM),
+        snooze_until=_as_utc(row.snooze_until),
+        acknowledged_at=_as_utc(row.acknowledged_at),
+        deliver=_known(Delivery, row.deliver, Delivery.TEXT),
     )
 
 
@@ -47,6 +62,13 @@ def _apply(row: TriggerRow, trigger: Trigger) -> None:
     row.enabled = trigger.enabled
     row.last_fired_at = trigger.last_fired_at
     row.next_due_at = trigger.next_due_at
+    row.kind = trigger.kind.value
+    row.channel = trigger.channel.value
+    row.on_date = trigger.recurrence.on
+    row.month_day = trigger.recurrence.month_day
+    row.snooze_until = trigger.snooze_until
+    row.acknowledged_at = trigger.acknowledged_at
+    row.deliver = trigger.deliver.value
 
 
 class SqliteTriggerRepository:
@@ -70,6 +92,14 @@ class SqliteTriggerRepository:
                 row = TriggerRow(key=trigger.key)
                 session.add(row)
             _apply(row, trigger)
+
+    def delete(self, key: str) -> bool:
+        with self._sessions() as session, session.begin():
+            row = session.get(TriggerRow, key)
+            if row is None:
+                return False
+            session.delete(row)
+            return True
 
     def add_missing(self, triggers: list[Trigger]) -> list[str]:
         inserted: list[str] = []

@@ -12,11 +12,11 @@ a restart: the next due instant is a fact on disk, not an inference.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
-from aos.domain.scheduling.recurrence import Recurrence, next_occurrence
+from aos.domain.scheduling.recurrence import Recurrence, following
 
 
 class NotificationClass(StrEnum):
@@ -37,6 +37,32 @@ class NotificationClass(StrEnum):
         return self in {NotificationClass.CRITICAL, NotificationClass.IMPORTANT}
 
 
+class Channel(StrEnum):
+    """Where a firing alarm reaches the owner."""
+
+    TELEGRAM = "telegram"
+    TELEGRAM_VOICE = "telegram-voice"
+    """Telegram, with the message also sent as a voice note."""
+    IN_APP = "in-app"
+    BEEP = "beep"
+    """The desktop alarm sound on this machine."""
+
+
+class Delivery(StrEnum):
+    """How a Telegram alarm is said: typed, as a voice note, or as a call to his phone."""
+
+    TEXT = "text"
+    VOICE = "voice"
+    """A voice note in the speaking member's voice, with the text as its caption."""
+    CALL = "call"
+    """A real Telegram call from the assistant's own account; a voice note when it cannot ring."""
+
+
+class Kind(StrEnum):
+    ALARM = "alarm"
+    BRIEFING = "briefing"
+
+
 @dataclass(frozen=True, slots=True)
 class Trigger:
     key: str
@@ -49,6 +75,13 @@ class Trigger:
     enabled: bool = True
     last_fired_at: datetime | None = None
     next_due_at: datetime | None = None
+    kind: Kind = Kind.ALARM
+    channel: Channel = Channel.TELEGRAM
+    snooze_until: datetime | None = None
+    """Set by a snooze: the alarm sounds again at this instant, whatever its schedule says."""
+    acknowledged_at: datetime | None = None
+    """When the owner answered the latest firing; cleared by the next one."""
+    deliver: Delivery = Delivery.TEXT
 
     def scheduled_from(self, now: datetime, zone: ZoneInfo) -> Trigger:
         """Give an unscheduled trigger its first due instant.
@@ -57,19 +90,43 @@ class Trigger:
         """
         if self.next_due_at is not None:
             return self
-        return replace(self, next_due_at=next_occurrence(now, self.recurrence, zone))
+        return replace(self, next_due_at=following(now, self.recurrence, zone))
 
     def is_due(self, now: datetime) -> bool:
         return self.enabled and self.next_due_at is not None and self.next_due_at <= now
 
+    def snooze_due(self, now: datetime) -> bool:
+        """A snoozed alarm whose pause is over and which nobody has answered."""
+        return (
+            self.enabled
+            and self.snooze_until is not None
+            and self.snooze_until <= now
+            and self.acknowledged_at is None
+        )
+
     def fired(self, now: datetime, zone: ZoneInfo) -> Trigger:
-        """Record the fire and advance past it, so the same instant cannot repeat."""
+        """Record the fire and advance past it, so the same instant cannot repeat.
+
+        A one-time alarm has nothing after it: `next_due_at` becomes None.
+        """
         return replace(
             self,
             last_fired_at=now,
-            next_due_at=next_occurrence(now, self.recurrence, zone),
+            next_due_at=following(now, self.recurrence, zone),
+            snooze_until=None,
+            acknowledged_at=None,
         )
+
+    def snooze_fired(self, now: datetime) -> Trigger:
+        """The snoozed alarm sounded again; its schedule is untouched."""
+        return replace(self, last_fired_at=now, snooze_until=None)
 
     def rescheduled(self, now: datetime, zone: ZoneInfo) -> Trigger:
         """Advance without firing - used for occurrences missed while the machine was off."""
-        return replace(self, next_due_at=next_occurrence(now, self.recurrence, zone))
+        return replace(self, next_due_at=following(now, self.recurrence, zone))
+
+    def snoozed(self, now: datetime, minutes: int) -> Trigger:
+        return replace(self, snooze_until=now + timedelta(minutes=minutes), acknowledged_at=None)
+
+    def acknowledged(self, now: datetime) -> Trigger:
+        return replace(self, acknowledged_at=now, snooze_until=None)

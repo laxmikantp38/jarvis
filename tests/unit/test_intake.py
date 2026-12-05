@@ -261,6 +261,9 @@ class _Approvals:
     def by_fingerprint(self, fingerprint: str) -> list:
         return []
 
+    def recent(self, limit: int) -> list:
+        return []
+
 
 class _Actions:
     def append(self, action: object) -> None: ...

@@ -18,6 +18,7 @@ from sqlalchemy import (
     String,
     Text,
     Time,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -45,6 +46,15 @@ class TriggerRow(Base):
     last_fired_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     next_due_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
+    kind: Mapped[str] = mapped_column(String(16), default="alarm", server_default="alarm")
+    channel: Mapped[str] = mapped_column(String(16), default="telegram", server_default="telegram")
+    on_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    """A one-time alarm's local date."""
+    month_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    snooze_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    deliver: Mapped[str] = mapped_column(String(8), default="text", server_default="text")
+
 
 class FootageReserveRow(Base):
     """One row. The reserve is a single running count, not a ledger."""
@@ -71,6 +81,40 @@ class ProjectRow(Base):
     name: Mapped[str] = mapped_column(String(120))
     objective: Mapped[str] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(String(20))
+    site: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    repo: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    brand: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    summary: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    division: Mapped[str] = mapped_column(String(12), default="", server_default="")
+
+
+class SocialAccountRow(Base):
+    """A workspace's account on one platform. The token is in the keychain, never here."""
+
+    __tablename__ = "social_account"
+    __table_args__ = (UniqueConstraint("project", "platform", name="uq_social_account"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project: Mapped[str] = mapped_column(String(32), ForeignKey("project.key"), index=True)
+    platform: Mapped[str] = mapped_column(String(12))
+    handle: Mapped[str] = mapped_column(String(120))
+    url: Mapped[str] = mapped_column(String(300))
+    connected: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    credential: Mapped[str] = mapped_column(String(80), default="", server_default="")
+
+
+class ProjectMemoryRow(Base):
+    """One thing the team remembers about a project."""
+
+    __tablename__ = "project_memory"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project: Mapped[str] = mapped_column(String(32), ForeignKey("project.key"), index=True)
+    kind: Mapped[str] = mapped_column(String(12))
+    text: Mapped[str] = mapped_column(String(1000))
+    source: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 
 class TaskRow(Base):
@@ -284,3 +328,165 @@ class ContentPerformanceRow(Base):
     saves: Mapped[int] = mapped_column(Integer, default=0)
     followers_gained: Mapped[int] = mapped_column(Integer, default=0)
     revenue_paise: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class TeamJobRow(Base):
+    """A job on the team board. The body is a document; the columns are for queries."""
+
+    __tablename__ = "team_job"
+
+    id: Mapped[str] = mapped_column(String(16), primary_key=True)
+    member: Mapped[str] = mapped_column(String(32), index=True)
+    status: Mapped[str] = mapped_column(String(16), index=True)
+    priority: Mapped[str] = mapped_column(String(8), index=True, default="normal")
+    project: Mapped[str] = mapped_column(String(16), index=True, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    doc: Mapped[dict[str, object]] = mapped_column(JSON)
+
+
+class MarketingAssetRow(Base):
+    __tablename__ = "marketing_asset"
+
+    id: Mapped[str] = mapped_column(String(16), primary_key=True)
+    brand: Mapped[str] = mapped_column(String(32), index=True)
+    status: Mapped[str] = mapped_column(String(16), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    doc: Mapped[dict[str, object]] = mapped_column(JSON)
+
+
+class MarketingPlanRow(Base):
+    __tablename__ = "marketing_plan"
+
+    id: Mapped[str] = mapped_column(String(16), primary_key=True)
+    brand: Mapped[str] = mapped_column(String(32), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    doc: Mapped[dict[str, object]] = mapped_column(JSON)
+
+
+class AiProviderRow(Base):
+    __tablename__ = "ai_provider"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(24))
+    base_url: Mapped[str] = mapped_column(String(255), default="")
+    secret_name: Mapped[str] = mapped_column(String(64))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class AiModelRow(Base):
+    __tablename__ = "ai_model"
+
+    ref: Mapped[str] = mapped_column(String(180), primary_key=True)
+    provider_id: Mapped[str] = mapped_column(String(32), index=True)
+    model_id: Mapped[str] = mapped_column(String(140))
+    label: Mapped[str] = mapped_column(String(96), default="")
+    capabilities: Mapped[str] = mapped_column(String(96))
+    price_in: Mapped[float | None] = mapped_column(Float, nullable=True)
+    price_out: Mapped[float | None] = mapped_column(Float, nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    timeout_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    context_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    no_thinking: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    verified: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class ModelUsageRow(Base):
+    __tablename__ = "model_usage"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    member: Mapped[str] = mapped_column(String(32), index=True)
+    job_id: Mapped[str] = mapped_column(String(32), default="", index=True)
+    provider_id: Mapped[str] = mapped_column(String(32))
+    model_id: Mapped[str] = mapped_column(String(140))
+    outcome: Mapped[str] = mapped_column(String(12))
+    error: Mapped[str] = mapped_column(String(240), default="")
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    priced: Mapped[bool] = mapped_column(Boolean, default=False)
+    fallback_from: Mapped[str] = mapped_column(String(180), default="")
+
+
+class AiAssignmentRow(Base):
+    __tablename__ = "ai_assignment"
+
+    member: Mapped[str] = mapped_column(String(32), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, primary_key=True)
+    model_ref: Mapped[str] = mapped_column(String(180))
+
+
+class ModelOverrideRow(Base):
+    __tablename__ = "model_override"
+
+    member: Mapped[str] = mapped_column(String(32), primary_key=True)
+    model_ref: Mapped[str] = mapped_column(String(180))
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    set_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class AiAssignmentHistoryRow(Base):
+    __tablename__ = "ai_assignment_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    member: Mapped[str] = mapped_column(String(32), index=True)
+    refs: Mapped[str] = mapped_column(Text)
+    changed_at: Mapped[datetime] = mapped_column(DateTime)
+    source: Mapped[str] = mapped_column(String(24))
+
+
+class EventLogRow(Base):
+    """The append-only event log. Ids only ever grow, even after old rows are pruned."""
+
+    __tablename__ = "event_log"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    type: Mapped[str] = mapped_column(String(40), index=True)
+    member: Mapped[str] = mapped_column(String(32), default="")
+    job_id: Mapped[str] = mapped_column(String(32), default="", index=True)
+    project: Mapped[str] = mapped_column(String(16), default="")
+    data: Mapped[dict[str, object]] = mapped_column(JSON)
+    parent_job: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+
+
+class ConversationMessageRow(Base):
+    """One thing said in the owner's conversation with a member. Never deleted, only archived."""
+
+    __tablename__ = "conversation_message"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    member: Mapped[str] = mapped_column(String(32), index=True)
+    speaker: Mapped[str] = mapped_column(String(12))
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    channel: Mapped[str] = mapped_column(String(12), default="local-ui")
+    project: Mapped[str] = mapped_column(String(16), default="")
+    job_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    kind: Mapped[str] = mapped_column(String(12), default="text", server_default="text")
+    payload: Mapped[dict[str, object] | None] = mapped_column(JSON, nullable=True)
+
+
+class ConversationSummaryRow(Base):
+    """The rolling summary of a member's older messages."""
+
+    __tablename__ = "conversation_summary"
+
+    member: Mapped[str] = mapped_column(String(32), primary_key=True)
+    text: Mapped[str] = mapped_column(Text, default="")
+    upto_id: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class InboundMessageRow(Base):
+    """An inbound message already handled; the key is what makes a replayed update a no-op."""
+
+    __tablename__ = "inbound_message"
+
+    channel: Mapped[str] = mapped_column(String(24), primary_key=True)
+    external_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime, index=True)

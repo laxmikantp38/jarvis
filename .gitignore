@@ -12,6 +12,9 @@ dist/
 
 # Local runtime state — never committed
 config.toml
+.env
+.env.*
+!.env.example
 data/
 logs/
 *.db

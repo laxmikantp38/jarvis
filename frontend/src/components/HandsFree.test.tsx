@@ -1,0 +1,102 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { HandsFree } from "./HandsFree";
+import { ScreenGlow, glowOf } from "./ScreenGlow";
+import { coreTint } from "./fx/CoreFx";
+import { UNKNOWN, onVoiceEvent, resetVoiceLive } from "../lib/useHandsFree";
+import type { VoiceLive } from "../lib/useHandsFree";
+
+vi.mock("../lib/live", () => ({ useLive: () => ({ overview: { name: "Chief Name" }, connected: true }) }));
+
+const LISTENING = { state: "listening", muted: false, member: "", mic_ok: true, enabled: true, level: 0, text: "Listening for 'Chief Name'" };
+const MUTED = { ...LISTENING, state: "muted", muted: true, mic_ok: false, text: "Muted" };
+
+let posts: unknown[];
+let served: Record<string, unknown>;
+
+beforeEach(() => {
+  resetVoiceLive();
+  posts = [];
+  served = LISTENING;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as { muted: boolean };
+        posts.push(body);
+        served = body.muted ? MUTED : LISTENING;
+      }
+      return { ok: true, status: 200, json: async () => served };
+    }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it("shows the service voice listening by default, with its status line, and never opens a browser mic", async () => {
+  render(<HandsFree />);
+  const button = screen.getByTestId("hands-free");
+  await waitFor(() => expect(button.getAttribute("data-status")).toBe("listening"));
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByTestId("voice-status").textContent).toBe("Listening for 'Chief Name'");
+  expect((window as unknown as Record<string, unknown>).webkitSpeechRecognition).toBeUndefined();
+});
+
+it("a click mutes through the service and turns the icon pink-red; another click unmutes", async () => {
+  render(<HandsFree />);
+  const button = screen.getByTestId("hands-free");
+  await waitFor(() => expect(button.getAttribute("data-status")).toBe("listening"));
+  await act(async () => fireEvent.click(button));
+  await waitFor(() => expect(button.getAttribute("data-status")).toBe("muted"));
+  expect(posts).toEqual([{ muted: true }]);
+  expect(button.style.color).toBe("rgb(255, 51, 102)");
+  expect(screen.getByTestId("voice-status").textContent).toBe("Muted");
+  await act(async () => fireEvent.click(button));
+  await waitFor(() => expect(button.getAttribute("data-status")).toBe("listening"));
+  expect(posts).toEqual([{ muted: true }, { muted: false }]);
+});
+
+it("follows live voice.state events", async () => {
+  render(<HandsFree />);
+  await waitFor(() => expect(screen.getByTestId("hands-free").getAttribute("data-status")).toBe("listening"));
+  act(() => onVoiceEvent({ ...LISTENING, state: "speaking", member: "Zoya", text: "Zoya is speaking", level: 0.5 }));
+  expect(screen.getByTestId("hands-free").getAttribute("data-status")).toBe("speaking");
+  expect(screen.getByTestId("voice-status").textContent).toBe("Zoya is speaking");
+});
+
+it("says why when there is no microphone", async () => {
+  served = { ...LISTENING, state: "error", mic_ok: false, text: "no microphone found" };
+  render(<HandsFree />);
+  await waitFor(() => expect(screen.getByTestId("voice-status").textContent).toBe("no microphone found"));
+  expect(screen.getByTestId("hands-free").getAttribute("aria-pressed")).toBe("false");
+});
+
+const voice = (patch: Partial<VoiceLive>): VoiceLive => ({ ...UNKNOWN, enabled: true, ...patch });
+
+it("gives the screen glow the spec's colour for each state", () => {
+  expect(glowOf(voice({ state: "muted" })).colour).toBe("#ff3366");
+  expect(glowOf(voice({ state: "listening" })).colour).toBe("#00d4ff");
+  expect(glowOf(voice({ state: "wake" }))).toMatchObject({ colour: "#ffb547", flash: true });
+  expect(glowOf(voice({ state: "thinking" })).colour).toBe("#ff6b00");
+  expect(glowOf(voice({ state: "speaking" })).colour).toBe("#20d98a");
+  expect(glowOf(voice({ state: "error" })).colour).toBe("#ff3355");
+  expect(glowOf(voice({ state: "listening" })).strength).toBeLessThan(glowOf(voice({ state: "muted" })).strength);
+  const quiet = glowOf(voice({ state: "speaking", level: 0 })).strength;
+  expect(glowOf(voice({ state: "speaking", level: 1 })).strength).toBeGreaterThan(quiet); // pulses with the voice
+});
+
+it("draws the glow around the window only once the service has said the state", async () => {
+  served = MUTED;
+  render(<ScreenGlow />);
+  await waitFor(() => expect(screen.getByTestId("screen-glow").getAttribute("data-state")).toBe("muted"));
+  expect(screen.getByTestId("screen-glow").style.boxShadow).toContain("inset");
+});
+
+it("tints the office centrepiece pink-red only when muted", () => {
+  expect(coreTint("muted")).toContain("hue-rotate");
+  expect(coreTint("listening")).toBe("none");
+  expect(coreTint("speaking")).toBe("none");
+});

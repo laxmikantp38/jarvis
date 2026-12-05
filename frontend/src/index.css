@@ -1,0 +1,245 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(900px 380px at 12% 96%, rgba(255, 60, 150, 0.16), transparent 70%),
+    radial-gradient(900px 380px at 92% 98%, rgba(255, 120, 60, 0.12), transparent 70%),
+    linear-gradient(115deg, transparent 38%, rgba(0, 191, 255, 0.07) 46%, transparent 54%),
+    linear-gradient(65deg, transparent 52%, rgba(214, 79, 208, 0.06) 60%, transparent 68%),
+    radial-gradient(1400px 800px at 50% 30%, #0c2c4f 0%, #08192f 45%, #050e1c 100%);
+  background-attachment: fixed;
+  color: #f5f8fc;
+  font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  /* The boards' card: dark navy glass, a 1px cyan edge at ~35% and an outer cyan glow. */
+  .glass {
+    position: relative;
+    border-radius: 14px;
+    border: 1px solid rgba(0, 191, 255, 0.4);
+    background: linear-gradient(160deg, #12263f 0%, #0b1a2e 100%);
+    box-shadow: 0 0 22px rgba(0, 191, 255, 0.14), 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 0 28px rgba(0, 191, 255, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  }
+  /* A card in a lit state (success, warning, danger, violet): .glass .glass-ok etc. */
+  .glass-ok { border-color: rgba(32, 217, 138, 0.45); box-shadow: 0 0 22px rgba(32, 217, 138, 0.16), inset 0 0 28px rgba(32, 217, 138, 0.06); }
+  .glass-violet { border-color: rgba(137, 92, 255, 0.5); box-shadow: 0 0 22px rgba(137, 92, 255, 0.18), inset 0 0 28px rgba(137, 92, 255, 0.06); }
+  .glass-warn { border-color: rgba(255, 181, 71, 0.45); box-shadow: 0 0 22px rgba(255, 181, 71, 0.14); }
+  /* The sidebar's active item: a glowing cyan pill. */
+  .nav-active {
+    border: 1px solid rgba(0, 191, 255, 0.85);
+    background: linear-gradient(90deg, rgba(0, 191, 255, 0.28), rgba(0, 191, 255, 0.1));
+    box-shadow: 0 0 18px rgba(0, 191, 255, 0.45), inset 0 0 12px rgba(0, 191, 255, 0.15);
+    color: #fff;
+  }
+  /* Primary round / pill buttons share the cyan glow. */
+  .btn-glow { background: linear-gradient(135deg, #1fd0ff, #0091e6); box-shadow: 0 0 18px rgba(0, 191, 255, 0.6); color: #04111f; }
+  .label { @apply text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-dim; }
+  .scroll { scrollbar-width: thin; scrollbar-color: #17405f transparent; }
+}
+
+@keyframes wave { 0%,100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+.wave-bar { transform-origin: center; animation: wave 1s ease-in-out infinite; }
+.wave-idle .wave-bar { animation: none; }
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+@keyframes pulse-ring { 0%,100% { opacity: .35; transform: scale(1); } 50% { opacity: .9; transform: scale(1.04); } }
+.spin-slow { animation: spin-slow 28s linear infinite; transform-origin: center; }
+.spin-rev { animation: spin-slow 40s linear infinite reverse; transform-origin: center; }
+.pulse-ring { animation: pulse-ring 3.2s ease-in-out infinite; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) { .spin-slow, .spin-rev, .pulse-ring, .wave-bar { animation: none; } }
+
+/* Collapsed sidebar on desktop: icons only. */
+@media (min-width: 768px) {
+  .side-collapsed .side-text { display: none; }
+}
+
+/* ---- Animations over the existing design (docs/animation-map.md). Everything here is additive: the
+   components render nothing when animations are off, and these rules only apply to what they render. ---- */
+.fx-glow { opacity: .5; }
+@keyframes fx-shimmer { 0%,55% { background-position: 170% 0; } 100% { background-position: -70% 0; } }
+.fx-shimmer::before { content: attr(data-text); }
+.fx-shimmer {
+  background: linear-gradient(100deg, transparent 42%, rgba(120, 235, 255, .95) 50%, transparent 58%); background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent !important; text-shadow: none !important;
+  animation: fx-shimmer 6s ease-in-out infinite;
+}
+@keyframes fx-sweep { 0% { transform: translateX(-130%); } 35%,100% { transform: translateX(230%); } }
+.fx-sweep { animation: fx-sweep 20s ease-in-out infinite; }
+@keyframes fx-chip { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+[data-motion="on"] .fx-live { animation: fx-chip 2.4s ease-in-out infinite; }
+[data-motion="off"] .wave-bar, [data-motion="off"] .animate-pulse { animation: none; }
+
+/* Virtual Office */
+@keyframes fx-breathe-y { 0%,100% { transform: scale(1, 1); } 50% { transform: scale(1, 1.007); } }
+@keyframes fx-sway { 0%,100% { transform: rotate(-.9deg); } 50% { transform: rotate(.9deg); } }
+@keyframes fx-turn { 0%,35% { transform: translateX(0) rotate(0); } 50%,85% { transform: translateX(-1.4px) rotate(-1.6deg); } 100% { transform: translateX(0) rotate(0); } }
+@keyframes fx-type { 0% { transform: translateY(0); } 50% { transform: translateY(.9px); } 100% { transform: translateY(0); } }
+.fx-body { animation: fx-breathe-y 4.2s ease-in-out infinite; transform-origin: 50% 100%; }
+.fx-head { animation: fx-sway 6s ease-in-out infinite; transform-origin: 50% 90%; }
+.fx-head-turn { animation: fx-turn 5s ease-in-out infinite; transform-origin: 50% 90%; }
+.fx-hands { animation: fx-type .18s steps(2, end) infinite; }
+@keyframes fx-scan { 0% { transform: translateY(-100%); } 100% { transform: translateY(1000%); } }
+.fx-scan { animation: fx-scan 3.6s linear infinite; }
+@keyframes fx-flicker { 0%,100% { opacity: .05; } 11% { opacity: .13; } 23% { opacity: .04; } 51% { opacity: .1; } 77% { opacity: .03; } }
+.fx-flicker { animation: fx-flicker 2.7s steps(1, end) infinite; }
+@keyframes fx-code { to { transform: translateY(-50%); } }
+.fx-code { animation: fx-code 7s linear infinite; }
+@keyframes fx-tick { 0%,8% { opacity: 0; transform: scale(.4); } 14%,88% { opacity: 1; transform: scale(1); } 96%,100% { opacity: 0; transform: scale(1); } }
+.fx-tick { animation: fx-tick 5s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes fx-bar { 0%,100% { transform: scaleY(.45); } 50% { transform: scaleY(1); } }
+.fx-bar { animation: fx-bar 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes fx-cursor { 0% { transform: translate(0,0); } 30% { transform: translate(380%,70%); } 55% { transform: translate(190%,-30%); } 80% { transform: translate(-150%,40%); } 100% { transform: translate(0,0); } }
+.fx-cursor { animation: fx-cursor 7s ease-in-out infinite; }
+@keyframes fx-playhead { 0% { transform: translateX(-50%); } 100% { transform: translateX(0); } }
+.fx-playhead { animation: fx-playhead 6s linear infinite; }
+@keyframes fx-ring-light { 0%,100% { opacity: .25; transform: scale(.92); } 50% { opacity: .8; transform: scale(1.08); } }
+.fx-ring-light { animation: fx-ring-light 2.4s ease-in-out infinite; }
+@keyframes fx-pulse { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+.fx-pulse { animation: fx-pulse var(--pulse-s, 1.8s) ease-in-out infinite; }
+@keyframes fx-success { 0% { opacity: 0; } 8% { opacity: 1; } 100% { opacity: 0; } }
+.fx-success { animation: fx-success 6s ease-out 1 forwards; }
+@keyframes fx-door { 0% { opacity: 0; transform: scale(.985); } 20% { opacity: 1; } 100% { opacity: 0; transform: scale(1.02); } }
+.fx-door { animation: fx-door .9s ease-out 1 forwards; }
+@keyframes fx-room { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.45); } }
+.fx-room { animation: fx-room 1.3s ease-in-out 2; }
+
+/* Team life: resting, working and the meeting (docs/animation-map.md). Speeds are applied as playback rates. */
+@keyframes fx-rest-body { 0%,100% { transform: rotate(-1.1deg) scale(1, 1); } 50% { transform: rotate(-1.6deg) scale(1, 1.006); } }
+.fx-rest-body { animation: fx-rest-body 1.7s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes fx-rest-head { 0%,40% { transform: rotate(1.6deg); } 48%,56% { transform: translateX(-1.1px) rotate(-3deg); } 64%,70% { transform: translateX(1.1px) rotate(3.2deg); } 80%,100% { transform: rotate(1.6deg); } }
+.fx-rest-head { animation: fx-rest-head 5s ease-in-out infinite; transform-origin: 50% 90%; }
+.fx-body-work { animation: fx-breathe-y 2.2s ease-in-out infinite; transform-origin: 50% 100%; }
+.fx-head-work { animation: fx-sway 3s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes fx-head-up { 0%,100% { transform: rotate(-2.6deg) translateY(-.5px); } 50% { transform: rotate(-3.4deg) translateY(-.8px); } }
+.fx-head-up { animation: fx-head-up 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes fx-dots { 0%,100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-1.5px); } }
+.fx-dot { animation: fx-dots 1.2s ease-in-out infinite; }
+@keyframes fx-saver { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+.fx-saver { animation: fx-saver 2.4s ease-in-out infinite; }
+@keyframes fx-nod { 0%,100% { transform: translateY(0); } 50% { transform: translateY(.6px); } }
+.fx-nod { animation: fx-nod 2.6s ease-in-out infinite; }
+@keyframes fx-talk { 0%,100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(.8px); } 60% { transform: translateY(-.4px) rotate(.8deg); } }
+.fx-talk { animation: fx-talk .55s ease-in-out infinite; }
+@keyframes fx-turn { 0%,100% { opacity: .5; } 50% { opacity: 1; } }
+.fx-turn { animation: fx-turn .9s ease-in-out infinite; }
+
+/* Team life props: phone, coffee, music, thought cloud, notepad (components/fx/Props.tsx). Base speeds; a free person plays at the calm rate. */
+@keyframes fx-prop-in { from { opacity: 0; } to { opacity: 1; } }
+.fx-prop-in { animation: fx-prop-in .5s ease-out 1 both; }
+@keyframes fx-phone-hold { 0%,100% { translate: 0 0; } 50% { translate: 0 -0.6px; } }
+.fx-phone-hold { animation: fx-phone-hold 1.6s ease-in-out infinite; }
+@keyframes fx-feed { 0%,12% { transform: translateY(0); } 22%,36% { transform: translateY(-14%); } 46%,60% { transform: translateY(-27%); } 70%,84% { transform: translateY(-38%); } 100% { transform: translateY(-50%); } }
+.fx-feed { animation: fx-feed 3.2s cubic-bezier(.3,.7,.2,1) infinite; }
+@keyframes fx-thumb { 0%,12% { transform: translateY(0); } 18% { transform: translateY(-55%); } 22%,36% { transform: translateY(0); } 42% { transform: translateY(-55%); } 46%,60% { transform: translateY(0); } 66% { transform: translateY(-55%); } 70%,100% { transform: translateY(0); } }
+.fx-thumb { animation: fx-thumb 3.2s ease-in-out infinite; }
+@keyframes fx-pop { 0%,55% { opacity: 0; transform: translateY(0) scale(.4); } 62% { opacity: 1; transform: translateY(-20%) scale(1.15); } 80% { opacity: 1; transform: translateY(-80%) scale(1); } 100% { opacity: 0; transform: translateY(-140%) scale(.9); } }
+.fx-pop { animation: fx-pop 3.6s ease-out infinite; color: #ff5c9a; text-shadow: 0 0 4px #ff9cc2; }
+@keyframes fx-face-glow { 0%,100% { opacity: .7; } 30% { opacity: 1; } 60% { opacity: .55; } }
+.fx-face-glow { animation: fx-face-glow 1.6s ease-in-out infinite; }
+@keyframes fx-sip { 0%,30% { transform: translate(0,0) rotate(0); } 45%,60% { transform: translate(var(--sip-x), var(--sip-y)) rotate(-16deg); } 75%,100% { transform: translate(0,0) rotate(0); } }
+.fx-sip { animation: fx-sip 2.8s ease-in-out infinite; }
+@keyframes fx-steam { 0% { opacity: 0; transform: translateY(0) scaleX(1); } 30% { opacity: .8; } 100% { opacity: 0; transform: translateY(-90%) scaleX(1.8) skewX(12deg); } }
+.fx-steam { animation: fx-steam 1.4s ease-out infinite; }
+@keyframes fx-note { 0% { opacity: 0; transform: translate(0,0) rotate(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--drift), -260%) rotate(-14deg); } }
+.fx-note { animation: fx-note 1.8s ease-out infinite; }
+@keyframes fx-bubble { 0%,100% { opacity: .5; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.1); } }
+.fx-bubble { animation: fx-bubble 1.2s ease-in-out infinite; }
+@keyframes fx-cloud { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-1px) scale(1.03); } }
+.fx-cloud { animation: fx-cloud 1.8s ease-in-out infinite; filter: drop-shadow(0 0 4px rgba(111,224,255,0.8)); }
+@keyframes fx-idea { 0%,100% { opacity: .55; filter: none; } 50% { opacity: 1; filter: drop-shadow(0 0 2px #ffe680); } }
+.fx-idea { animation: fx-idea .9s ease-in-out infinite; }
+@keyframes fx-ink { 0% { stroke-dashoffset: 26; opacity: 1; } 22%,88% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+.fx-ink { stroke-dasharray: 26; stroke-dashoffset: 26; animation: fx-ink 3.6s linear infinite; }
+@keyframes fx-pen { 0% { transform: translate(0,0); } 22% { transform: translate(700%,0); } 25% { transform: translate(0,24%); } 47% { transform: translate(700%,24%); } 50% { transform: translate(0,48%); } 72% { transform: translate(700%,48%); } 75% { transform: translate(0,72%); } 97% { transform: translate(700%,72%); } 100% { transform: translate(0,0); } }
+.fx-pen { animation: fx-pen 3.6s linear infinite; }
+@keyframes fx-head-down { 0%,100% { transform: translateY(1.2px) rotate(calc(var(--face, 1) * 4deg)); } 50% { transform: translateY(1.5px) rotate(calc(var(--face, 1) * 4.6deg)); } }
+.fx-head-down { animation: fx-head-down 2.6s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes fx-lean-back { 0%,100% { transform: rotate(calc(var(--face, 1) * -2.4deg)); } 50% { transform: rotate(calc(var(--face, 1) * -3deg)) scale(1, 1.008); } }
+.fx-lean-back { animation: fx-lean-back 1.7s ease-in-out infinite; transform-origin: 50% 100%; }
+
+/* Whole-figure postures over the clean chair: a person leans, swivels, stretches, bobs. --face is 1 facing right, -1 facing left. */
+@keyframes fx-pose-rest { 0%,100% { transform: rotate(calc(var(--face,1) * -2deg)); } 22% { transform: rotate(calc(var(--face,1) * -3.4deg)) translateY(-1px); } 30% { transform: rotate(calc(var(--face,1) * -3.8deg)) translateY(-2px) scaleY(1.02); } 40% { transform: rotate(calc(var(--face,1) * -2.4deg)); } 62% { transform: rotate(calc(var(--face,1) * -1deg)) translateX(calc(var(--face,1) * -1.5px)); } 78% { transform: rotate(calc(var(--face,1) * -2.8deg)) translateX(calc(var(--face,1) * 1px)); } }
+.fx-pose-rest { animation: fx-pose-rest 4.8s ease-in-out infinite; }
+@keyframes fx-pose-phone { 0%,100% { transform: rotate(calc(var(--face,1) * 1.8deg)) translateY(1px); } 50% { transform: rotate(calc(var(--face,1) * 2.6deg)) translateY(1.6px); } 75% { transform: rotate(calc(var(--face,1) * 1.4deg)) translateY(.8px); } }
+.fx-pose-phone { animation: fx-pose-phone 2.4s ease-in-out infinite; }
+@keyframes fx-pose-sip { 0%,25% { transform: rotate(calc(var(--face,1) * -2.4deg)); } 45%,60% { transform: rotate(calc(var(--face,1) * -4deg)) translateY(-1px); } 80%,100% { transform: rotate(calc(var(--face,1) * -2.4deg)); } }
+.fx-pose-sip { animation: fx-pose-sip 2.8s ease-in-out infinite; }
+@keyframes fx-pose-groove { 0%,100% { transform: rotate(calc(var(--face,1) * -2.6deg)) translateY(0); } 25% { transform: rotate(calc(var(--face,1) * -1.2deg)) translateY(1px); } 50% { transform: rotate(calc(var(--face,1) * -3deg)) translateY(0); } 75% { transform: rotate(calc(var(--face,1) * -1.4deg)) translateY(1px); } }
+.fx-pose-groove { animation: fx-pose-groove 1.5s ease-in-out infinite; }
+@keyframes fx-pose-type { 0%,100% { transform: rotate(calc(var(--face,1) * 1.4deg)) translateY(0); } 50% { transform: rotate(calc(var(--face,1) * 1.9deg)) translateY(.6px); } }
+.fx-pose-type { animation: fx-pose-type .9s ease-in-out infinite; }
+@keyframes fx-pose-think { 0%,100% { transform: rotate(calc(var(--face,1) * -2.2deg)) translateY(-.5px); } 50% { transform: rotate(calc(var(--face,1) * -3deg)) translateX(calc(var(--face,1) * -1px)) translateY(-1px); } }
+.fx-pose-think { animation: fx-pose-think 2.6s ease-in-out infinite; }
+@keyframes fx-pose-write { 0%,100% { transform: rotate(calc(var(--face,1) * 2.4deg)) translateY(1.2px); } 50% { transform: rotate(calc(var(--face,1) * 2.9deg)) translateY(1.6px) translateX(calc(var(--face,1) * 1px)); } }
+.fx-pose-write { animation: fx-pose-write 1.2s ease-in-out infinite; }
+
+/* Hand-off beams (components/fx/Beams.tsx): a bright pulse runs the arc twice and lands with a ring. */
+@keyframes fx-beam { 0% { opacity: 0; } 10%,80% { opacity: 1; } 100% { opacity: 0; } }
+.fx-beam { animation: fx-beam 3.6s ease-out 1 both; }
+@keyframes fx-beam-trail { 0% { stroke-dasharray: 0 100; } 35%,100% { stroke-dasharray: 100 0; } }
+.fx-beam-trail { animation: fx-beam-trail 3.6s ease-out 1 both; }
+@keyframes fx-beam-pulse { 0% { stroke-dashoffset: 28; } 100% { stroke-dashoffset: -100; } }
+.fx-beam-pulse { stroke-dasharray: 28 200; animation: fx-beam-pulse 1.3s ease-in-out 2 both; }
+@keyframes fx-beam-land { 0%,30% { opacity: 0; transform: scale(.3); } 45% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(2.4); } }
+.fx-beam-land { animation: fx-beam-land 1.3s ease-out 2 both; transform-box: fill-box; transform-origin: center; }
+
+/* Real screens (components/fx/Screens.tsx). */
+@keyframes fx-ed-scroll { to { transform: translateY(-50%); } }
+.fx-ed-scroll { animation: fx-ed-scroll 14s steps(18, end) infinite; }
+@keyframes fx-typeline { 0% { width: 0; } 80%,100% { width: 46%; } }
+.fx-typeline { animation: fx-typeline 1.6s steps(10, end) infinite; }
+@keyframes fx-caret { 0%,49% { opacity: 1; } 50%,100% { opacity: 0; } }
+.fx-caret { animation: fx-caret .9s steps(1, end) infinite; }
+@keyframes fx-term-row { 0%,8% { opacity: 0; } 12%,92% { opacity: 1; } 100% { opacity: 0; } }
+.fx-term-row { animation: fx-term-row 4.5s steps(1, end) infinite; }
+@keyframes fx-test-bar { 0% { width: 4%; } 90%,100% { width: 100%; } }
+.fx-test-bar { animation: fx-test-bar 4.4s ease-out infinite; }
+@keyframes fx-test-dot { 0%,10% { background: #ffb547; transform: scale(.7); } 22%,100% { background: #3dff9a; transform: scale(1); box-shadow: 0 0 3px #3dff9a; } }
+.fx-test-dot { animation: fx-test-dot 4.4s ease-out infinite; }
+@keyframes fx-chart-line { 0% { stroke-dashoffset: 120; } 60%,100% { stroke-dashoffset: 0; } }
+.fx-chart-line { stroke-dasharray: 120; animation: fx-chart-line 4s ease-out infinite; }
+@keyframes fx-toast { 0%,55% { opacity: 0; transform: translateX(30%); } 62%,90% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+.fx-toast { animation: fx-toast 5s ease-out infinite; }
+@keyframes fx-video-play { 0%,100% { opacity: .5; filter: hue-rotate(0deg); } 33% { opacity: .9; filter: hue-rotate(40deg); } 66% { opacity: .65; filter: hue-rotate(-30deg); } }
+.fx-video-play { animation: fx-video-play 3s ease-in-out infinite; mix-blend-mode: screen; }
+@keyframes fx-wave { 0%,100% { transform: scaleY(.5); } 50% { transform: scaleY(1); } }
+.fx-wave { animation: fx-wave .5s ease-in-out infinite; transform-origin: 50% 50%; }
+
+/* The owner's hologram presence (components/fx/OwnerHere.tsx). */
+@keyframes fx-holo-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+.fx-holo-float { animation: fx-holo-float 3.2s ease-in-out infinite; }
+@keyframes fx-holo-scan { 0% { background-position: 0 0; } 100% { background-position: 0 12px; } }
+.fx-holo-scan { animation: fx-holo-scan 1.2s linear infinite; }
+@keyframes fx-holo-ring { 0%,100% { opacity: .35; transform: scale(1); } 50% { opacity: .9; transform: scale(1.06); } }
+.fx-holo-ring { animation: fx-holo-ring 2.4s ease-in-out infinite; }
+@keyframes fx-holo-cone { 0%,100% { opacity: .6; } 50% { opacity: 1; } }
+.fx-holo-cone { animation: fx-holo-cone 2s ease-in-out infinite; }
+
+/* Office elements (components/fx/Elements.tsx). */
+@keyframes fx-plant { 0%,100% { transform: rotate(-1.1deg) skewX(.6deg); } 50% { transform: rotate(1.1deg) skewX(-.6deg); } }
+.fx-plant { animation: fx-plant 8s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes fx-window { 0%,100% { opacity: .15; } 40% { opacity: .9; } 60% { opacity: .7; } }
+.fx-window { animation: fx-window 4s ease-in-out infinite; }
+@keyframes fx-lamp { 0%,100% { opacity: .85; } 50% { opacity: 1; } }
+.fx-lamp { animation: fx-lamp 4.5s ease-in-out infinite; }
+@keyframes fx-map-on { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+.fx-map-on { animation: fx-map-on 3.5s ease-in-out infinite; }
+@keyframes fx-map-flash { 0% { opacity: 0; } 15% { opacity: 1; } 35% { opacity: .5; } 50% { opacity: 1; } 100% { opacity: 0; } }
+.fx-map-flash { animation: fx-map-flash 2.6s ease-out 1 both; }
+@keyframes fx-ring { 0%,100% { opacity: .25; transform: scale(.985); } 50% { opacity: .8; transform: scale(1.01); } }
+.fx-ring { animation: fx-ring 5s ease-in-out infinite; }
+
+/* The service voice's state (components/ScreenGlow.tsx, HandsFree.tsx, fx/CoreFx.tsx): colours ease over 250 ms. */
+.screen-glow { border: 2px solid transparent; transition: box-shadow 250ms ease, border-color 250ms ease; }
+@keyframes screen-glow-flash { 0% { opacity: 1; } 40% { opacity: .55; } 100% { opacity: 1; } }
+.screen-glow-flash { animation: screen-glow-flash 600ms ease-out 1; }
+.voice-mic { transition: color 250ms ease, border-color 250ms ease, background-color 250ms ease, box-shadow 250ms ease; }
+.fx-core { transition: filter 250ms ease; }
+@media (prefers-reduced-motion: reduce) { .screen-glow-flash { animation: none; } }

@@ -51,7 +51,7 @@ _MEANING = {
 # confidentiality rule, not a tidiness one (FR-61, section 26).
 _SUPPRESSED: dict[Mode, frozenset[str]] = {
     Mode.COMMUTE: frozenset(),
-    Mode.WORK: frozenset({"content", "naxova"}),
+    Mode.WORK: frozenset({"content", "etu", "naxova"}),
     Mode.EVENING: frozenset(),
     Mode.CREATOR: frozenset({"freelance"}),
     Mode.PLANNING: frozenset(),

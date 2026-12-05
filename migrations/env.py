@@ -12,6 +12,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from aos.adapters.persistence.sqlite import feedback_models  # noqa: F401 - registers its table
 from aos.adapters.persistence.sqlite.models import Base
 from aos.adapters.system.settings import load_settings
 from aos.common import paths

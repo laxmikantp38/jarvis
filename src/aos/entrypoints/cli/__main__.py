@@ -14,6 +14,9 @@ from aos.adapters.system.settings import load_settings
 from aos.app.maintenance.backup import BackupService
 from aos.common import paths
 from aos.common.timeutil import utc_now
+from aos.entrypoints.cli.evaluate import add_parsers as add_eval_parsers
+from aos.entrypoints.cli.evaluate import dispatch as eval_dispatch
+from aos.entrypoints.cli.telegram_login import telegram_login
 from aos.entrypoints.service.wiring import build
 from aos.ports.channel import InboundMessage
 
@@ -108,6 +111,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("config", help="show effective configuration")
     sub.add_parser("backup", help="take a backup and prune expired ones")
     sub.add_parser("restore-drill", help="prove the latest backup restores")
+    sub.add_parser("telegram-login", help="sign the assistant's Telegram account in for calls")
+    add_eval_parsers(sub)
 
     args = parser.parse_args(argv)
     if args.command == "set-secret":
@@ -120,6 +125,10 @@ def main(argv: list[str] | None = None) -> int:
         return _backup()
     if args.command == "restore-drill":
         return _restore_drill()
+    if args.command == "eval":
+        return eval_dispatch(args)
+    if args.command == "telegram-login":
+        return telegram_login(KeyringSecretStore())
     return _show_config()
 
 

@@ -7,19 +7,27 @@ hours, the daily budget, ordering and failure handling all live here (AD-11).
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 from zoneinfo import ZoneInfo
 
 from aos.domain.context.mode import Context, may_interrupt, suppressed_in
 from aos.domain.notification.policy import NotificationPolicy, Verdict
-from aos.domain.scheduling.trigger import NotificationClass
+from aos.domain.scheduling.trigger import Delivery, NotificationClass
 from aos.ports.channel import Channel, OutboundMessage
 from aos.ports.notification import NotificationRequest
 
+if TYPE_CHECKING:
+    from aos.adapters.notification.voice_delivery import CallDesk, VoiceCourier
+
 log = logging.getLogger(__name__)
+
+SWITCHED_OFF_CAP = 20
+"""How many held messages go out one by one when switched on; the rest become one line."""
+SUMMARY_NAMES = 30
 
 
 @dataclass
@@ -53,13 +61,18 @@ class ModeGate(Protocol):
 
 
 class ChannelNotifier:
-    def __init__(
+    def __init__(  # noqa: PLR0913 - the collaborators it needs, the last two optional
         self,
         channels: list[Channel],
         policy: NotificationPolicy,
         zone: ZoneInfo,
         now: Callable[[], datetime],
+        *,
         modes: ModeGate | None = None,
+        workspace_name: Callable[[str], str] | None = None,
+        switched_off: Callable[[NotificationRequest], bool] | None = None,
+        voice: VoiceCourier | None = None,
+        calls: CallDesk | None = None,
     ) -> None:
         if not channels:
             msg = "a notifier with no channel would deliver nothing, silently"
@@ -67,11 +80,21 @@ class ChannelNotifier:
         self._channels = channels
         self._policy = policy
         self._modes = modes
+        self._workspace_name = workspace_name
+        self._switched_off = switched_off
+        """Whether the global switch holds this request back (off, or on its way off)."""
+        self._off_held: list[NotificationRequest] = []
+        self._voice = voice
+        """Says a voice or call reminder as a voice note; None sends such reminders as text."""
+        self._calls = calls
+        """Rings him for a call reminder; None makes every call a voice note."""
         self._zone = zone
         self._now = now
         self._delivered: set[str] = set()
         self._held: list[Held] = []
         self._batched: list[NotificationRequest] = []
+        self._lock = threading.Lock()
+        """Guards the held and batched lists across threads; never held while sending."""
         self._tally = Tally(day=now().astimezone(zone).date())
 
     # --- intake ----------------------------------------------------------
@@ -80,9 +103,20 @@ class ChannelNotifier:
         now = self._now()
         self._tally = self._tally.roll_over(now.astimezone(self._zone).date())
 
+        if request.late:
+            request = _no_call(request)  # a call about something already past is no use
+
         if request.dedupe_key in self._delivered:
             self._tally.suppressed_duplicate += 1
             log.debug("suppressed duplicate %s", request.dedupe_key)
+            return
+
+        if self._switched_off is not None and self._switched_off(request):
+            # Held, never dropped: it goes out through the normal policy when switched on.
+            with self._lock:
+                self._off_held.append(_no_call(request))  # a missed call is a voice note on ON
+            self._tally.deferred += 1
+            log.info("holding %s while switched off", request.dedupe_key)
             return
 
         blocked = self._mode_blocks(request)
@@ -99,7 +133,8 @@ class ChannelNotifier:
         if decision.verdict is Verdict.DEFER:
             self._hold(request, now, decision.reason)
         elif decision.verdict is Verdict.BATCH:
-            self._batched.append(request)
+            with self._lock:
+                self._batched.append(request)
             self._tally.batched += 1
             log.info("batched %s: %s", request.dedupe_key, decision.reason)
         else:
@@ -129,16 +164,53 @@ class ChannelNotifier:
     def release_due(self) -> int:
         """Send anything whose window has opened. Called on each tick."""
         now = self._now()
-        ready = [held for held in self._held if held.release_at <= now]
-        self._held = [held for held in self._held if held.release_at > now]
+        with self._lock:
+            ready = [held for held in self._held if held.release_at <= now]
+            self._held = [held for held in self._held if held.release_at > now]
         for held in ready:
             log.info("releasing %s held for %s", held.request.dedupe_key, held.reason)
             self._deliver(held.request)
         return len(ready)
 
+    def release_switched_off(self, cap: int = SWITCHED_OFF_CAP) -> int:
+        """Send what the switch held, oldest first: the newest `cap`, then one line for the rest.
+
+        The older ones are not lost: the last message names each of them, and the log has them.
+        """
+        with self._lock:
+            held, self._off_held = self._off_held, []
+        if not held:
+            return 0
+        older, newest = held[:-cap] if len(held) > cap else [], held[-cap:]
+        for request in newest:
+            self.submit(request)
+        if older:
+            for request in older:
+                log.info("held while off, summarised: %s", request.dedupe_key)
+            names = [r.title or r.body.splitlines()[0][:80] for r in older]
+            shown = names[:SUMMARY_NAMES]
+            rest = len(names) - len(shown)
+            body = "\n".join(f"- {name}" for name in shown) + (f"\n... {rest} more" if rest else "")
+            now = self._now()
+            self.submit(
+                NotificationRequest(
+                    dedupe_key=f"switched-off-more:{now.isoformat()}",
+                    title=f"and {len(older)} more held while I was off",
+                    body=body,
+                    notification_class=NotificationClass.NORMAL,
+                    due_at=now,
+                )
+            )
+        return len(held)
+
+    @property
+    def held_while_off(self) -> int:
+        return len(self._off_held)
+
     def drain_batched(self) -> list[NotificationRequest]:
         """Hand the folded-up ones to whoever is assembling a briefing."""
-        pending, self._batched = self._batched, []
+        with self._lock:
+            pending, self._batched = self._batched, []
         return pending
 
     @property
@@ -147,7 +219,7 @@ class ChannelNotifier:
 
     @property
     def pending(self) -> int:
-        return len(self._held) + len(self._batched)
+        return len(self._held) + len(self._batched) + len(self._off_held)
 
     # --- delivery --------------------------------------------------------
 
@@ -160,9 +232,17 @@ class ChannelNotifier:
         self._hold_until(request, release_at, reason)
 
     def _hold_until(self, request: NotificationRequest, release_at: datetime, reason: str) -> None:
-        self._held.append(Held(request=request, release_at=release_at, reason=reason))
+        with self._lock:
+            # A call held until later is no longer on time: it goes as a voice note then.
+            self._held.append(Held(request=_no_call(request), release_at=release_at, reason=reason))
         self._tally.deferred += 1
         log.info("holding %s until %s (%s)", request.dedupe_key, release_at.isoformat(), reason)
+
+    def _workspace_of(self, request: NotificationRequest) -> str:
+        """The one place a notification learns whose workspace it is about."""
+        if not request.project_key or self._workspace_name is None:
+            return ""
+        return self._workspace_name(request.project_key)
 
     def _deliver(self, request: NotificationRequest) -> None:
         message = OutboundMessage(
@@ -171,13 +251,19 @@ class ChannelNotifier:
             body=request.body,
             notification_class=request.notification_class,
             late=request.late,
+            workspace=self._workspace_of(request),
+            voice=request.voice,
+            speaker=request.speaker,
         )
+        if self._spoken(request, message):
+            self._counted(request, "voice")
+            return
         for channel in self._channels:
             result = channel.send(message)
             if result.delivered:
-                self._delivered.add(request.dedupe_key)
-                self._tally.delivered += 1
-                log.info("delivered %s via %s", request.dedupe_key, result.channel)
+                self._counted(request, result.channel)
+                if result.detail:
+                    log.warning("note on %s: %s", request.dedupe_key, result.detail)
                 return
             # Recorded, not swallowed: a silent failure is indistinguishable
             # from nothing having been due.
@@ -189,3 +275,35 @@ class ChannelNotifier:
             )
         self._tally.failed += 1
         log.error("every channel failed for %s", request.dedupe_key)
+
+    def _counted(self, request: NotificationRequest, via: str) -> None:
+        self._delivered.add(request.dedupe_key)
+        self._tally.delivered += 1
+        log.info("delivered %s via %s", request.dedupe_key, via)
+
+    def _spoken(self, request: NotificationRequest, message: OutboundMessage) -> bool:
+        """A call or voice note handed to its own path (which runs off this thread)."""
+        if request.deliver is Delivery.CALL and self._calls is not None:
+            self._calls.place(message, self._channels, lambda: self._call_blocked(request))
+            return True
+        if request.deliver is not Delivery.TEXT and self._voice is not None:
+            return self._voice.deliver(message, self._channels)
+        return False
+
+    def _call_blocked(self, request: NotificationRequest) -> str:
+        """Why a call may not ring now: switched off, or quiet hours and modes unless critical."""
+        if self._switched_off is not None and self._switched_off(request):
+            return "switched off"
+        if request.notification_class is NotificationClass.CRITICAL:
+            return ""
+        decision = self._policy.decide(request.notification_class, self._now(), self._zone, 0)
+        if decision.verdict is Verdict.DEFER:
+            return decision.reason
+        return self._mode_blocks(request) or ""
+
+
+def _no_call(request: NotificationRequest) -> NotificationRequest:
+    """The same request as a voice note, if it was a call."""
+    if request.deliver is Delivery.CALL:
+        return replace(request, deliver=Delivery.VOICE)
+    return request

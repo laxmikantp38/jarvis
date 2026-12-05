@@ -11,6 +11,9 @@ existing data.
     python run.py --env live          run against the live environment
     python run.py --set-secret NAME   store a credential in the OS keychain
     python run.py --register-startup  print the command to start on boot
+    python run.py --install-autostart start hidden at every login, restart if it dies
+    python run.py --remove-autostart  undo that
+    python run.py app                 the dashboard in its own window (app --install: icons)
 
 Standard library only: this must run before any dependency exists.
 """
@@ -97,6 +100,101 @@ def ensure_dependencies() -> bool:
     subprocess.run(_preferred_installer(), check=True, cwd=ROOT)  # noqa: S603
     DEPS_MARKER.write_text(_dependency_fingerprint(), encoding="utf-8")
     return True
+
+
+FRONTEND = ROOT / "frontend"
+FRONTEND_DIST = FRONTEND / "dist"
+FRONTEND_MARKER = FRONTEND_DIST / ".source-hash"
+_FRONTEND_SKIP = {"node_modules", "dist", ".dist-build"}
+NPM_TIMEOUT = 600
+
+
+def _frontend_fingerprint() -> str:
+    """A hash of the interface's sources, so a build only happens when they changed."""
+    digest = hashlib.sha256()
+    for folder, dirs, files in os.walk(FRONTEND):
+        dirs[:] = sorted(d for d in dirs if d not in _FRONTEND_SKIP)  # never descend into them
+        for name in sorted(files):
+            path = Path(folder) / name
+            digest.update(path.relative_to(FRONTEND).as_posix().encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def frontend_current() -> bool:
+    try:
+        return FRONTEND_MARKER.read_text(encoding="utf-8").strip() == _frontend_fingerprint()
+    except OSError:
+        return False
+
+
+def _npm(npm: str, *args: str) -> None:
+    subprocess.run([npm, *args], check=True, cwd=FRONTEND, timeout=NPM_TIMEOUT)  # noqa: S603
+
+
+def _build_into(npm: str, out: Path) -> None:
+    """Install and build into `out`, falling back to `npm install` when `npm ci` fails."""
+    if (FRONTEND / "package-lock.json").exists():
+        try:
+            _npm(npm, "ci", "--no-audit", "--no-fund")
+        except subprocess.CalledProcessError:
+            say("npm ci failed (lockfile out of step); trying npm install ...")
+            _npm(npm, "install", "--no-audit", "--no-fund")
+    else:
+        _npm(npm, "install", "--no-audit", "--no-fund")
+    _npm(npm, "run", "build", "--", "--outDir", str(out), "--emptyOutDir")
+
+
+def ensure_frontend() -> bool:
+    """Build the interface when Node is present and its sources changed.
+
+    Without Node the last build is served; with none, / says the interface is not built.
+    The build goes to a temporary folder and replaces `dist` only when it succeeds,
+    so a failed build never removes the last good one or stops the service starting.
+    """
+    if not (FRONTEND / "package.json").exists():
+        return False
+    try:
+        if frontend_current():
+            return False
+        npm = shutil.which("npm")
+        if shutil.which("node") is None or npm is None:
+            say("Node is not installed: serving the last interface build (if any)")
+            return False
+        say("building the interface ...")
+        staging = FRONTEND / ".dist-build"
+        shutil.rmtree(staging, ignore_errors=True)
+        _build_into(npm, staging)
+        (staging / ".source-hash").write_text(_frontend_fingerprint(), encoding="utf-8")
+        _swap_in(staging, FRONTEND_DIST)
+    except (subprocess.SubprocessError, OSError) as failure:
+        say(f"the interface build failed ({failure}); serving the last build, if any")
+        shutil.rmtree(FRONTEND / ".dist-build", ignore_errors=True)
+        return False
+    return True
+
+
+def _swap_in(staging: Path, target: Path) -> None:
+    """Put a finished build in place without ever leaving the interface with no build.
+
+    The served folder is never renamed or removed: on Windows the running service and
+    virus scanners hold it open, and a refused rename halfway through left no build at
+    all. The new files are copied over the old ones instead, `index.html` last, so the
+    page only points at the new assets once they are all there. Stale hashed assets
+    left behind are harmless.
+    """
+    target.mkdir(exist_ok=True)
+    index = staging / "index.html"
+    for item in staging.iterdir():
+        if item == index:
+            continue
+        if item.is_dir():
+            shutil.copytree(item, target / item.name, dirs_exist_ok=True)
+        else:
+            shutil.copy2(item, target / item.name)
+    if index.exists():
+        shutil.copy2(index, target / "index.html")
+    shutil.rmtree(staging, ignore_errors=True)
 
 
 def ensure_config() -> bool:
@@ -188,6 +286,7 @@ def setup(environment: str) -> None:
     steps = [
         ensure_venv(),
         ensure_dependencies(),
+        ensure_frontend(),
         ensure_config(),
         ensure_directories(environment),
         ensure_migrations(environment),
@@ -259,6 +358,61 @@ def start(environment: str, module: str, extra: list[str]) -> int:
     return result.returncode
 
 
+def _startup_folder() -> Path:
+    appdata = os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming"))
+    return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
+
+
+def _launcher() -> Path:
+    return _startup_folder() / f"{TASK_NAME}.vbs"
+
+
+def install_autostart() -> int:
+    """Start at login, hidden, in his own desktop session.
+
+    The Startup folder needs no administrator and no stored password, and it
+    runs inside the interactive session - which is what lets screenshots and
+    on-screen notifications work. The loop restarts the service if it dies;
+    the single-instance lock makes a second copy exit at once, so the loop
+    cannot pile copies up.
+    """
+    if os.name != "nt":
+        fail("Autostart is Windows-only for now.")
+    quote = chr(34) * 2
+    command = f"{quote}{venv_python()}{quote} {quote}{ROOT / 'run.py'}{quote} --env live"
+    script = "\r\n".join(
+        [
+            'Set shell = CreateObject("WScript.Shell")',
+            f'shell.CurrentDirectory = "{ROOT}"',
+            "Do",
+            f'  shell.Run "{command}", 0, True',
+            "  WScript.Sleep 30000",
+            "Loop",
+        ]
+    )
+    _startup_folder().mkdir(parents=True, exist_ok=True)
+    _launcher().write_text(script + "\r\n", encoding="utf-8")
+    say(f"installed: {_launcher()}")
+    say("it starts hidden at every login. Logs are in logs/live.")
+    say("for the app window, also run: python run.py app --install")
+    return 0
+
+
+def _app_opener() -> Path:
+    """The old browser window opener: only removed now, the desktop app replaced it."""
+    return _startup_folder() / f"{TASK_NAME}-App.vbs"
+
+
+def remove_autostart() -> int:
+    _app_opener().unlink(missing_ok=True)
+    if _launcher().exists():
+        _launcher().unlink()
+        say("removed. It will not start at login any more.")
+    else:
+        say("it was not installed.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Start the personal agent.")
     parser.add_argument("--env", choices=["dev", "live"], help="which environment to run")
@@ -278,6 +432,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="print the command that makes this start on boot",
     )
+    parser.add_argument(
+        "--install-autostart", action="store_true", help="start hidden at every login"
+    )
+    parser.add_argument("--remove-autostart", action="store_true", help="stop starting at login")
+    parser.add_argument("operator_command", nargs=argparse.REMAINDER, help="eval|telegram-login|app")
     return parser
 
 
@@ -308,8 +467,13 @@ def main() -> int:
     args = build_parser().parse_args()
     environment = args.env or os.environ.get("AOS_ENVIRONMENT") or configured_environment()
 
-    if args.register_startup:
-        return register_startup()
+    if args.operator_command[:1] == ["app"]:  # the window's own light process: no migrations
+        check_python(), ensure_venv(), ensure_dependencies()
+        return start(environment, "aos.desktop", args.operator_command[1:])
+    early = {"register_startup": register_startup, "install_autostart": install_autostart}
+    for flag, action in {**early, "remove_autostart": remove_autostart}.items():
+        if getattr(args, flag):
+            return action()
     if args.check:
         return report(environment)
 
@@ -322,12 +486,12 @@ def main() -> int:
         return start(environment, CLI, ["set-secret", args.set_secret])
     if args.forget_secret:
         return start(environment, CLI, ["forget-secret", args.forget_secret])
-    if args.show_config:
-        return start(environment, CLI, ["config"])
-    if args.backup:
-        return start(environment, CLI, ["backup"])
-    if args.restore_drill:
-        return start(environment, CLI, ["restore-drill"])
+    flags = {"show_config": "config", "backup": "backup", "restore_drill": "restore-drill"}
+    for flag, command in flags.items():
+        if getattr(args, flag):
+            return start(environment, CLI, [command])
+    if args.operator_command[:1] in (["eval"], ["telegram-login"]):
+        return start(environment, CLI, args.operator_command)
     return start(environment, SERVICE, [])
 
 

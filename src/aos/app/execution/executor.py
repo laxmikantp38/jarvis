@@ -11,11 +11,13 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from collections.abc import Callable
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 from datetime import datetime
+from typing import Protocol
 from uuid import uuid4
 
+from aos.app.execution.tool_event import tool_ran
 from aos.domain.execution.action import Action, Result
 from aos.domain.execution.approval import ApprovalError, Channel, Outcome, Request
 from aos.domain.execution.containment import contain
@@ -24,6 +26,26 @@ from aos.domain.execution.registry import Registry, ToolDisabled, UnregisteredTo
 from aos.ports.execution import ActionLog, ApprovalRepository, Tool, ToolResult
 
 log = logging.getLogger(__name__)
+
+DIFFERENT_INPUTS = "the approved request was for different inputs; ask again"
+REFUSED_CHANGED = "approval.refused_changed"
+
+
+class Snapshotter(Protocol):
+    """What exactly a call would do beyond its inputs, e.g. the post a publish would send.
+
+    Its digest is folded into the approval's fingerprint, so a yes covers that exact thing.
+    """
+
+    def take(self, inputs: Mapping[str, str]) -> Mapping[str, str]: ...
+
+    def describe(self, snap: Mapping[str, str]) -> str:
+        """Readable, appended to the approval's consequences, so the card shows it."""
+        ...
+
+    def diff(self, approved: str, snap: Mapping[str, str]) -> str | None:
+        """Why `snap` is not what the consequences text `approved` was approved for."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +81,11 @@ class Executor:
     approvals: ApprovalRepository
     actions: ActionLog
     now: Callable[[], datetime]
+    announce: Callable[[str, dict[str, str]], None] | None = None
+    """Told `approval.requested`, `approval.approved`, `approval.rejected` or
+    `approval.refused_changed`, with details."""
+    snapshots: dict[str, Snapshotter] = field(default_factory=dict)
+    """tool -> what an approval of it must also pin, beyond the inputs (a post's exact content)."""
 
     def run(
         self,
@@ -83,24 +110,29 @@ class Executor:
             return self._refused(bare, Level.HIGH_RISK, str(refusal))
 
         attempt = _Attempt(tool_name, inputs, started, _fingerprint(tool_name, inputs))
+        level = spec.level_for(inputs)
 
         if not spec.idempotent and attempt.fingerprint in self.actions.completed_fingerprints():
             return self._refused(
                 attempt,
-                spec.level,
+                level,
                 "this exact work has already been done, and this tool cannot safely repeat it",
             )
 
-        approval = self._resolve(spec.level, approval_id, started)
+        approval = self._resolve(level, approval_id, started)
         if isinstance(approval, Pending):
             return approval
 
         attempt = replace(attempt, approval=approval)
-        if spec.level.needs_approval and approval is not None:
+        if approval is not None and (changed := self._changed(attempt, approval)):
+            reason, what = changed
+            self._announce(REFUSED_CHANGED, approval, {"changed": what, "reason": reason})
+            return self._refused(attempt, level, reason)
+        if level.needs_approval and approval is not None:
             try:
                 self.approvals.save(approval.spend(started))
             except ApprovalError as stale:
-                return self._refused(attempt, spec.level, str(stale))
+                return self._refused(attempt, level, str(stale))
 
         return self._invoke(attempt)
 
@@ -109,18 +141,20 @@ class Executor:
     ) -> Request:
         """Ask, without running. The caller passes the id back to `run` later."""
         spec = self.registry.usable(tool_name)
+        fingerprint, shown = self._pinned(tool_name, inputs)
         pending = Request(
             id=uuid4().hex[:8],
             tool=tool_name,
-            level=spec.level,
+            level=spec.level_for(inputs),
             action=spec.capability,
             target=target,
-            consequences=consequences or spec.side_effects,
+            consequences=(consequences or spec.side_effects) + shown,
             requested_at=self.now(),
-            fingerprint=_fingerprint(tool_name, inputs),
+            fingerprint=fingerprint,
         )
         self.approvals.save(pending)
-        log.info("approval requested: %s for %s (L%s)", pending.id, tool_name, spec.level.value)
+        log.info("approval requested: %s for %s (L%s)", pending.id, tool_name, pending.level.value)
+        self._announce("approval.requested", pending)
         return pending
 
     def decide(self, request_id: str, *, granted: bool, via: Channel) -> Request:
@@ -131,7 +165,78 @@ class Executor:
         now = self.now()
         decided = request.grant(now, via) if granted else request.refuse(now, via)
         self.approvals.save(decided)
+        self._announce("approval.approved" if granted else "approval.rejected", decided)
         return decided
+
+    def _pinned(self, tool_name: str, inputs: dict[str, str]) -> tuple[str, str]:
+        """The fingerprint an approval is given for, and the readable snapshot to show with it.
+
+        A snapshot that cannot be taken leaves the plain fingerprint and says so on the card;
+        the run-time check then refuses it, so such an approval can never run.
+        """
+        snapper = self.snapshots.get(tool_name)
+        if snapper is None:
+            return _fingerprint(tool_name, inputs), ""
+        try:
+            snap = snapper.take(inputs)
+        except Exception as failure:
+            log.warning("could not snapshot %s", tool_name, exc_info=True)
+            return _fingerprint(tool_name, inputs), f"\nDetails could not be read: {failure}"
+        return _fingerprint(tool_name, inputs, _digest(snap)), snapper.describe(snap)
+
+    def _changed(self, attempt: _Attempt, approval: Request) -> tuple[str, str] | None:
+        """(reason, what changed) when the call is not the one approved; None when it is.
+
+        An approval stored with no fingerprint predates this check and keeps the old behaviour.
+        """
+        if not approval.fingerprint:
+            return None
+        snapper = self.snapshots.get(attempt.tool)
+        if snapper is None:
+            if approval.fingerprint == attempt.fingerprint:
+                return None
+            return DIFFERENT_INPUTS, "inputs"
+        try:
+            snap = snapper.take(attempt.inputs)
+        except Exception as failure:  # never run what cannot be shown to be the approved thing
+            log.warning("could not snapshot %s", attempt.tool, exc_info=True)
+            return f"it could not be checked against the approval: {failure}; ask again", (
+                "unreadable"
+            )
+        expected = _fingerprint(attempt.tool, attempt.inputs, _digest(snap))
+        if approval.fingerprint == expected:
+            return None
+        why = snapper.diff(approval.consequences, snap)
+        if why is None:  # the same post, asked for with other inputs
+            return DIFFERENT_INPUTS, "inputs"
+        return f"{why}; a new approval is needed", why
+
+    def _announce(self, kind: str, request: Request, extra: dict[str, str] | None = None) -> None:
+        if self.announce is None:
+            return
+        try:
+            self.announce(
+                kind,
+                {
+                    "approval_id": request.id,
+                    "tool": request.tool,
+                    "level": str(request.level.value),
+                    "target": request.target,
+                    "consequences": request.consequences,
+                    **(extra or {}),
+                },
+            )
+        except Exception:  # telling the log must never undo the decision
+            log.warning("could not announce %s", kind, exc_info=True)
+
+    def _ran(self, action: Action) -> None:
+        """`tool.ran` for the activity log, once the action is recorded."""
+        if self.announce is None:
+            return
+        try:
+            self.announce("tool.ran", tool_ran(action))
+        except Exception:  # the log line is lost, never the action
+            log.warning("could not announce %s", action.tool, exc_info=True)
 
     def _resolve(
         self, level: Level, approval_id: str | None, now: datetime
@@ -202,7 +307,7 @@ class Executor:
         action = Action(
             id=uuid4().hex[:8],
             tool=attempt.tool,
-            level=self.registry.get(attempt.tool).level,
+            level=self.registry.get(attempt.tool).level_for(attempt.inputs),
             inputs=attempt.inputs,
             started_at=attempt.started,
             finished_at=self.now(),
@@ -218,6 +323,7 @@ class Executor:
             contained=outcome.contained,
         )
         self.actions.append(action)
+        self._ran(action)
         return action
 
     def _refused(self, attempt: _Attempt, level: Level, reason: str) -> Action:
@@ -234,6 +340,7 @@ class Executor:
             stage="admission",
         )
         self.actions.append(action)
+        self._ran(action)
         log.warning("refused %s: %s", attempt.tool, reason)
         return action
 
@@ -244,7 +351,18 @@ def _result_of(outcome: ToolResult) -> Result:
     return Result.SUCCEEDED if outcome.ok else Result.FAILED
 
 
-def _fingerprint(tool_name: str, inputs: dict[str, str]) -> str:
-    """Identifies one concrete action, so a restart cannot repeat it (NFR-11)."""
+def _fingerprint(tool_name: str, inputs: Mapping[str, str], pinned: str = "") -> str:
+    """Identifies one concrete action, so a restart cannot repeat it (NFR-11).
+
+    Key order never matters. `pinned` is a snapshot digest, for an approval that covers more
+    than the inputs; without one the value is exactly what it always was.
+    """
     material = tool_name + "\0" + "\0".join(f"{k}={inputs[k]}" for k in sorted(inputs))
+    if pinned:
+        material += "\0\0snapshot=" + pinned
     return hashlib.sha256(material.encode()).hexdigest()[:16]
+
+
+def _digest(snap: Mapping[str, str]) -> str:
+    material = "\0".join(f"{k}={snap[k]}" for k in sorted(snap))
+    return hashlib.sha256(material.encode()).hexdigest()

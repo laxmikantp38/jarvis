@@ -15,6 +15,23 @@ dependencies = [
     "python-telegram-bot>=22.8",
     "fastapi>=0.115",
     "uvicorn>=0.30",
+    # Form posts (POST /ask, POST /agent/decide): Starlette needs it even for urlencoded bodies.
+    "python-multipart>=0.0.9",
+    # The team's model. Behind the provider port; nothing outside its adapter imports it.
+    "anthropic>=2.12",
+    # Rendering marketing creative and reading screenshots.
+    "pillow>=11.0",
+    # A pinned ffmpeg binary, so video works without a system install.
+    "imageio-ffmpeg>=0.6",
+    # Machine status and process control for the operator.
+    "psutil>=6.0",
+    # NVIDIA hosted speech (Magpie TTS, Parakeet and Whisper ASR) over gRPC.
+    "nvidia-riva-client==2.28.0",
+    # The quality cases in evals/ are written in YAML.
+    "pyyaml>=6.0",
+    # The service's voice: Gemini Live audio, and the PC mic/speaker via PortAudio.
+    "google-genai>=1.50",
+    "sounddevice>=0.5",
 ]
 
 [project.optional-dependencies]
@@ -24,6 +41,13 @@ dev = [
     "pytest",
     "pytest-cov",
     "httpx2",  # starlette test client; httpx is deprecated for this
+    "types-pyyaml",
+]
+
+# The desktop app window (python run.py app). Optional: the service never needs it.
+# Install with: .venv python -m pip install -e ".[app]"
+app = [
+    "pywebview>=5.0",
 ]
 
 [build-system]
@@ -66,6 +90,10 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "S105", "ANN", "PLR2004", "PLC0415", "T20"]
 "src/aos/entrypoints/*" = ["T20"]           # entrypoints talk to a terminal
+"src/aos/voice_app/*" = ["PLC0415"]         # heavy modules load on first use, to stay light
+"src/aos/entrypoints/service/voice_wiring.py" = ["PLC0415"]  # the voice loads only if enabled
+"src/aos/desktop/*" = ["PLC0415"]           # pywebview loads only when the window opens
+"src/aos/desktop/__main__.py" = ["T20", "PLC0415"]  # the app window's own entrypoint
 "src/aos/adapters/notification/*" = ["T20"] # a console notifier prints; that is the job
 "src/aos/adapters/channel/stub.py" = ["T20"]  # the dev channel prints instead of sending
 "run.py" = ["T20", "PLC0415"]       # the bootstrap talks to a terminal and
@@ -87,7 +115,7 @@ mypy_path = "src"
 packages = ["aos"]
 
 [[tool.mypy.overrides]]
-module = "keyring.*"
+module = ["keyring.*", "riva.*", "sounddevice", "webview", "webview.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -27,6 +27,18 @@ class Completion:
     provider: str
     input_tokens: int = 0
     output_tokens: int = 0
+    answered_by: str = ""
+    """Label of the model that answered, set by the ladder."""
+    fell_back_from: str = ""
+    """Which earlier models did not answer and why, e.g. "Kimi K3.1 Pro timed out"."""
+
+
+class ModelUnavailable(RuntimeError):
+    """The call did not happen. Never confused with an empty answer."""
+
+
+class ModelTimeout(ModelUnavailable):
+    """The model did not answer within the time it was given."""
 
 
 class ModelProvider(Protocol):

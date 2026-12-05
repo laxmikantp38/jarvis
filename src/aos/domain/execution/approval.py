@@ -79,7 +79,7 @@ class Request:
 
     def prompt(self) -> str:
         lines = [
-            f"Approve? {self.action}",
+            f"Approve? {self.action}  (id {self.id})",
             f"  target: {self.target}",
             f"  this is L{self.level.value} - {self.level.describe()}",
         ]

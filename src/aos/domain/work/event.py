@@ -26,6 +26,9 @@ class EventType(StrEnum):
     EXPENSE_RECORDED = "expense.recorded"
     GOAL_PROGRESSED = "goal.progressed"
     SYSTEM_STARTED = "system.started"
+    SYSTEM_PAUSED = "system.paused"
+    SYSTEM_RESUMED = "system.resumed"
+    SYSTEM_EMERGENCY_STOP = "system.emergency_stop"
 
 
 @dataclass(frozen=True, slots=True)

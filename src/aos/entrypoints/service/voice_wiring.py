@@ -1,0 +1,190 @@
+"""The service's own voice: started and stopped with the host, muted from the header mic icon.
+
+`VoiceLive` is always on the runtime but stays empty until `start`, and the voice modules
+(audio, Gemini) are imported only when `[voice_app] enabled` is true. The engine runs on its
+own thread with its own asyncio loop; a crash there is caught, logged and shown as the state
+"error" on the icon, and never takes the service down. The next unmute starts it again.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
+
+from aos.adapters.system.settings import Settings
+
+if TYPE_CHECKING:
+    from aos.voice_app.activity import Activity
+    from aos.voice_app.view import StateView
+    from aos.voice_app.wiring import App
+
+log = logging.getLogger(__name__)
+
+Publish = Callable[[dict[str, Any]], None]
+Builder = Callable[[Settings, "Activity", "StateView"], "App"]
+OFF_STATE: dict[str, Any] = {
+    "state": "off",
+    "muted": False,
+    "member": "",
+    "mic_ok": False,
+    "enabled": False,
+    "power": "",
+    "level": 0.0,
+    "text": "Voice is turned off in settings",
+}
+
+
+def _real_builder() -> Builder:
+    from aos.voice_app.wiring import build
+
+    return build
+
+
+class VoiceLive:
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        self._settings: Settings | None = None
+        self._publish: Publish = lambda _state: None
+        self._power: Callable[[], str] = lambda: ""
+        self._builder: Builder | None = None
+        self._view: StateView | None = None
+        self._app: App | None = None
+        self._thread: threading.Thread | None = None
+        self._activity: Activity | None = None
+        self._muted = False
+
+    # ------------------------------------------------------------------ lifecycle
+
+    def start(
+        self,
+        settings: Settings,
+        publish: Publish,
+        power: Callable[[], str],
+        builder: Builder | None = None,
+    ) -> bool:
+        """Start listening (or muted, as configured); False when the voice is turned off."""
+        if not settings.voice_app.enabled:
+            return False
+        self._settings, self._publish, self._power = settings, publish, power
+        self._muted = settings.voice_app.start_muted
+        try:
+            from aos.voice_app.activity import Activity
+            from aos.voice_app.view import StateView
+
+            self._builder = builder or _real_builder()
+            self._view = StateView(self._send, settings.agent_name, power=self._read_power)
+            self._activity = Activity(console=False)
+        except Exception:  # a missing library must not stop the service
+            log.exception("the voice could not be loaded")
+            return False
+        self._launch()
+        return True
+
+    def stop(self) -> None:
+        with self._lock:
+            app, self._app = self._app, None
+            thread, self._thread = self._thread, None
+        if app is not None:
+            try:
+                app.close()
+            except Exception:
+                log.warning("the voice did not close cleanly", exc_info=True)
+        if thread is not None:
+            thread.join(3.0)
+        if self._view is not None:
+            self._view.close()
+
+    # ------------------------------------------------------------------ the mic icon
+
+    def snapshot(self) -> dict[str, Any]:
+        view = self._view
+        if view is None:
+            return dict(OFF_STATE)
+        return view.snapshot()
+
+    def set_muted(self, muted: bool) -> dict[str, Any]:
+        """Muted closes the mic stream; unmuting a voice that stopped starts it again."""
+        with self._lock:
+            self._muted = muted
+            app, view = self._app, self._view
+            if view is None:
+                return dict(OFF_STATE)
+            alive = self._thread is not None and self._thread.is_alive()
+            if not muted and (app is None or app.engine is None or not alive):
+                self._relaunch()
+            elif app is not None and app.engine is not None:
+                app.set_muted(muted)
+            else:  # no engine (missing keys) and muting: say muted until it can start
+                from aos.voice_app.look import State
+
+                view.show(State.MUTED)
+        return self.snapshot()
+
+    # ------------------------------------------------------------------ inside
+
+    def _launch(self) -> None:
+        settings, view, builder = self._settings, self._view, self._builder
+        activity = self._activity
+        if settings is None or view is None or builder is None or activity is None:
+            return
+        try:
+            app = builder(settings, activity, view)
+        except Exception as failure:
+            log.exception("the voice could not start")
+            view.fail(f"Voice could not start: {failure}"[:120])
+            return
+        with self._lock:
+            self._app = app
+        engine = app.engine
+        if engine is None:  # missing keys: the view already says which
+            return
+        thread = threading.Thread(target=self._run, args=(app,), name="voice-engine", daemon=True)
+        with self._lock:
+            self._thread = thread
+        thread.start()
+        if self._muted:
+            app.set_muted(True)
+        else:
+            from aos.voice_app.look import State
+
+            view.show(State.LISTENING)  # clears a muted or error state left from before
+            app.open_mic()
+
+    def _relaunch(self) -> None:
+        old, self._app = self._app, None
+        if old is not None:
+            try:
+                old.close()
+            except Exception:
+                log.warning("the stopped voice did not close cleanly", exc_info=True)
+        self._launch()
+
+    def _run(self, app: App) -> None:
+        engine = app.engine
+        if engine is None:
+            return
+        try:
+            engine.run()
+        except Exception as failure:
+            log.exception("the voice crashed")
+            if app.mic is not None:
+                app.mic.close()
+            app.view.mic(False)
+            app.view.fail(f"Voice stopped: {failure}"[:120])
+            return
+        if not engine.stopping:
+            app.view.fail("Voice stopped")
+
+    def _read_power(self) -> str:
+        try:
+            return self._power()
+        except Exception:
+            return ""
+
+    def _send(self, state: dict[str, Any]) -> None:
+        try:
+            self._publish(state)
+        except Exception:
+            log.debug("could not publish the voice state", exc_info=True)

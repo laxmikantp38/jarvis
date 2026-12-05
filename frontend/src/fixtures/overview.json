@@ -1,0 +1,784 @@
+{
+ "name": "Assistant",
+ "owner": "Owner",
+ "now": "2026-11-28T12:54:55.302739+00:00",
+ "zone": "Asia/Kolkata",
+ "online": true,
+ "paused": false,
+ "project": "all",
+ "projects": [
+  {
+   "key": "ghumr",
+   "name": "GHUMR"
+  },
+  {
+   "key": "bazaar",
+   "name": "GHUMR Bazaar"
+  }
+ ],
+ "kpis": {
+  "active": 0,
+  "in_progress": 0,
+  "completed_today": 33,
+  "approvals": 0,
+  "employees_online": 5,
+  "employees_working": 0
+ },
+ "project_cards": [
+  {
+   "key": "ghumr",
+   "name": "GHUMR",
+   "open": 0,
+   "in_progress": 0,
+   "completed": 2,
+   "recent": [
+    {
+     "id": 71,
+     "at": "2026-11-28T12:33:59.990025+00:00",
+     "type": "agent.completed",
+     "member": "manager",
+     "job_id": "e356f520",
+     "project": "ghumr",
+     "data": {
+      "title": "Recall Varanasi memory",
+      "status": "completed",
+      "priority": "normal",
+      "attempt": 1,
+      "parent": "8a113ac2",
+      "result": "Memory for project **ghumr** on \"Varanasi\" says: **Varanasi collection launches on 5 December** (fact, by manager, 2026-11-28).",
+      "ok": true
+     }
+    },
+    {
+     "id": 70,
+     "at": "2026-11-28T12:33:59.989563+00:00",
+     "type": "task.completed",
+     "member": "manager",
+     "job_id": "e356f520",
+     "project": "ghumr",
+     "data": {
+      "title": "Recall Varanasi memory",
+      "status": "completed",
+      "priority": "normal",
+      "attempt": 1,
+      "parent": "8a113ac2",
+      "result": "Memory for project **ghumr** on \"Varanasi\" says: **Varanasi collection launches on 5 December** (fact, by manager, 2026-11-28)."
+     }
+    },
+    {
+     "id": 69,
+     "at": "2026-11-28T12:33:59.987201+00:00",
+     "type": "agent.status_changed",
+     "member": "manager",
+     "job_id": "e356f520",
+     "project": "ghumr",
+     "data": {
+      "state": "idle",
+      "doing": ""
+     }
+    }
+   ]
+  },
+  {
+   "key": "bazaar",
+   "name": "GHUMR Bazaar",
+   "open": 0,
+   "in_progress": 0,
+   "completed": 0,
+   "recent": []
+  }
+ ],
+ "team": [
+  {
+   "key": "chief",
+   "name": "Assistant",
+   "title": "CEO",
+   "colour": "#7cc4ff",
+   "initials": "J",
+   "state": "idle",
+   "doing": "",
+   "job": "",
+   "today": 0
+  },
+  {
+   "key": "engineer",
+   "name": "Dev Malhotra",
+   "title": "Chief Technical Officer (CTO)",
+   "colour": "#7cc4ff",
+   "initials": "DM",
+   "state": "idle",
+   "doing": "",
+   "job": "",
+   "today": 0
+  },
+  {
+   "key": "qa",
+   "name": "Ananya Iyer",
+   "title": "QA Manager",
+   "colour": "#5af0aa",
+   "initials": "AI",
+   "state": "idle",
+   "doing": "",
+   "job": "",
+   "today": 0
+  },
+  {
+   "key": "manager",
+   "name": "Meera Kapoor",
+   "title": "Social Media & Content Manager",
+   "colour": "#ffb86b",
+   "initials": "MK",
+   "state": "idle",
+   "doing": "",
+   "job": "",
+   "today": 0
+  },
+  {
+   "key": "producer",
+   "name": "Zoya Mirza",
+   "title": "Video Editor / UGC Video Editor",
+   "colour": "#c39bff",
+   "initials": "ZM",
+   "state": "idle",
+   "doing": "",
+   "job": "",
+   "today": 0
+  }
+ ],
+ "completed": [
+  {
+   "id": "8a113ac2",
+   "member": "chief",
+   "member_name": "Assistant",
+   "title": "Delegate to the manager with project ghumr: use memory.recall for project ghumr with query 'Varanasi' and tell me what i",
+   "status": "completed",
+   "project": "",
+   "result": "Memory for ghumr on \"Varanasi\": **Varanasi collection launches on 5 December** (fact, by manager, 2026-11-28).",
+   "finished_at": "2026-11-28T12:34:04.141630+00:00"
+  },
+  {
+   "id": "e356f520",
+   "member": "manager",
+   "member_name": "Meera Kapoor",
+   "title": "Recall Varanasi memory",
+   "status": "completed",
+   "project": "ghumr",
+   "result": "Memory for project **ghumr** on \"Varanasi\" says: **Varanasi collection launches on 5 December** (fact, by manager, 2026-11-28).",
+   "finished_at": "2026-11-28T12:33:59.988228+00:00"
+  },
+  {
+   "id": "765fa5c8",
+   "member": "chief",
+   "member_name": "Assistant",
+   "title": "Delegate to the manager with project ghumr: save this to GHUMR project memory with memory.remember, kind fact: 'Varanasi",
+   "status": "completed",
+   "project": "",
+   "result": "Saved to GHUMR memory: Varanasi collection launches on 5 December.",
+   "finished_at": "2026-11-28T12:24:41.678041+00:00"
+  },
+  {
+   "id": "265ce054",
+   "member": "manager",
+   "member_name": "Meera Kapoor",
+   "title": "Save Varanasi collection launch date to GHUMR memory",
+   "status": "completed",
+   "project": "ghumr",
+   "result": "Done \u2014 saved to GHUMR project memory (entry id 1): **\"Varanasi collection launches on 5 December\"**, kind=fact.",
+   "finished_at": "2026-11-28T12:24:40.360980+00:00"
+  },
+  {
+   "id": "0bcd2470",
+   "member": "qa",
+   "member_name": "Ananya Iyer",
+   "title": "reply with one word: ok",
+   "status": "completed",
+   "project": "",
+   "result": "ok",
+   "finished_at": "2026-11-28T12:14:21.396426+00:00"
+  },
+  {
+   "id": "86437329",
+   "member": "qa",
+   "member_name": "Ananya Iyer",
+   "title": "reply with one word: ok",
+   "status": "completed",
+   "project": "",
+   "result": "ok",
+   "finished_at": "2026-11-28T12:03:17.392990+00:00"
+  }
+ ],
+ "events": [
+  {
+   "id": 38,
+   "at": "2026-11-28T12:24:39.367286+00:00",
+   "type": "project.memory_added",
+   "member": "manager",
+   "job_id": "",
+   "project": "ghumr",
+   "data": {
+    "id": 1,
+    "kind": "fact",
+    "text": "Varanasi collection launches on 5 December",
+    "source": "manager"
+   }
+  },
+  {
+   "id": 39,
+   "at": "2026-11-28T12:24:39.369681+00:00",
+   "type": "agent.status_changed",
+   "member": "manager",
+   "job_id": "265ce054",
+   "project": "ghumr",
+   "data": {
+    "state": "thinking",
+    "doing": "step 2"
+   }
+  },
+  {
+   "id": 40,
+   "at": "2026-11-28T12:24:40.359974+00:00",
+   "type": "agent.status_changed",
+   "member": "manager",
+   "job_id": "265ce054",
+   "project": "ghumr",
+   "data": {
+    "state": "idle",
+    "doing": ""
+   }
+  },
+  {
+   "id": 41,
+   "at": "2026-11-28T12:24:40.362428+00:00",
+   "type": "task.progress_updated",
+   "member": "manager",
+   "job_id": "265ce054",
+   "project": "ghumr",
+   "data": {
+    "kind": "said",
+    "detail": "Done \u2014 saved to GHUMR project memory (entry id 1): **\"Varanasi collection launches on 5 December\"**, kind=fact."
+   }
+  },
+  {
+   "id": 42,
+   "at": "2026-11-28T12:24:40.362926+00:00",
+   "type": "task.completed",
+   "member": "manager",
+   "job_id": "265ce054",
+   "project": "ghumr",
+   "data": {
+    "title": "Save Varanasi collection launch date to GHUMR memory",
+    "status": "completed",
+    "priority": "normal",
+    "attempt": 1,
+    "parent": "765fa5c8",
+    "result": "Done \u2014 saved to GHUMR project memory (entry id 1): **\"Varanasi collection launches on 5 December\"**, kind=fact."
+   }
+  },
+  {
+   "id": 43,
+   "at": "2026-11-28T12:24:40.363400+00:00",
+   "type": "agent.completed",
+   "member": "manager",
+   "job_id": "265ce054",
+   "project": "ghumr",
+   "data": {
+    "title": "Save Varanasi collection launch date to GHUMR memory",
+    "status": "completed",
+    "priority": "normal",
+    "attempt": 1,
+    "parent": "765fa5c8",
+    "result": "Done \u2014 saved to GHUMR project memory (entry id 1): **\"Varanasi collection launches on 5 December\"**, kind=fact.",
+    "ok": true
+   }
+  },
+  {
+   "id": 44,
+   "at": "2026-11-28T12:24:40.622512+00:00",
+   "type": "agent.status_changed",
+   "member": "chief",
+   "job_id": "765fa5c8",
+   "project": "",
+   "data": {
+    "state": "thinking",
+    "doing": "step 3"
+   }
+  },
+  {
+   "id": 45,
+   "at": "2026-11-28T12:24:41.662844+00:00",
+   "type": "task.progress_updated",
+   "member": "chief",
+   "job_id": "765fa5c8",
+   "project": "",
+   "data": {
+    "kind": "said",
+    "detail": "Saved to GHUMR memory: Varanasi collection launches on 5 December."
+   }
+  },
+  {
+   "id": 46,
+   "at": "2026-11-28T12:24:41.674327+00:00",
+   "type": "agent.status_changed",
+   "member": "chief",
+   "job_id": "765fa5c8",
+   "project": "",
+   "data": {
+    "state": "idle",
+    "doing": ""
+   }
+  },
+  {
+   "id": 47,
+   "at": "2026-11-28T12:24:41.683188+00:00",
+   "type": "task.completed",
+   "member": "chief",
+   "job_id": "765fa5c8",
+   "project": "",
+   "data": {
+    "title": "Delegate to the manager with project ghumr: save this to GHUMR project memory with memory.remember, kind fact: 'Varanasi",
+    "status": "completed",
+    "priority": "normal",
+    "attempt": 1,
+    "result": "Saved to GHUMR memory: Varanasi collection launches on 5 December."
+   }
+  },
+  {
+   "id": 48,
+   "at": "2026-11-28T12:24:41.684792+00:00",
+   "type": "agent.completed",
+   "member": "chief",
+   "job_id": "765fa5c8",
+   "project": "",
+   "data": {
+    "title": "Delegate to the manager with project ghumr: save this to GHUMR project memory with memory.remember, kind fact: 'Varanasi",
+    "status": "completed",
+    "priority": "normal",
+    "attempt": 1,
+    "result": "Saved to GHUMR memory: Varanasi collection launches on 5 December.",
+    "ok": true
+   }
+  },
+  {
+   "id": 49,
+   "at": "2026-11-28T12:33:22.477355+00:00",
+   "type": "system.started",
+   "member": "",
+   "job_id": "",
+   "project": "",
+   "data": {
+    "environment": "live",
+    "live": true
+   }
+  },
+  {
+   "id": 50,
+   "at": "2026-11-28T12:33:29.127581+00:00",
+   "type": "task.created",
+   "member": "chief",
+   "job_id": "8a113ac2",
+   "project": "",
+   "data": {
+    "title": "Delegate to the manager with project ghumr: use memory.recall for project ghumr with query 'Varanasi' and tell me what i",
+    "status": "created",
+    "priority": "normal",
+    "attempt": 1
+   }
+  },
+  {
+   "id": 51,
+   "at": "2026-11-28T12:33:29.133220+00:00",
+   "type": "task.assigned",
+   "member": "chief",
+   "job_id": "8a113ac2",
+   "project": "",
+   "data": {
+    "title": "Delegate to the manager with project ghumr: use memory.recall for project ghumr with query 'Varanasi' and tell me what i",
+    "status": "assigned",
+    "priority": "normal",
+    "attempt": 1
+   }
+  },
+  {
+   "id": 52,
+   "at": "2026-11-28T12:33:29.143071+00:00",
+   "type": "task.started",
+   "member": "chief",
+   "job_id": "8a113ac2",
+   "project": "",
+   "data": {
+    "title": "Delegate to the manager with project ghumr: use memory.recall for project ghumr with query 'Varanasi' and tell me what i",
+    "status": "in_progress",
+    "priority": "normal",
+    "attempt": 1
+   }
+  },
+  {
+   "id": 53,
+   "at": "2026-11-28T12:33:29.143584+00:00",
+   "type": "agent.started",
+   "member": "chief",
+   "job_id": "8a113ac2",
+   "project": "",
+   "data": {
+    "title": "Delegate to the manager with project ghumr: use memory.recall for project ghumr with query 'Varanasi' and tell me what i",
+    "status": "in_progress",
+    "priority": "normal",
+    "attempt": 1
+   }
+  },
+  {
+   "id": 54,
+   "at": "2026-11-28T12:33:29.146402+00:00",
+   "type": "agent.status_changed",
+   "member": "chief",
+   "job_id": "8a113ac2",
+   "project": "",
+   "data": {
+    "state": "thinking",
+    "doing": "step 1"
+   }
+  },
+  {
+   "id": 55,
+   "at": "2026-11-28T12:33:32.489133+00:00",
+   "type": "agent.status_changed",
+   "member": "chief",
+   "job_id": "8a113ac2",
+   "project": "",
+   "data": {
+    "state": "working",
+    "doing": "team.delegate (member=manager, brief=Use memory.recall for project ghumr with, project=ghumr)"
+   }
+  },
+  {
+   "id": 56,
+   "at": "2026-11-28T12:33:32.489719+00:00",
+   "type": "task.progress_updated",
+   "member": "chief",
+   "job_id": "8a113ac2",
+   "project": "",
+   "data": {
+    "kind": "tool",
+    "detail": "team.delegate (member=manager, brief=Use memory.recall for project ghumr with, project=ghumr)"
+   }
+  },
+  {
+   "id": 57,
+   "at": "2026-11-28T12:33:32.496722+00:00",
+   "type": "task.created",
+   "member": "manager",
+   "job_id": "e356f520",
+   "project": "ghumr",
+   "data": {
+    "title": "Recall Varanasi memory",
+    "status": "created",
+    "priority": "normal",
+    "attempt": 1,
+    "parent": "8a113ac2"
+   }
+  },
+  {
+   "id": 58,
+   "at": "2026-11-28T12:33:32.498616+00:00",
+   "type": "task.assigned",
+   "member": "manager",
+   "job_id": "e356f520",
+   "project": "ghumr",
+   "data": {
+    "title": "Recall Varanasi memory",
+    "status": "assigned",
+    "priority": "normal",
+    "attempt": 1,
+    "parent": "8a113ac2"
+   }
+  },
+  {
+   "id": 59,
+   "at": "2026-11-28T12:33:32.501993+00:00",
+   "type": "task.started",
+   "member": "manager",
+   "job_id": "e356f520",
+   "project": "ghumr",
+   "data": {
+    "title": "Recall Varanasi memory",
+    "status": "in_progress",
+    "priority": "normal",
+    "attempt": 1,
+    "parent": "8a113ac2"
+   }
+  },
+  {
+   "id": 60,
+   "at": "2026-11-28T12:33:32.502490+00:00",
+   "type": "agent.started",
+   "member": "manager",
+   "job_id": "e356f520",
+   "project": "ghumr",
+   "data": {
+    "title": "Recall Varanasi memory",
+    "status": "in_progress",
+    "priority": "normal",
+    "attempt": 1,
+    "parent": "8a113ac2"
+   }
+  },
+  {
+   "id": 61,
+   "at": "2026-11-28T12:33:32.511019+00:00",
+   "type": "agent.status_changed",
+   "member": "chief",
+   "job_id": "8a113ac2",
+   "project": "",
+   "data": {
+    "state": "thinking",
+    "doing": "step 2"
+   }
+  },
+  {
+   "id": 62,
+   "at": "2026-11-28T12:33:32.513297+00:00",
+   "type": "agent.status_changed",
+   "member": "manager",
+   "job_id": "e356f520",
+   "project": "ghumr",
+   "data": {
+    "state": "thinking",
+    "doing": "step 1"
+   }
+  },
+  {
+   "id": 63,
+   "at": "2026-11-28T12:33:34.761620+00:00",
+   "type": "agent.status_changed",
+   "member": "chief",
+   "job_id": "8a113ac2",
+   "project": "",
+   "data": {
+    "state": "working",
+    "doing": "team.wait (job_ids=e356f520)"
+   }
+  },
+  {
+   "id": 64,
+   "at": "2026-11-28T12:33:34.763997+00:00",
+   "type": "task.progress_updated",
+   "member": "chief",
+   "job_id": "8a113ac2",
+   "project": "",
+   "data": {
+    "kind": "tool",
+    "detail": "team.wait (job_ids=e356f520)"
+   }
+  },
+  {
+   "id": 65,
+   "at": "2026-11-28T12:33:50.936920+00:00",
+   "type": "agent.status_changed",
+   "member": "manager",
+   "job_id": "e356f520",
+   "project": "ghumr",
+   "data": {
+    "state": "working",
+    "doing": "memory.recall (project=ghumr, query=Varanasi)"
+   }
+  },
+  {
+   "id": 66,
+   "at": "2026-11-28T12:33:50.938729+00:00",
+   "type": "task.progress_updated",
+   "member": "manager",
+   "job_id": "e356f520",
+   "project": "ghumr",
+   "data": {
+    "kind": "tool",
+    "detail": "memory.recall (project=ghumr, query=Varanasi)"
+   }
+  },
+  {
+   "id": 67,
+   "at": "2026-11-28T12:33:50.950605+00:00",
+   "type": "agent.status_changed",
+   "member": "manager",
+   "job_id": "e356f520",
+   "project": "ghumr",
+   "data": {
+    "state": "thinking",
+    "doing": "step 2"
+   }
+  },
+  {
+   "id": 68,
+   "at": "2026-11-28T12:33:59.982505+00:00",
+   "type": "task.progress_updated",
+   "member": "manager",
+   "job_id": "e356f520",
+   "project": "ghumr",
+   "data": {
+    "kind": "said",
+    "detail": "Memory for project **ghumr** on \"Varanasi\" says: **Varanasi collection launches on 5 December** (fact, by manager, 2026-11-28)."
+   }
+  },
+  {
+   "id": 69,
+   "at": "2026-11-28T12:33:59.987201+00:00",
+   "type": "agent.status_changed",
+   "member": "manager",
+   "job_id": "e356f520",
+   "project": "ghumr",
+   "data": {
+    "state": "idle",
+    "doing": ""
+   }
+  },
+  {
+   "id": 70,
+   "at": "2026-11-28T12:33:59.989563+00:00",
+   "type": "task.completed",
+   "member": "manager",
+   "job_id": "e356f520",
+   "project": "ghumr",
+   "data": {
+    "title": "Recall Varanasi memory",
+    "status": "completed",
+    "priority": "normal",
+    "attempt": 1,
+    "parent": "8a113ac2",
+    "result": "Memory for project **ghumr** on \"Varanasi\" says: **Varanasi collection launches on 5 December** (fact, by manager, 2026-11-28)."
+   }
+  },
+  {
+   "id": 71,
+   "at": "2026-11-28T12:33:59.990025+00:00",
+   "type": "agent.completed",
+   "member": "manager",
+   "job_id": "e356f520",
+   "project": "ghumr",
+   "data": {
+    "title": "Recall Varanasi memory",
+    "status": "completed",
+    "priority": "normal",
+    "attempt": 1,
+    "parent": "8a113ac2",
+    "result": "Memory for project **ghumr** on \"Varanasi\" says: **Varanasi collection launches on 5 December** (fact, by manager, 2026-11-28).",
+    "ok": true
+   }
+  },
+  {
+   "id": 72,
+   "at": "2026-11-28T12:34:00.838401+00:00",
+   "type": "agent.status_changed",
+   "member": "chief",
+   "job_id": "8a113ac2",
+   "project": "",
+   "data": {
+    "state": "thinking",
+    "doing": "step 3"
+   }
+  },
+  {
+   "id": 73,
+   "at": "2026-11-28T12:34:04.134382+00:00",
+   "type": "task.progress_updated",
+   "member": "chief",
+   "job_id": "8a113ac2",
+   "project": "",
+   "data": {
+    "kind": "said",
+    "detail": "Memory for ghumr on \"Varanasi\": **Varanasi collection launches on 5 December** (fact, by manager, 2026-11-28)."
+   }
+  },
+  {
+   "id": 74,
+   "at": "2026-11-28T12:34:04.138571+00:00",
+   "type": "agent.status_changed",
+   "member": "chief",
+   "job_id": "8a113ac2",
+   "project": "",
+   "data": {
+    "state": "idle",
+    "doing": ""
+   }
+  },
+  {
+   "id": 75,
+   "at": "2026-11-28T12:34:04.143807+00:00",
+   "type": "task.completed",
+   "member": "chief",
+   "job_id": "8a113ac2",
+   "project": "",
+   "data": {
+    "title": "Delegate to the manager with project ghumr: use memory.recall for project ghumr with query 'Varanasi' and tell me what i",
+    "status": "completed",
+    "priority": "normal",
+    "attempt": 1,
+    "result": "Memory for ghumr on \"Varanasi\": **Varanasi collection launches on 5 December** (fact, by manager, 2026-11-28)."
+   }
+  },
+  {
+   "id": 76,
+   "at": "2026-11-28T12:34:04.144596+00:00",
+   "type": "agent.completed",
+   "member": "chief",
+   "job_id": "8a113ac2",
+   "project": "",
+   "data": {
+    "title": "Delegate to the manager with project ghumr: use memory.recall for project ghumr with query 'Varanasi' and tell me what i",
+    "status": "completed",
+    "priority": "normal",
+    "attempt": 1,
+    "result": "Memory for ghumr on \"Varanasi\": **Varanasi collection launches on 5 December** (fact, by manager, 2026-11-28).",
+    "ok": true
+   }
+  },
+  {
+   "id": 77,
+   "at": "2026-11-28T12:47:59.200597+00:00",
+   "type": "system.started",
+   "member": "",
+   "job_id": "",
+   "project": "",
+   "data": {
+    "environment": "live",
+    "live": true
+   }
+  }
+ ],
+ "last_event_id": 77,
+ "usage": {
+  "calls": 35,
+  "tokens": 126755,
+  "cost_usd": 0.0
+ },
+ "triggers": [
+  {
+   "key": "wake",
+   "title": "Morning",
+   "when": "every day at 06:00",
+   "next": "Sun 06:00"
+  },
+  {
+   "key": "gym-leave",
+   "title": "Gym",
+   "when": "every day at 07:30",
+   "next": "Sun 07:30"
+  },
+  {
+   "key": "gym-return",
+   "title": "Wrap up at the gym",
+   "when": "every day at 09:10",
+   "next": "Sun 09:10"
+  },
+  {
+   "key": "client-standup",
+   "title": "Client standup",
+   "when": "weekdays at 19:50",
+   "next": "Mon 19:50"
+  }
+ ],
+ "machine": {
+  "cpu": 25.2,
+  "memory": 71.1,
+  "disk": 83.0,
+  "uptime_hours": 8.2
+ }
+}

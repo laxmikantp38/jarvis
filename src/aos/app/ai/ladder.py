@@ -1,0 +1,394 @@
+"""One employee's model list, walked on every call.
+
+The list is read fresh each time, so an edit on the AI Control Center applies
+to the next turn with no restart. The first rung that answers wins; a rung
+whose provider has no key is skipped as unavailable. Every attempt, including
+a skipped or failed one, is written to the usage ledger.
+
+When a shared health tracker is given, a model that keeps failing cools down
+and is skipped while a healthier rung exists. An employee is never left with
+nothing: if every rung is cooling, the least recently failed one is tried.
+"""
+
+from __future__ import annotations
+
+import contextvars
+import dataclasses
+import logging
+import threading
+from collections.abc import Callable
+from functools import partial
+from typing import Protocol
+
+from aos.app.ai.health import ModelHealthTracker
+from aos.app.ai.registry import AiRegistry
+from aos.app.ai.usage import UsageRecorder
+from aos.domain.ai.registry import DEFAULT_TIMEOUT_S, VISION_LIST, Kind, ModelEntry, Provider, Rung
+from aos.domain.ai.usage import Outcome
+from aos.ports.model import Completion, ModelTimeout, ModelUnavailable
+
+log = logging.getLogger(__name__)
+
+Talk = Callable[[list[dict[str, object]], str, list[dict[str, object]]], Completion]
+NO_SIGHT = "[image not shown: no model that can see images is set up]"
+NO_VERIFIERS = "no verify models are set up"
+NO_INDEPENDENT = "no independent model"
+NO_KEY = "no model key is stored yet - add one on the AI Control Center (/ai)"
+
+
+class Converser(Protocol):
+    def converse(
+        self,
+        messages: list[dict[str, object]],
+        system: str = "",
+        tools: list[dict[str, object]] | None = None,
+        timeout_s: float | None = None,
+    ) -> Completion: ...
+
+
+Build = Callable[[Provider, ModelEntry, str], Converser]
+
+
+def run_within[T](call: Callable[[], T], limit: float) -> T:
+    """Run `call` on a worker thread and give up waiting after `limit` seconds.
+
+    Socket timeouts apply per read, so a trickling answer could run on for
+    ever; this is the real cap. An abandoned call finishes on its own.
+    """
+    box: list[T] = []
+    errors: list[BaseException] = []
+    done = threading.Event()
+    context = contextvars.copy_context()
+
+    def work() -> None:
+        try:
+            box.append(context.run(call))
+        except BaseException as failure:  # handed back to the waiting thread
+            errors.append(failure)
+        finally:
+            done.set()
+
+    threading.Thread(target=work, daemon=True).start()
+    if not done.wait(limit):
+        raise ModelTimeout(f"the model did not answer within {limit:g} seconds")
+    if errors:
+        raise errors[0]
+    return box[0]
+
+
+def _is_image(block: object) -> bool:
+    return isinstance(block, dict) and block.get("type") in {"image", "image_url"}
+
+
+def has_image(messages: list[dict[str, object]]) -> bool:
+    """Whether any message, or any tool result inside one, carries an image block."""
+
+    def seen(content: object) -> bool:
+        if not isinstance(content, list):
+            return False
+        return any(
+            _is_image(b) or (isinstance(b, dict) and seen(b.get("content"))) for b in content
+        )
+
+    return any(seen(m.get("content")) for m in messages)
+
+
+def without_images(messages: list[dict[str, object]]) -> list[dict[str, object]]:
+    """The same turn with every image replaced by a note, so a text-only model knows."""
+
+    def clean(content: object) -> object:
+        if not isinstance(content, list):
+            return content
+        out: list[object] = []
+        for block in content:
+            if _is_image(block):
+                out.append({"type": "text", "text": NO_SIGHT})
+            elif isinstance(block, dict) and isinstance(block.get("content"), list):
+                out.append({**block, "content": clean(block["content"])})
+            else:
+                out.append(block)
+        return out
+
+    return [{**m, "content": clean(m.get("content"))} for m in messages]
+
+
+def _price_in(rung: Rung) -> float:
+    price = rung.model.price_in
+    return float("inf") if price is None else price
+
+
+class ModelLadder:
+    def __init__(  # noqa: PLR0913 - the collaborators, plus two keyword-only options
+        self,
+        member: str,
+        registry: AiRegistry,
+        build: Build,
+        fallback: Talk,
+        recorder: UsageRecorder | None = None,
+        *,
+        borrows: str = "",
+        cheapest_first: bool = False,
+        health: ModelHealthTracker | None = None,
+    ) -> None:
+        self._health = health
+        self._borrows = borrows or member
+        self._cheapest = cheapest_first
+        self._member = member
+        self._registry = registry
+        self._build = build
+        self._fallback = fallback
+        self._recorder = recorder
+        self._adapters: dict[tuple[str, ...], Converser] = {}
+
+    def __call__(
+        self,
+        messages: list[dict[str, object]],
+        system: str = "",
+        tools: list[dict[str, object]] | None = None,
+        *,
+        prefer: str = "",
+    ) -> Completion:
+        """One call down the list.
+
+        `prefer` puts a shared list first, except on a turn with images: that goes to the
+        models that can see, as always.
+        """
+        rungs = self._registry.ladder(self._borrows, "" if has_image(messages) else prefer)
+        if self._cheapest:  # unpriced models last: no price never means cheap
+            rungs = sorted(rungs, key=_price_in)
+        if has_image(messages):
+            return self._with_images(rungs, messages, system, tools)
+        if not rungs:
+            return self._global(messages, system, tools)
+        return self._walk(rungs, messages, system, tools)
+
+    def preferring(self, list_key: str) -> Talk:
+        """This list with the shared `list_key` tried first (after any override)."""
+        return partial(self.__call__, prefer=list_key)
+
+    def ask(
+        self,
+        messages: list[dict[str, object]],
+        system: str = "",
+        avoid: str = "",
+    ) -> Completion:
+        """One call on this list alone, never on the model labelled `avoid`; no global fallback.
+
+        For an independent second opinion: with nothing else to ask it raises, so the caller
+        can skip the opinion rather than take it from the model that wrote the answer.
+        """
+        rungs = self._registry.ladder(self._borrows)
+        if not rungs:
+            raise ModelUnavailable(NO_VERIFIERS)
+        others = [r for r in rungs if not avoid or (r.model.label or r.model.model_id) != avoid]
+        if not others:
+            raise ModelUnavailable(NO_INDEPENDENT)
+        return self._walk(others, messages, system, None)
+
+    def _with_images(
+        self,
+        rungs: list[Rung],
+        messages: list[dict[str, object]],
+        system: str,
+        tools: list[dict[str, object]] | None,
+    ) -> Completion:
+        """Only models that can see get the images: the member's own, then `task:vision`."""
+        own = [r for r in rungs if r.model.sees]
+        blind = [r for r in rungs if not r.model.sees]
+        taken = {r.model.ref for r in own}
+        shared = [r for r in self._registry.ladder(VISION_LIST) if r.model.ref not in taken]
+        seeing = own + [r for r in shared if r.model.sees]
+        failure = "no model that can see images is set up"
+        if seeing:
+            try:
+                return self._walk(seeing, messages, system, tools, blind)
+            except ModelUnavailable as unavailable:
+                failure = str(unavailable)
+        started = self._started()
+        self._record(
+            "global", "global", Outcome.SKIPPED, started, error=f"images removed: {failure}"
+        )
+        text_only = without_images(messages)
+        if not rungs:
+            return self._global(text_only, system, tools)
+        return self._walk(rungs, text_only, system, tools)
+
+    def _walk(
+        self,
+        rungs: list[Rung],
+        messages: list[dict[str, object]],
+        system: str,
+        tools: list[dict[str, object]] | None,
+        blind: list[Rung] | None = None,
+    ) -> Completion:
+        tried: list[str] = []
+        said: list[str] = []
+        previous = ""
+        for rung in blind or []:
+            self._note(rung, Outcome.SKIPPED, self._started(), previous, "cannot see images")
+            said.append(
+                f"{rung.model.label or rung.model.model_id} was skipped (cannot see images)"
+            )
+            previous = rung.model.ref
+        keys = {rung.model.ref: self._registry.key_of(rung.provider) for rung in rungs}
+        skip = self._cooling(rungs, keys)
+        for rung in rungs:
+            model = rung.model
+            label = model.label or model.model_id
+            started = self._started()
+            key = keys[model.ref]
+            if not key:
+                self._note(rung, Outcome.NO_KEY, started, previous, "no key stored")
+                previous = model.ref
+                continue
+            if model.ref in skip:
+                self._note(rung, Outcome.SKIPPED, started, previous, "cooling down")
+                said.append(f"{label} was skipped (cooling down after repeated failures)")
+                previous = model.ref
+                continue
+            try:
+                done = run_within(
+                    partial(
+                        self._adapter(rung.provider, model, key).converse,
+                        messages,
+                        system,
+                        tools,
+                        timeout_s=model.timeout,
+                    ),
+                    model.timeout,
+                )
+            except ModelUnavailable as failure:
+                log.warning("%s failed on %s: %s", self._member, model.model_id, failure)
+                late = isinstance(failure, ModelTimeout)
+                self._note(
+                    rung,
+                    Outcome.TIMEOUT if late else Outcome.FAILED,
+                    started,
+                    previous,
+                    str(failure),
+                    key,
+                )
+                if self._health:
+                    self._health.failed(model.ref)
+                said.append(f"{label} {'timed out' if late else 'failed'}")
+                tried.append(f"{model.model_id} ({failure})")
+                previous = model.ref
+                continue
+            except Exception as failure:
+                self._note(rung, Outcome.FAILED, started, previous, str(failure), key)
+                raise
+            self._note(rung, Outcome.OK, started, previous, done=done)
+            if self._health:
+                self._health.answered(model.ref)
+            return dataclasses.replace(done, answered_by=label, fell_back_from="; ".join(said))
+        if not tried:
+            raise ModelUnavailable(NO_KEY)
+        raise ModelUnavailable("every model failed: " + "; ".join(tried))
+
+    def _cooling(self, rungs: list[Rung], keys: dict[str, str]) -> set[str]:
+        """Refs to skip on this call. Never every usable rung: one is always left to try."""
+        health = self._health
+        if health is None:
+            return set()
+        cooling = [r.model.ref for r in rungs if keys[r.model.ref] and health.cooling(r.model.ref)]
+        if not cooling:
+            return set()
+        usable = [r for r in rungs if keys[r.model.ref]]
+        if len(cooling) < len(usable):
+            return set(cooling)
+        return set(cooling) - {min(cooling, key=health.last_failure)}
+
+    def _global(
+        self,
+        messages: list[dict[str, object]],
+        system: str,
+        tools: list[dict[str, object]] | None,
+    ) -> Completion:
+        started = self._started()
+        try:
+            done = run_within(
+                lambda: self._fallback(messages, system, tools or []), DEFAULT_TIMEOUT_S
+            )
+        except Exception as failure:
+            outcome = Outcome.TIMEOUT if isinstance(failure, ModelTimeout) else Outcome.FAILED
+            self._record("global", "global", outcome, started, error=str(failure))
+            raise
+        self._record(
+            "global",
+            done.provider or "global",
+            Outcome.OK,
+            started,
+            done=done,
+            model=self._registered(done.provider),
+        )
+        return done
+
+    def _registered(self, name: str) -> ModelEntry | None:
+        """The registry model behind the global provider's name, so it can be priced."""
+        label, _, model_id = name.partition(":")
+        kinds = {p.id: p.kind for p in self._registry.providers()}
+        for model in self._registry.models():
+            kind = kinds.get(model.provider_id)
+            same = model.provider_id == label or (kind is Kind.ANTHROPIC and label == "claude")
+            if same and model.model_id == model_id:
+                return model
+        return None
+
+    def _started(self) -> float:
+        return self._recorder.clock() if self._recorder else 0.0
+
+    def _note(  # noqa: PLR0913, PLR0917 - one attempt's facts
+        self,
+        rung: Rung,
+        outcome: Outcome,
+        started: float,
+        previous: str,
+        error: str = "",
+        secret: str = "",
+        done: Completion | None = None,
+    ) -> None:
+        self._record(
+            rung.provider.id,
+            rung.model.model_id,
+            outcome,
+            started,
+            error=error,
+            secret=secret,
+            done=done,
+            model=rung.model,
+            fallback_from=previous,
+        )
+
+    def _record(  # noqa: PLR0913 - passes one attempt's facts straight on
+        self,
+        provider_id: str,
+        model_id: str,
+        outcome: Outcome,
+        started: float,
+        *,
+        error: str = "",
+        secret: str = "",
+        done: Completion | None = None,
+        model: ModelEntry | None = None,
+        fallback_from: str = "",
+    ) -> None:
+        if self._recorder is None:
+            return
+        self._recorder.note(
+            member=self._member,
+            provider_id=provider_id,
+            model_id=model_id,
+            outcome=outcome,
+            started=started,
+            error=error,
+            secret=secret,
+            done=done,
+            model=model,
+            fallback_from=fallback_from,
+        )
+
+    def _adapter(self, provider: Provider, model: ModelEntry, key: str) -> Converser:
+        cache_key = (provider.id, provider.kind.value, provider.base_url, model.model_id, key)
+        if cache_key not in self._adapters:
+            self._adapters[cache_key] = self._build(provider, model, key)
+        return self._adapters[cache_key]

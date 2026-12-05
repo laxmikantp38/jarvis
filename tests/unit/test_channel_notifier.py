@@ -245,3 +245,33 @@ class TestBudget:
         assert sender.tally.delivered == 1
         assert sender.tally.batched == 1
         assert sender.tally.suppressed_duplicate == 1
+
+
+def test_items_held_from_other_threads_are_never_lost_by_a_release() -> None:
+    import threading
+    from datetime import timedelta
+
+    channel = FakeChannel("tg")
+    center = notifier([channel])
+    total = 400
+    done = threading.Event()
+
+    def producers(start: int) -> None:
+        for n in range(start, start + total // 4):
+            center._hold_until(a_request(f"k{n}"), MIDDAY - timedelta(seconds=1), "test")
+
+    def releaser() -> None:
+        while not done.is_set():
+            center.release_due()
+
+    watcher = threading.Thread(target=releaser)
+    watcher.start()
+    workers = [threading.Thread(target=producers, args=(i * (total // 4),)) for i in range(4)]
+    for w in workers:
+        w.start()
+    for w in workers:
+        w.join(10)
+    done.set()
+    watcher.join(10)
+    center.release_due()
+    assert len(channel.sent) == total

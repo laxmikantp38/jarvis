@@ -7,6 +7,7 @@ the tool it wanted is an agent doing something nobody specified.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 
 from aos.domain.execution.permission import DEFAULT_LEVEL, Level
@@ -32,6 +33,10 @@ class ToolSpec:
     level: Level = DEFAULT_LEVEL
     inputs: tuple[str, ...] = ()
     outputs: tuple[str, ...] = ()
+    optional: tuple[str, ...] = ()
+    """Inputs the model may leave out."""
+    guidance: str = ""
+    """How to call it well - formats, valid values. Shown to the model only."""
     enabled: bool = True
     idempotent: bool = False
     """When false, the executor must duplicate-guard it instead (FR-45)."""
@@ -45,6 +50,12 @@ class ToolSpec:
     by this system itself.
     """
 
+    raises: Callable[[Mapping[str, str]], bool] | None = field(default=None, compare=False)
+    """When given and true for a call's inputs, that call needs approval (at least L2).
+
+    For a tool that is safe in general but not for some inputs, e.g. a click on "Send".
+    """
+
     def __post_init__(self) -> None:
         if not self.name:
             msg = "a tool without a name cannot be looked up"
@@ -52,6 +63,12 @@ class ToolSpec:
         if not self.capability.strip() or not self.side_effects.strip():
             msg = f"{self.name}: an approval prompt needs a capability and its side effects"
             raise ValueError(msg)
+
+    def level_for(self, inputs: Mapping[str, str]) -> Level:
+        """The level this exact call runs at: the tool's own, or raised by its inputs."""
+        if self.raises is not None and self.raises(inputs):
+            return max(self.level, Level.APPROVAL)
+        return self.level
 
     def describe(self) -> str:
         state = "" if self.enabled else " (disabled)"

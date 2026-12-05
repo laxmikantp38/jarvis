@@ -25,11 +25,10 @@ from aos.domain.content.footage import FootageReserve
 from aos.domain.notification.policy import NotificationPolicy
 from aos.domain.scheduling.recurrence import EVERY_DAY, Recurrence
 from aos.domain.scheduling.trigger import NotificationClass, Trigger
-from aos.domain.work.event import Event, EventType
+from aos.domain.work.event import Event
 from aos.domain.work.project import Project, ProjectStatus
 from aos.domain.work.task import Task
 from aos.entrypoints.api.app import create_app
-from aos.entrypoints.api.render import SECTIONS
 
 KOLKATA = ZoneInfo("Asia/Kolkata")
 NOW = datetime(2026, 9, 19, 10, 0, tzinfo=UTC)
@@ -254,6 +253,9 @@ class _Approvals:
     def by_fingerprint(self, fingerprint: str) -> list:
         return []
 
+    def recent(self, limit: int) -> list:
+        return []
+
 
 class _ActionLog:
     def append(self, action: object) -> None: ...
@@ -288,56 +290,38 @@ def a_trigger() -> Trigger:
     )
 
 
-class TestEverySectionExists:
-    @pytest.mark.parametrize("path", [path for path, _ in SECTIONS])
-    def test_the_navigation_does_not_lie(self, path: str) -> None:
-        response = client(Runtime(Repo())).get(path)
+class TestTheOldOfficeIsGone:
+    @pytest.mark.parametrize(
+        "path", ["/legacy/office", "/legacy", "/static/floor.js", "/static/floor.css"]
+    )
+    def test_the_old_pages_and_scripts_answer_404(self, path: str) -> None:
+        assert client(Runtime(Repo())).get(path).status_code == 404
+
+    def test_the_new_office_is_the_single_page_app(self) -> None:
+        response = client(Runtime(Repo())).get("/office")
 
         assert response.status_code == 200
-        assert "<html" in response.text
+        assert "<nav>" not in response.text
 
-    def test_every_section_is_now_real(self) -> None:
-        """No placeholders left. A page that lies about what exists is worse
-        than one that is missing."""
-        body = client(Runtime(Repo())).get("/decisions").text
+    def test_the_apis_the_new_app_uses_still_answer(self) -> None:
+        web = client(Runtime(Repo()))
 
-        assert "Nothing here yet" not in body
-        assert "decide we will not build the app" in body, "it says how to make one"
+        assert web.get("/api/state").status_code != 404
+        assert web.get("/api/talk").status_code != 404
+        assert web.get("/api/overview").status_code == 200
+        # A route that exists refuses a bad verb or an unknown job, it is never a missing route.
+        assert web.post("/api/jobs/none/pause").status_code in (400, 403, 503)
+        assert web.post("/api/jobs/none/bogus").status_code == 404
 
-    def test_the_agent_page_states_every_capability_and_its_level(self) -> None:
-        body = client(Runtime(Repo())).get("/agent").text
+    def test_the_old_agent_page_now_opens_the_new_interface(self) -> None:
+        web = client(Runtime(Repo()))
 
-        assert "shell.run" in body, "the dangerous ones are listed, not hidden"
-        assert "destructive or irreversible" in body
-        assert "Nothing pending" in body
-
-
-class TestHonestEmptyStates:
-    def test_no_tasks_explains_how_to_capture_one(self) -> None:
-        body = client(Runtime(Repo())).get("/tasks").text
-
-        assert "Nothing open" in body
-        assert "task railzy: fix the signup handler" in body
-
-    def test_no_events_says_so_rather_than_showing_an_empty_table(self) -> None:
-        body = client(Runtime(Repo())).get("/audit").text
-
-        assert "No events yet" in body
-
-    def test_an_empty_footage_reserve_is_marked_critical_not_shown_as_fine(self) -> None:
-        body = client(Runtime(Repo(clips=0))).get("/").text
-
-        assert "none left" in body
-        assert "stripe crit" in body
+        response = web.get("/agent", follow_redirects=False)
+        assert response.status_code == 302
+        assert response.headers["location"] == "/approvals"
 
 
 class TestRealData:
-    def test_the_dashboard_shows_the_next_trigger(self) -> None:
-        runtime = Runtime(Repo(), triggers=Triggers(triggers=[a_trigger()]))
-        body = client(runtime).get("/").text
-
-        assert "Morning" in body
-
     def test_a_project_that_does_not_exist_yet_is_labelled(self) -> None:
         projects = Projects(
             projects=[
@@ -349,56 +333,8 @@ class TestRealData:
                 )
             ]
         )
-        body = client(Runtime(Repo(), projects=projects)).get("/projects").text
+        listed = client(Runtime(Repo(), projects=projects)).get("/api/projects?all=1").json()
 
-        assert "not formed yet" in body
-
-    def test_tasks_are_listed_with_the_attention_they_need(self) -> None:
-        task = Task(id="t1", project_key="railzy", title="Fix signup", created_at=NOW)
-        body = client(Runtime(Repo(tasks=[task]))).get("/tasks").text
-
-        assert "Fix signup" in body
-        assert "railzy" in body
-
-    def test_events_appear_in_the_audit_log(self) -> None:
-        event = Event(
-            id="e1",
-            type=EventType.TASK_CREATED,
-            occurred_at=NOW,
-            recorded_at=NOW,
-            payload={"title": "Fix signup"},
-        )
-        body = client(Runtime(Repo(events=[event]))).get("/audit").text
-
-        assert "task.created" in body
-
-    def test_integrations_shows_which_channel_can_actually_reach_him(self) -> None:
-        runtime = Runtime(
-            Repo(),
-            channels=[Channel("telegram", real=True), Channel("console", real=False)],
-        )
-        body = client(runtime).get("/integrations").text
-
-        assert "reaches you" in body
-        assert "local only" in body
-
-
-class TestSafety:
-    def test_the_configured_name_is_rendered_not_hardcoded(self) -> None:
-        body = client(Runtime(Repo())).get("/settings").text
-        expected = Settings(environment="dev", timezone="Asia/Kolkata").agent_name
-
-        assert expected in body
-
-    def test_user_content_is_escaped(self) -> None:
-        """A task title is user input and reaches the page."""
-        task = Task(
-            id="t1",
-            project_key="railzy",
-            title="<script>alert(1)</script>",
-            created_at=NOW,
-        )
-        body = client(Runtime(Repo(tasks=[task]))).get("/tasks").text
-
-        assert "<script>alert(1)</script>" not in body
-        assert "&lt;script&gt;" in body
+        assert [(p["key"], p["status"]) for p in listed["projects"]] == [
+            ("naxova", "not-yet-formed")
+        ]

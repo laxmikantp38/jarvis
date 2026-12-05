@@ -72,6 +72,13 @@ class SqliteApprovalRepository:
             ).all()
             return [_to_request(row) for row in rows]
 
+    def recent(self, limit: int) -> list[Request]:
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(ApprovalRow).order_by(ApprovalRow.requested_at.desc()).limit(limit)
+            ).all()
+            return [_to_request(row) for row in rows]
+
 
 class SqliteActionLog:
     """Append-only, and the database enforces it rather than this class."""

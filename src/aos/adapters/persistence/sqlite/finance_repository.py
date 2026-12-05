@@ -42,6 +42,33 @@ class SqliteRevenueRepository:
                 )
             )
 
+    def get(self, record_id: str) -> RevenueRecord | None:
+        with self._sessions() as session:
+            row = session.get(RevenueRow, record_id)
+            return self._to_domain(row) if row else None
+
+    def save(self, record: RevenueRecord) -> None:
+        """Replace the stored record that has this id (an edit); add it when there is none."""
+        with self._sessions() as session, session.begin():
+            row = session.get(RevenueRow, record.id) or RevenueRow(id=record.id)
+            row.paise = record.amount.paise
+            row.currency = record.amount.currency
+            row.stream = record.stream.value
+            row.certainty = record.certainty.value
+            row.probability = record.probability
+            row.occurred_on = record.occurred_on
+            row.recorded_at = record.recorded_at
+            row.note = record.note
+            session.add(row)
+
+    def delete(self, record_id: str) -> bool:
+        with self._sessions() as session, session.begin():
+            row = session.get(RevenueRow, record_id)
+            if row is None:
+                return False
+            session.delete(row)
+            return True
+
     def all(self, certainty: Certainty | None = None) -> list[RevenueRecord]:
         with self._sessions() as session:
             query = select(RevenueRow)
@@ -86,6 +113,33 @@ class SqliteExpenseRepository:
                     note=record.note,
                 )
             )
+
+    def get(self, record_id: str) -> ExpenseRecord | None:
+        with self._sessions() as session:
+            row = session.get(ExpenseRow, record_id)
+            return self._to_domain(row) if row else None
+
+    def save(self, record: ExpenseRecord) -> None:
+        """Replace the stored record that has this id (an edit); add it when there is none."""
+        with self._sessions() as session, session.begin():
+            row = session.get(ExpenseRow, record.id) or ExpenseRow(id=record.id)
+            row.paise = record.amount.paise
+            row.currency = record.amount.currency
+            row.category = record.category.value
+            row.project_key = record.project_key
+            row.recurrence = record.recurrence.value
+            row.occurred_on = record.occurred_on
+            row.recorded_at = record.recorded_at
+            row.note = record.note
+            session.add(row)
+
+    def delete(self, record_id: str) -> bool:
+        with self._sessions() as session, session.begin():
+            row = session.get(ExpenseRow, record_id)
+            if row is None:
+                return False
+            session.delete(row)
+            return True
 
     def all(self) -> list[ExpenseRecord]:
         with self._sessions() as session:

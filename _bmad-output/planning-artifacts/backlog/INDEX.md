@@ -24,7 +24,9 @@
 | R3 — Judgement and reach | 7–9 | 20 | **11** | **Epic 7 and 9 mostly done; Epic 8 needs your decisions** |
 | R4 — The office floor | 10 | 7 | **7** | **Complete** |
 
-**Next action:** nothing is buildable without you. See the blocked list below. **Blocked and waiting on you:** Epic 5 stories 5.5–5.7 and 5.12 need the Ghumr repo location and `gh auth login`; Epic 6 story 6.1 needs a microphone and TTS on the phone rather than this host.
+**2026-11-22 — Team & marketing (beyond the original epics):** eight real agents working in parallel (chief, marketing manager, designer, UGC producer, social manager, engineer, operator, analyst), a live office dashboard with cabins and voice, a marketing studio for ghumr.in and bazaar.ghumr.in (catalogue, branded images, UGC video, IG/FB/YouTube publishing on approval, daily autopilot), full PC control from Telegram with approval taps, autostart at login. Keys to add: see `docs/MORNING-SETUP.md`.
+
+**Next action:** store the keys in `docs/MORNING-SETUP.md`. See the blocked list below. **Blocked and waiting on you:** Epic 5 story 5.12 needs Railzy access; Epic 6 story 6.1 needs a microphone and TTS on the phone rather than this host.
 
 **Epics 1, 2, 3 and 4 are complete.** R2 was pulled forward from month 7 because the system is in daily use now and the ordering question — what to do next — was the live pain.
 
@@ -123,9 +125,9 @@ Executes approved work — nothing above a safe local draft without approval, ev
 | 5.2 | Ask before you act | ✅ | Default L2; prompt names action, target and what cannot be undone |
 | 5.3 | Approve from wherever I am | ✅ | Any channel, except L3 - local UI only, enforced on the real channel |
 | 5.4 | Never act twice | ✅ | Fingerprint guard; approvals spent on use, expiry from the clock |
-| 5.5 | Read my repositories | ⚪ |
-| 5.6 | Draft and file, but don't push | ⚪ |
-| 5.7 | Work with my files and the web | ⚪ |
+| 5.5 | Read my repositories | ✅ | repo.status/read/search/diff over configured repos |
+| 5.6 | Draft and file, but don't push | ✅ | branch+commit L1 (never main); push, PR, issue L2 |
+| 5.7 | Work with my files and the web | ✅ | Configured roots, web.fetch, hosted web search |
 | 5.8 | Treat what you read as data, not orders | ✅ | Tool output wrapped and fenced; attempts recorded, not silent |
 | 5.9 | Tell me the truth when it fails | ✅ | Partial names both halves; a failure must say what failed |
 | 5.10 | Show me everything you did and who approved it | ✅ | action_record append-only at the database, verified live |

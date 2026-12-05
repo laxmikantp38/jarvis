@@ -7,7 +7,9 @@ nobody opens (FR-97).
 
 from __future__ import annotations
 
+import ctypes
 import logging
+import os
 import signal
 import threading
 from dataclasses import dataclass
@@ -16,13 +18,16 @@ from datetime import timedelta
 from aos.adapters.system.file_instance_lock import FileInstanceLock
 from aos.adapters.system.settings import Settings
 from aos.app.finance.goals import seed_goals
+from aos.app.maintenance.backup import BackupService
+from aos.app.marketing.destinations import sync_connected
 from aos.app.scheduling.routine import default_routine
 from aos.app.scheduling.scheduler import MissedOccurrence
-from aos.app.work.projects import default_projects
+from aos.app.work.projects import SUPERSEDED, default_projects
 from aos.common import paths
 from aos.common.logging_setup import configure
 from aos.common.timeutil import utc_now
 from aos.domain.scheduling.trigger import NotificationClass
+from aos.domain.work.social import default_accounts
 from aos.entrypoints.api.app import create_app
 from aos.entrypoints.api.server import LocalInterface
 from aos.entrypoints.service.wiring import Runtime, build
@@ -30,8 +35,13 @@ from aos.ports.channel import InboundMessage, OutboundMessage
 
 log = logging.getLogger(__name__)
 
-TICK = timedelta(seconds=20)
+BACKUP_RETAIN_DAYS = 30
+USAGE_RETAIN_DAYS = 90
+EVENT_RETAIN_DAYS = 30
+INBOUND_RETAIN_DAYS = 14
 DOWNTIME_WORTH_REPORTING = timedelta(minutes=5)
+CLEAN_STOP_WAIT = 8.0
+"""Seconds a windows shutdown handler waits for the clean stop; the system gives about five."""
 
 
 @dataclass(frozen=True)
@@ -52,12 +62,18 @@ class ServiceHost:
         self._runtime: Runtime | None = None
         self._interface: LocalInterface | None = None
         self._stop = threading.Event()
+        self._clean = threading.Event()
+        """Set once the clean stop has finished; a shutdown handler waits for it."""
+        self._console_handler: object | None = None
+        self._usage_pruned = ""
+        self._events_pruned = ""
 
     def run(self) -> int:
         configure(
             level=self._settings.logging.level,
             log_directory=paths.log_dir(self._settings.environment),
             json_file=self._settings.logging.json_file,
+            keep_days=self._settings.logging.keep_days,
         )
         # AD-17: nothing that fires or polls starts before the lock is held.
         with FileInstanceLock(paths.lock_file(self._settings.environment)):
@@ -65,14 +81,29 @@ class ServiceHost:
             self._install_signal_handlers()
             self._announce()
             self._report_downtime()
+            self._prune_inbound()
             self._prepare_schedule()
             self._start_channels()
             self._start_interface()
+            self._start_voice()
+            self._start_watching()
             try:
                 self._serve()
+                try:
+                    self._require_runtime().bus.emit("system.stopped", data={"clean": True})
+                except Exception:  # a failing log must never leave the stop looking unclean
+                    log.warning("could not log the stop", exc_info=True)
+                # Before the channels go down, so the goodbye can still be sent. This is what
+                # removes the run marker: without it the next start reports a crash.
+                self._require_runtime().lifecycle.on_clean_stop()
+                self._clean.set()
             finally:
+                self._require_runtime().watchdog.stop()
+                self._stop_voice()
+                self._require_runtime().bus.close()
                 self._stop_interface()
                 self._stop_channels()
+                self._require_runtime().team.shutdown()
         log.info("stopped cleanly")
         return 0
 
@@ -109,10 +140,15 @@ class ServiceHost:
 
     def _prepare_schedule(self) -> None:
         runtime = self._require_runtime()
-        new_projects = runtime.projects.add_missing(default_projects())
+        new_projects = runtime.projects.add_missing(default_projects(), SUPERSEDED)
         if new_projects:
             print(f"  Tracking: {', '.join(new_projects)}." + chr(10), flush=True)
             log.info("seeded projects: %s", new_projects)
+
+        added = runtime.social_accounts.add_missing(default_accounts())
+        sync_connected(runtime.social_accounts, runtime.projects, runtime.studio.publishers)
+        if added:
+            log.info("seeded %d social accounts", added)
 
         self._seed_goals()
 
@@ -212,6 +248,29 @@ class ServiceHost:
                 flush=True,
             )
 
+    def _start_voice(self) -> None:
+        """The voice listens with the service; a voice that cannot start never stops it."""
+        runtime = self._require_runtime()
+
+        def power() -> str:
+            return runtime.system.power().state.value
+
+        def publish(state: dict[str, object]) -> None:
+            runtime.bus.broadcast("voice.state", dict(state))
+
+        try:
+            if runtime.voice_live.start(self._settings, publish, power):
+                name = self._settings.agent_name
+                print(f"  Voice:      listening for '{name}'." + chr(10), flush=True)
+        except Exception:
+            log.exception("the voice could not start")
+
+    def _stop_voice(self) -> None:
+        try:
+            self._require_runtime().voice_live.stop()
+        except Exception:
+            log.warning("the voice did not stop cleanly", exc_info=True)
+
     def _stop_interface(self) -> None:
         if self._interface is not None:
             self._interface.stop()
@@ -220,6 +279,14 @@ class ServiceHost:
         runtime = self._require_runtime()
         for channel in runtime.channels:
             channel.stop()
+
+    def _start_watching(self) -> None:
+        """Tell the owner it started (and if it is back from a crash), then watch it."""
+        runtime = self._require_runtime()
+        recovered = runtime.lifecycle.on_start()
+        if recovered:
+            print(f"  {recovered}" + chr(10), flush=True)
+        runtime.watchdog.start()
 
     def _on_inbound(self, message: InboundMessage) -> None:
         """Every channel converges here; none gets a private route in (AD-6)."""
@@ -236,9 +303,17 @@ class ServiceHost:
                     title="",
                     body=text,
                     notification_class=NotificationClass.NORMAL,
+                    urgent=True,  # an answer to the owner is never held behind the rate limit
                 )
             )
 
+        if message.external_id:
+            try:
+                if runtime.inbound.seen_or_record(message.channel, message.external_id, utc_now()):
+                    log.debug("already handled %s:%s", message.channel, message.external_id)
+                    return
+            except Exception:  # a failing record must not silence the owner
+                log.warning("could not record inbound %s", message.external_id, exc_info=True)
         try:
             runtime.intake.handle(message, reply)
         except Exception:
@@ -250,27 +325,122 @@ class ServiceHost:
     def _serve(self) -> None:
         runtime = self._require_runtime()
         log.info("scheduler running; ctrl-c to stop")
-        # Work first, then wait. Otherwise a check that is already due sits idle
-        # for a full tick after every start.
-        self._work(runtime)
-        while not self._stop.wait(TICK.total_seconds()):
-            self._work(runtime)
+        # Work first, then wait (the loop's first piece runs at once), so a check that is
+        # already due never sits idle for a full tick. The loop has its own thread so the
+        # watchdog can see it stall and start it again if it dies.
+        runtime.loop.start(lambda: self._work(runtime))
+        while not self._stop.wait(1.0):
+            pass
+        runtime.watchdog.stop()  # first: it must not restart a loop that is being stopped
+        runtime.loop.stop()
+        runtime.loop.join(5.0)
 
     def _work(self, runtime: Runtime) -> None:
         now = utc_now()
-        runtime.scheduler.tick(now)
-        runtime.footage_watch.run_if_due(now)
-        runtime.waking.tick()
-        runtime.notifier.release_due()
+        state = runtime.system.state.state
+        paused = state.paused
+        runtime.scheduler.tick(now)  # holds back its own firings during a pause
+        if not paused:
+            runtime.footage_watch.run_if_due(now)
+        try:
+            runtime.autopilot.run_if_due(now)
+        except Exception:  # a failed morning run must not stop the scheduler
+            log.exception("marketing autopilot failed")
+        if not (paused and state.pause_alarms):  # a pause that holds alarms silences them too
+            runtime.waking.tick()
+        if not paused:  # switched off, nothing held for later goes out; turning on releases it
+            runtime.notifier.release_due()
+        self._backup_if_due()
+        self._prune_usage_if_due(runtime)
+        self._prune_events_if_due(runtime)
+        runtime.bus.flush_due()
         runtime.heartbeat.beat()
+
+    def _backup_if_due(self) -> None:
+        """One database backup per day, named by date, so a restart never doubles it."""
+        service = BackupService(
+            database=paths.database_file(self._settings.environment),
+            directory=paths.backup_dir(self._settings.environment),
+            retain_days=BACKUP_RETAIN_DAYS,
+            now=utc_now,
+        )
+        if (service.directory / f"aos-{utc_now():%Y-%m-%d}.db").exists():
+            return
+        try:
+            service.create()
+            service.prune()
+        except Exception:  # a failed backup is logged, and retried next tick
+            log.exception("daily backup failed")
+
+    def _prune_usage_if_due(self, runtime: Runtime) -> None:
+        """Drop model usage rows older than 90 days, once a day."""
+        today = f"{utc_now():%Y-%m-%d}"
+        if self._usage_pruned == today:
+            return
+        try:
+            removed = runtime.usage.prune(USAGE_RETAIN_DAYS)
+            self._usage_pruned = today
+            if removed:
+                log.info("pruned %d old model usage rows", removed)
+        except Exception:  # retried on the next tick
+            log.exception("pruning model usage failed")
+
+    def _prune_events_if_due(self, runtime: Runtime) -> None:
+        """Drop event log rows older than 30 days, once a day."""
+        today = f"{utc_now():%Y-%m-%d}"
+        if self._events_pruned == today:
+            return
+        try:
+            removed = runtime.bus.prune(EVENT_RETAIN_DAYS)
+            self._events_pruned = today
+            if removed:
+                log.info("pruned %d old events", removed)
+        except Exception:  # retried on the next tick
+            log.exception("pruning the event log failed")
+
+    def _prune_inbound(self) -> None:
+        try:
+            removed = self._require_runtime().inbound.prune(
+                utc_now() - timedelta(days=INBOUND_RETAIN_DAYS)
+            )
+            if removed:
+                log.info("pruned %d old inbound records", removed)
+        except Exception:  # not worth stopping a start
+            log.warning("pruning inbound records failed", exc_info=True)
 
     def _install_signal_handlers(self) -> None:
         def handle(signum: int, _frame: object) -> None:
             log.info("received signal %s, shutting down", signum)
             self._stop.set()
 
-        for sig in (signal.SIGINT, signal.SIGTERM):
+        for sig in (signal.SIGINT, signal.SIGTERM, getattr(signal, "SIGBREAK", signal.SIGINT)):
             signal.signal(sig, handle)
+        if os.name == "nt":
+            self._watch_windows_shutdown()
+
+    def _watch_windows_shutdown(self) -> None:
+        """Treat closing the console, logging off and shutting down as a clean stop.
+
+        Windows sends these to a console process as control events, not as signals, and kills
+        it a few seconds later. The handler asks the main thread to stop and waits for the stop
+        to finish, so an ordinary shutdown of the PC is not reported as a crash next morning.
+        """
+        close, logoff, shutdown = 2, 5, 6
+
+        @ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_uint)  # type: ignore[attr-defined,untyped-decorator,unused-ignore]
+        def handler(event: int) -> int:
+            if event not in {close, logoff, shutdown}:
+                return 0  # ctrl-c and ctrl-break stay with Python's own handling
+            log.info("windows control event %s, shutting down", event)
+            self._stop.set()
+            self._clean.wait(CLEAN_STOP_WAIT)
+            return 1
+
+        try:
+            ctypes.windll.kernel32.SetConsoleCtrlHandler(handler, True)  # type: ignore[attr-defined,unused-ignore]
+            self._console_handler = handler  # kept: a collected callback would crash the process
+        except Exception:
+            log.warning("could not watch for windows shutdown events", exc_info=True)
 
     def _require_runtime(self) -> Runtime:
         if self._runtime is None:  # pragma: no cover - programmer error

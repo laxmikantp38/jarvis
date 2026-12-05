@@ -339,7 +339,7 @@ if ($WithProject) {
     if ($LASTEXITCODE -ne 0) {
         Write-Host "  Needs the project scope. Run: gh auth refresh -s project,read:project" -ForegroundColor Yellow
     } else {
-        gh project create --owner "@me" --title "Jarvis Build" 2>&1 | Out-String | Write-Host
+        gh project create --owner "@me" --title "$(if ($env:AOS_AGENT_NAME) { $env:AOS_AGENT_NAME } else { 'Assistant' }) Build" 2>&1 | Out-String | Write-Host
         Write-Host "  Add issues to the board from the project UI, or re-run with the project number." -ForegroundColor Yellow
     }
 }

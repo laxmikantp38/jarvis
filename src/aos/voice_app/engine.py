@@ -1,0 +1,271 @@
+"""The voice's state machine: the wake gate, then one conversation, then the gate again.
+
+It runs on its own asyncio loop in a background thread of the service. Mic chunks arrive from
+PortAudio's thread through `feed()`; the service calls `mute()`, `talk()`, `interrupt()` and
+`stop()`, all thread-safe. Everything outside (transcriber, live connector, service tools,
+speaker, view) is passed in, so tests drive it with fakes and no audio, network or GUI.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from aos.adapters.system.settings import VoiceAppSettings
+from aos.app.system.power import OFF_LINE
+from aos.voice_app import activity as mark
+from aos.voice_app.activity import Activity, short
+from aos.voice_app.clap import ClapDetector
+from aos.voice_app.live import Connector
+from aos.voice_app.look import State
+from aos.voice_app.tools import ServiceDown, Tools
+from aos.voice_app.transcribe import TranscribeError
+from aos.voice_app.wake import CHIEF, Person, Segmenter, Wake, direct_wakes, parse_wake
+
+log = logging.getLogger(__name__)
+
+QUEUE_LIMIT = 200
+MUTE, STOP = "mute", "stop"
+
+
+class Transcriber(Protocol):
+    def transcribe(self, pcm: bytes) -> str: ...
+
+
+class SpeakerLike(Protocol):
+    level: float
+    latency_s: float
+
+    def open(self) -> None: ...
+    def close(self) -> None: ...
+    def play(self, pcm: bytes) -> None: ...
+    def clear(self) -> None: ...
+    @property
+    def playing(self) -> bool: ...
+    def since_end_s(self) -> float: ...
+
+
+class View(Protocol):
+    def show(self, state: State, member: str = "") -> None: ...
+    def transcript(self, who: str, text: str) -> None: ...
+    def power(self, state: str) -> None: ...
+
+
+@dataclass
+class Parts:
+    settings: VoiceAppSettings
+    name: str
+    """The wake word: the configured assistant name."""
+    owner: str
+    people: list[Person]
+    transcriber: Transcriber
+    connector: Connector
+    tools: Tools
+    speaker: SpeakerLike
+    activity: Activity
+    view: View
+    play_wav: Callable[[bytes], None]
+    personas: Callable[[str], str] = field(default=lambda _key: "")
+    """Member key -> the team's persona text, used when the service cannot be read."""
+
+
+Item = bytes | Wake | str
+
+
+class Engine:
+    def __init__(self, parts: Parts) -> None:
+        self.parts = parts
+        self.loop: asyncio.AbstractEventLoop | None = None
+        self.queue: asyncio.Queue[Item] | None = None
+        self.muted = False
+        self.who: str | None = None
+        """A chosen member: the wake word alone goes to them instead of the CEO."""
+        self.service_up = True
+        self.direct, ignored = direct_wakes(parts.settings.wake_names, parts.people, parts.name)
+        """Direct wake names (name -> member key) whose member is on the team."""
+        for reason in ignored:
+            log.warning("ignored %s", reason)
+        self._stopping = False
+
+    # ------------------------------------------------------------------ thread-safe controls
+
+    def _post(self, item: Item) -> None:
+        loop, queue = self.loop, self.queue
+        if loop is None or queue is None or loop.is_closed():
+            return
+
+        def put() -> None:
+            if isinstance(item, bytes) and queue.qsize() >= QUEUE_LIMIT:
+                return  # the consumer is stuck: drop audio rather than grow without bound
+            queue.put_nowait(item)
+
+        loop.call_soon_threadsafe(put)
+
+    def feed(self, chunk: bytes) -> None:
+        if not self.muted:
+            self._post(chunk)
+
+    def mute(self, muted: bool) -> None:
+        self.muted = muted
+        if muted:
+            self.parts.speaker.clear()
+            self._post(MUTE)
+            self.parts.activity.note(mark.MUTED, "Muted")
+            self.parts.view.show(State.MUTED)
+        else:
+            self.parts.activity.note(mark.MIC, "Unmuted")
+            self._show_idle()
+
+    def talk(self, member: str | None = None) -> None:
+        """Open a conversation now, without the wake word."""
+        self._post(Wake(member or self.who or CHIEF, ""))
+
+    def interrupt(self) -> None:
+        self.parts.speaker.clear()
+
+    def stop(self) -> None:
+        self._stopping = True
+        self.parts.speaker.clear()
+        self._post(STOP)
+
+    @property
+    def stopping(self) -> bool:
+        return self._stopping
+
+    # ------------------------------------------------------------------ the loop
+
+    def run(self) -> None:
+        """Blocks: run on the engine's own thread."""
+        asyncio.run(self.main())
+
+    async def main(self) -> None:
+        self.loop = asyncio.get_running_loop()
+        self.queue = asyncio.Queue()
+        from aos.voice_app.conversation import Conversation
+
+        await self.read_power()
+        self._show_idle()
+        while not self._stopping:
+            wake = await self.wait_for_wake()
+            if wake is None:
+                continue
+            if not await self.allowed(wake):
+                continue
+            await Conversation(self, wake).run()
+            if not self._stopping:
+                self.parts.activity.note(mark.IDLE, "Idle — back to wake word")
+                self._show_idle()
+
+    def _show_idle(self) -> None:
+        if self.muted:
+            self.parts.view.show(State.MUTED)
+        elif not self.service_up:
+            self.parts.view.show(State.ERROR)
+        else:
+            self.parts.view.show(State.LISTENING)
+
+    async def next_item(self) -> Item:
+        assert self.queue is not None  # noqa: S101 - set in main()
+        return await self.queue.get()
+
+    async def wait_for_wake(self) -> Wake | None:
+        """Cut speech segments and check each for the wake word; None when muted or stopping."""
+        settings = self.parts.settings
+        segmenter = Segmenter(threshold=settings.vad_threshold)
+        claps = ClapDetector(settings.clap_threshold, settings.clap_window_s)
+        while not self._stopping:
+            item = await self.next_item()
+            if isinstance(item, Wake):
+                return item
+            if isinstance(item, str):
+                return None
+            if settings.clap_wake and self.clapped(claps, item):
+                return self.clap_wake()
+            segment = segmenter.feed(item)
+            if segment is None:
+                continue
+            wake = await self.check(segment)
+            if wake is not None:
+                return wake
+        return None
+
+    def clapped(self, claps: ClapDetector, chunk: bytes) -> bool:
+        """A double clap in this chunk; claps while the voice plays (or its echo tail) are not."""
+        speaker = self.parts.speaker
+        tail = speaker.latency_s + self.parts.settings.echo_tail_s
+        if speaker.playing or speaker.since_end_s() < tail:
+            claps.reset()
+            return False
+        return claps.feed(chunk)
+
+    def clap_wake(self) -> Wake:
+        """A double clap opens a conversation exactly like the wake word said alone."""
+        member = self.who or CHIEF
+        self.parts.activity.note(mark.CLAP, f"Double clap → {self.display(member)}")
+        self.parts.view.show(State.WAKE, self.display(member))
+        return Wake(member, "")
+
+    async def check(self, segment: bytes) -> Wake | None:
+        try:
+            heard = await asyncio.to_thread(self.parts.transcriber.transcribe, segment)
+        except TranscribeError as failure:
+            self.parts.activity.note(mark.WARN, f"Wake check failed: {failure}")
+            return None
+        if self.parts.settings.debug_audio:
+            log.info("wake check heard: %s", heard)
+        extra = tuple(self.parts.settings.wake_extra_aliases)
+        wake = parse_wake(heard, self.parts.name, self.parts.people, extra, self.direct)
+        if wake is None:
+            return None
+        member = wake.member or CHIEF
+        if wake.member == CHIEF and self.who:
+            member = self.who
+        self.parts.activity.note(mark.WAKE, f"Wake word: {self.display(member)}")
+        self.parts.view.show(State.WAKE, self.display(member))
+        return Wake(member, wake.command)
+
+    async def allowed(self, wake: Wake) -> bool:
+        """Off means the refusal line, spoken; a stopped service still lets the voice chat."""
+        power = await self.read_power()
+        if not self.service_up:
+            self.parts.activity.note(mark.WARN, "Service not running: chat only, no team")
+            return True
+        if power != "off":
+            return True
+        self.parts.activity.note(mark.POWER, "Power is OFF: refusing")
+        self.parts.view.show(State.OFF)
+        await self.say_fallback(wake.member or CHIEF, OFF_LINE)
+        self._show_idle()
+        return False
+
+    async def read_power(self) -> str:
+        """The service's power switch ("on", "pausing", "off"), passed to the view."""
+        try:
+            power = await asyncio.to_thread(self.parts.tools.api.power)
+        except ServiceDown:
+            self.service_up = False
+            self.parts.view.power("service not running")
+            return ""
+        self.service_up = True
+        self.parts.view.power(power)
+        return power
+
+    async def say_fallback(self, member: str, text: str) -> None:
+        """Speak through the service's voice engine, in the member's own voice where set."""
+        self.parts.view.transcript(self.display(member), text)
+        try:
+            voices = await asyncio.to_thread(self.parts.tools.api.member_voices)
+            audio = await asyncio.to_thread(
+                self.parts.tools.api.speak, text, voices.get(member, "")
+            )
+            await asyncio.to_thread(self.parts.play_wav, audio)
+        except Exception as failure:  # no voice is not worth crashing over; it is logged
+            self.parts.activity.note(mark.WARN, f"Could not speak: {short(str(failure))}")
+
+    def display(self, member: str) -> str:
+        """A member's first name for the screen and the log."""
+        found = next((p for p in self.parts.people if p.key == member), None)
+        return found.name.split()[0] if found and found.name else member

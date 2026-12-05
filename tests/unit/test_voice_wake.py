@@ -1,0 +1,185 @@
+"""The voice app's wake gate: loudness, speech segments and wake parsing (pure, no audio)."""
+
+from __future__ import annotations
+
+import math
+from array import array
+
+from aos.domain.team.members import roster
+from aos.voice_app.wake import (
+    BLOCK_SAMPLES,
+    CHIEF,
+    MAX_SEGMENT_S,
+    SAMPLE_RATE,
+    Person,
+    Segmenter,
+    aliases_for,
+    direct_wakes,
+    parse_wake,
+    rms,
+    seconds_of,
+)
+
+NAME = "Marvis"  # a stand-in; the real name is configuration
+PEOPLE = [Person(m.key, m.name, m.title) for m in roster(NAME)]
+
+
+def tone(seconds: float, amplitude: int) -> bytes:
+    count = int(SAMPLE_RATE * seconds)
+    wave = (int(amplitude * math.sin(2 * math.pi * 220 * i / SAMPLE_RATE)) for i in range(count))
+    return array("h", wave).tobytes()
+
+
+def segments_of(audio: bytes, chunk: int = BLOCK_SAMPLES) -> list[float]:
+    segmenter = Segmenter(threshold=500)
+    found = []
+    step = chunk * 2
+    for i in range(0, len(audio), step):
+        done = segmenter.feed(audio[i : i + step])
+        if done:
+            found.append(seconds_of(done))
+    return found
+
+
+def test_rms_of_silence_and_a_tone() -> None:
+    assert rms(b"") == 0.0
+    assert rms(bytes(2048)) == 0.0
+    assert 6000 < rms(tone(0.1, 9000)) < 7000  # a sine's RMS is amplitude / sqrt(2)
+
+
+def test_one_utterance_makes_one_segment() -> None:
+    audio = tone(1.0, 40) + tone(1.2, 8000) + tone(1.0, 40)
+    found = segments_of(audio)
+    assert len(found) == 1
+    assert 1.2 <= found[0] <= 1.8  # the speech plus a little pre-roll
+
+
+def test_any_chunk_size_gives_the_same_segment() -> None:
+    audio = tone(1.0, 40) + tone(1.0, 8000) + tone(1.0, 40)
+    assert len(segments_of(audio, 480)) == len(segments_of(audio, 1024)) == 1
+
+
+def test_a_click_is_not_a_segment() -> None:
+    audio = tone(1.0, 40) + tone(0.1, 8000) + tone(1.0, 40)
+    assert segments_of(audio) == []
+
+
+def test_room_noise_is_never_a_segment() -> None:
+    assert segments_of(tone(5.0, 300)) == []
+
+
+def test_a_long_utterance_is_cut_at_the_limit_and_the_rest_skipped() -> None:
+    audio = tone(0.5, 40) + tone(9.0, 8000) + tone(1.0, 40)
+    found = segments_of(audio)
+    assert len(found) == 1
+    assert MAX_SEGMENT_S <= found[0] < MAX_SEGMENT_S + 0.2
+
+
+def test_two_utterances_make_two_segments() -> None:
+    audio = tone(0.5, 40) + tone(1.0, 8000) + tone(1.0, 40) + tone(0.8, 8000) + tone(1.0, 40)
+    assert len(segments_of(audio)) == 2
+
+
+def test_the_name_alone_goes_to_the_ceo() -> None:
+    wake = parse_wake(f"{NAME}.", NAME, PEOPLE)
+    assert wake is not None
+    assert (wake.member, wake.command) == (CHIEF, "")
+
+
+def test_the_name_and_a_question_goes_to_the_ceo() -> None:
+    wake = parse_wake(f"{NAME}, what's on today?", NAME, PEOPLE)
+    assert wake is not None
+    assert (wake.member, wake.command) == (CHIEF, "what's on today?")
+
+
+def test_team_and_a_member_picks_that_member() -> None:
+    wake = parse_wake(f"{NAME} team Zoya, make a reel for the ruby jhumki", NAME, PEOPLE)
+    assert wake is not None
+    assert (wake.member, wake.command) == ("producer", "make a reel for the ruby jhumki")
+
+
+def test_a_surname_is_not_part_of_the_command() -> None:
+    wake = parse_wake(f"{NAME} team Zoya Mirza what are you working on", NAME, PEOPLE)
+    assert wake is not None
+    assert (wake.member, wake.command) == ("producer", "what are you working on")
+
+
+def test_a_title_word_names_a_member() -> None:
+    wake = parse_wake(f"{NAME} team QA check the bazaar checkout", NAME, PEOPLE)
+    assert wake is not None
+    assert wake.member == "qa"
+
+
+def test_mishearings_and_fillers_still_wake() -> None:
+    assert "marves" in aliases_for(NAME)
+    for heard in ("hey marves", "Mar vis, hello", "okay Marvis", "marviss"):
+        assert parse_wake(heard, NAME, PEOPLE) is not None, heard
+
+
+def test_hindi_team_word_and_extra_aliases() -> None:
+    wake = parse_wake(f"{NAME} टीम Zoya kuch karo", NAME, PEOPLE)
+    assert wake is not None
+    assert wake.member == "producer"
+    extra = ("मार्विस",)
+    assert parse_wake(f"{extra[0]} hello", NAME, PEOPLE, extra) is not None
+
+
+def test_an_unknown_member_names_nobody() -> None:
+    wake = parse_wake(f"{NAME} team Rahul do this", NAME, PEOPLE)
+    assert wake is not None
+    assert wake.member is None
+
+
+def test_room_talk_without_the_name_opens_nothing() -> None:
+    for heard in ("hello there", "what is the time", "marketing team meeting", ""):
+        assert parse_wake(heard, NAME, PEOPLE) is None, heard
+
+
+# --- direct wake names ------------------------------------------------------------------
+
+MONA = Person("assistant", "Mona Sharma", "Personal Assistant")
+BEFORE_MONA = [p for p in PEOPLE if p.key != "assistant"]
+WITH_MONA = [*BEFORE_MONA, MONA]
+
+
+def test_a_direct_wake_name_talks_straight_to_its_member() -> None:
+    direct = {"mona": "assistant"}
+    wake = parse_wake("Mona, what's on my calendar?", NAME, WITH_MONA, direct=direct)
+    assert wake is not None
+    assert wake.member == "assistant"
+    assert wake.command == "what's on my calendar?"
+    alone = parse_wake("hey Mona", NAME, WITH_MONA, direct=direct)
+    assert alone is not None and alone.member == "assistant" and alone.command == ""
+
+
+def test_a_direct_wake_name_tolerates_mishearings() -> None:
+    direct = {"mona": "assistant"}
+    for heard in ("Moana, call the bank", "Muna call the bank", "Monaa, call the bank"):
+        wake = parse_wake(heard, NAME, WITH_MONA, direct=direct)
+        assert wake is not None, heard
+        assert wake.member == "assistant"
+        assert wake.command.lower().startswith("call the bank")
+
+
+def test_the_assistant_name_still_goes_to_the_ceo_beside_direct_names() -> None:
+    direct = {"mona": "assistant"}
+    wake = parse_wake(f"{NAME}, what's on today?", NAME, WITH_MONA, direct=direct)
+    assert wake is not None and wake.member == CHIEF
+    team = parse_wake(f"{NAME} team Zoya, status", NAME, WITH_MONA, direct=direct)
+    assert team is not None and team.member == "producer"
+    assert parse_wake("we talked about the moon", NAME, WITH_MONA, direct=direct) is None
+
+
+def test_a_wake_name_for_a_member_not_on_the_team_yet_is_ignored() -> None:
+    usable, ignored = direct_wakes({"mona": "assistant", "zed": "producer"}, BEFORE_MONA, NAME)
+    assert usable == {"zed": "producer"}
+    assert len(ignored) == 1 and "assistant" in ignored[0]
+    assert parse_wake("Mona, hello", NAME, BEFORE_MONA, direct=usable) is None
+    usable, _ = direct_wakes({"mona": "assistant"}, WITH_MONA, NAME)
+    assert usable == {"mona": "assistant"}
+
+
+def test_a_wake_name_equal_to_the_assistant_name_is_ignored() -> None:
+    usable, ignored = direct_wakes({NAME.lower(): "producer", "": "qa"}, PEOPLE, NAME)
+    assert usable == {}
+    assert len(ignored) == 2

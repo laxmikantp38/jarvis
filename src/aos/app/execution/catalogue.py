@@ -1,161 +1,490 @@
-"""The MVP tool set, and the levels each one ships at.
+"""Everything the team can be asked to do, and the level each one ships at.
 
 Written out rather than discovered, because "what can this thing do" should be
 answerable by reading one file. Anything not here cannot be invoked at all.
 
-Levels are conservative on purpose. Local shell is L3 and disabled, and a tool
-whose level was in any doubt got L2.
+Two switches in configuration move levels, and both only ever move a specific
+family: `trusted_shell` lets the machine-control tools run without a tap, and
+`auto_publish` lets marketing posts go out without one. Nothing else is
+relaxed by configuration; the destructive tier stays local-UI only.
 """
 
 from __future__ import annotations
 
+from aos.app.execution.desktop_specs import DESKTOP
+from aos.app.execution.routine_specs import ROUTINE
 from aos.domain.execution.permission import Level
 from aos.domain.execution.registry import Registry, ToolSpec
 
-MVP_TOOLS: tuple[ToolSpec, ...] = (
-    ToolSpec(
-        name="files.read",
-        capability="read a file inside a configured root",
-        side_effects="none",
-        level=Level.OBSERVE,
-        inputs=("path",),
-        outputs=("content",),
+L0, L1, L2, L3 = Level.OBSERVE, Level.SAFE, Level.APPROVAL, Level.HIGH_RISK
+_MINE = {"reads_untrusted_content": False}
+
+
+def _spec(
+    name: str, capability: str, effects: str, level: Level, *inputs: str, **extra: object
+) -> ToolSpec:
+    return ToolSpec(name, capability, effects, level, inputs=inputs, **extra)  # type: ignore[arg-type]
+
+
+_FILES = (
+    _spec(
+        "files.read", "read a file inside an allowed folder", "none", L0, "path", idempotent=True
+    ),
+    _spec(
+        "files.list",
+        "list what is inside an allowed folder",
+        "none",
+        L0,
+        "path",
+        idempotent=True,
+        **_MINE,
+    ),
+    _spec(
+        "files.write",
+        "write a text file inside an allowed folder",
+        "creates or overwrites a local file",
+        L1,
+        "path",
+        "content",
+    ),
+    _spec("files.delete", "delete a file", "the file is gone unless a backup holds it", L3, "path"),
+    _spec(
+        "web.fetch",
+        "read a public web page as text",
+        "none; the text is untrusted",
+        L0,
+        "url",
         idempotent=True,
     ),
-    ToolSpec(
-        name="files.list",
-        capability="list what is inside a configured root",
-        side_effects="none",
-        level=Level.OBSERVE,
-        inputs=("path",),
-        outputs=("entries",),
+)
+
+_SITES = (
+    _spec(
+        "site.audit",
+        "audit a live store site: SEO tags, speed, mobile, images, links (read-only crawl)",
+        "none on the site (GET/HEAD, 1 req/s, robots.txt honoured); saves the audit locally",
+        L0,
+        "url",
+        optional=("pages",),
         idempotent=True,
-        reads_untrusted_content=False,
+        guidance=(
+            "url is the site, e.g. https://ghumr.in. pages: how many pages to measure "
+            "(default 10, max 20). Takes about a minute. Returns a summary, a per-page table "
+            "and findings with measured evidence; '?' means not measured."
+        ),
     ),
-    ToolSpec(
-        name="repo.read",
-        capability="read a repository's code and history",
-        side_effects="none",
-        level=Level.OBSERVE,
-        inputs=("repo", "path"),
-        outputs=("content",),
+    _spec(
+        "site.compare",
+        "compare the latest two site audits of a workspace: what got better or worse",
+        "none",
+        L0,
+        "workspace",
+        idempotent=True,
+        **_MINE,
+    ),
+)
+
+_REPOS = (
+    _spec(
+        "repo.status",
+        "branch, changes and recent commits of a repository",
+        "none",
+        L0,
+        "repo",
         idempotent=True,
     ),
-    ToolSpec(
-        name="repo.summarise",
-        capability="summarise the state of a repository",
-        side_effects="none",
-        level=Level.OBSERVE,
-        inputs=("repo",),
-        outputs=("summary",),
+    _spec(
+        "repo.read",
+        "read a file or folder in a repository",
+        "none",
+        L0,
+        "repo",
+        "path",
         idempotent=True,
     ),
-    ToolSpec(
-        name="web.research",
-        capability="look something up and report what was found",
-        side_effects="none, though what it reads is untrusted (AD-13)",
-        level=Level.OBSERVE,
-        inputs=("question",),
-        outputs=("findings",),
+    _spec(
+        "repo.search", "search a repository's code", "none", L0, "repo", "pattern", idempotent=True
     ),
-    ToolSpec(
-        name="files.write",
-        capability="write a file inside a configured root",
-        side_effects="creates or overwrites a local file",
-        level=Level.SAFE,
-        inputs=("path", "content"),
+    _spec(
+        "repo.diff", "show uncommitted changes in a repository", "none", L0, "repo", idempotent=True
     ),
-    ToolSpec(
-        name="doc.generate",
-        capability="produce a document from a template",
-        side_effects="creates a local file",
-        level=Level.SAFE,
-        inputs=("template", "path"),
+    _spec(
+        "repo.run",
+        "run an npm script from the repository's package.json",
+        "runs project code locally; may write build output",
+        L1,
+        "repo",
+        "script",
     ),
-    ToolSpec(
-        name="task.create",
-        capability="capture a task against a project",
-        side_effects="adds a row and an event, both reversible",
-        level=Level.SAFE,
-        inputs=("project", "title"),
-        reads_untrusted_content=False,
+    _spec(
+        "repo.branch_and_commit",
+        "commit work to a branch (never main)",
+        "writes history to a local branch; does not push",
+        L1,
+        "repo",
+        "branch",
+        "message",
     ),
-    ToolSpec(
-        name="repo.issue",
-        capability="open an issue on a repository",
-        side_effects="visible to anyone who can see the repository",
-        level=Level.SAFE,
-        inputs=("repo", "title", "body"),
+    _spec(
+        "repo.push",
+        "push a branch to GitHub",
+        "publishes commits; CI will run",
+        L2,
+        "repo",
+        "branch",
     ),
-    ToolSpec(
-        name="repo.branch_and_commit",
-        capability="commit work to a branch",
-        side_effects="writes history to a branch; does not push",
-        level=Level.SAFE,
-        inputs=("repo", "branch", "message"),
+    _spec(
+        "repo.pull_request",
+        "open a pull request",
+        "notifies reviewers and starts CI",
+        L2,
+        "repo",
+        "branch",
+        "title",
+        optional=("body",),
     ),
-    ToolSpec(
-        name="message.send",
-        capability="send a message to a person",
-        side_effects="cannot be unsent once it has been read",
-        level=Level.APPROVAL,
-        inputs=("to", "text"),
+    _spec(
+        "repo.issue",
+        "open an issue",
+        "visible to anyone who can see the repository",
+        L2,
+        "repo",
+        "title",
+        "body",
     ),
-    ToolSpec(
-        name="repo.push",
-        capability="push a branch to the remote",
-        side_effects="publishes commits where others and CI will see them",
-        level=Level.APPROVAL,
-        inputs=("repo", "branch"),
-    ),
-    ToolSpec(
-        name="repo.pull_request",
-        capability="open a pull request",
-        side_effects="notifies reviewers and starts CI",
-        level=Level.APPROVAL,
-        inputs=("repo", "branch", "title"),
-    ),
-    ToolSpec(
-        name="content.publish",
-        capability="publish content to a channel",
-        side_effects="public, and a deletion is not an unpublish",
-        level=Level.APPROVAL,
-        inputs=("platform", "asset"),
-    ),
-    ToolSpec(
-        name="browser.act",
-        capability="drive a browser session",
-        side_effects="whatever the page does; treated as outward-facing",
-        level=Level.APPROVAL,
-        inputs=("url", "script"),
-    ),
-    ToolSpec(
-        name="shell.run",
-        capability="run a command on this machine",
-        side_effects="anything a command can do, including destroying data",
-        level=Level.HIGH_RISK,
-        inputs=("command",),
-        enabled=False,
-    ),
-    ToolSpec(
-        name="files.delete",
-        capability="delete a file",
-        side_effects="the file is gone unless a backup happens to hold it",
-        level=Level.HIGH_RISK,
-        inputs=("path",),
-    ),
-    ToolSpec(
-        name="deploy.production",
-        capability="deploy to production",
-        side_effects="changes what live users are running",
-        level=Level.HIGH_RISK,
-        inputs=("service", "ref"),
+    _spec(
+        "deploy.production",
+        "deploy to production",
+        "changes what live users run",
+        L3,
+        "service",
+        "ref",
     ),
 )
 
 
-def build_registry() -> Registry:
+def _machine(trusted: bool) -> tuple[ToolSpec, ...]:
+    risky = L1 if trusted else L2
+    return (
+        _spec(
+            "system.info",
+            "CPU, memory, disks, battery, uptime and top processes",
+            "none",
+            L0,
+            idempotent=True,
+            **_MINE,
+        ),
+        _spec(
+            "system.processes",
+            "list running processes",
+            "none",
+            L0,
+            optional=("filter",),
+            idempotent=True,
+            **_MINE,
+        ),
+        _spec(
+            "system.screenshot",
+            "take a screenshot of the PC's screens",
+            "saves an image locally; he will be sent it",
+            L1,
+            idempotent=True,
+            **_MINE,
+        ),
+        _spec(
+            "system.clipboard",
+            "read the clipboard, or set it when text is given",
+            "may replace what is on the clipboard",
+            L1,
+            optional=("text",),
+            idempotent=True,
+        ),
+        _spec(
+            "system.notify",
+            "pop a notification on the PC's screen",
+            "a balloon appears",
+            L1,
+            "text",
+            optional=("title",),
+            idempotent=True,
+            **_MINE,
+        ),
+        _spec(
+            "system.open",
+            "open a URL, a file, or launch an app by name",
+            "a window opens on his screen",
+            L1,
+            "target",
+            optional=("args",),
+            idempotent=True,
+            **_MINE,
+        ),
+        _spec(
+            "system.powershell",
+            "run a PowerShell script on the PC",
+            "anything a script can do, including deleting data",
+            risky,
+            "script",
+        ),
+        _spec(
+            "shell.run",
+            "run a command-line command on the PC",
+            "anything a command can do, including deleting data",
+            risky,
+            "command",
+        ),
+        _spec(
+            "system.kill",
+            "end a running process by pid or name",
+            "unsaved work in it is lost",
+            risky,
+            "target",
+            **_MINE,
+        ),
+        _spec(
+            "system.power",
+            "lock, sleep, restart or shut down the PC (cancel stops it)",
+            "the PC stops what it is doing",
+            risky,
+            "action",
+            **_MINE,
+            guidance="action is one of lock, sleep, restart, shutdown, cancel.",
+        ),
+    )
+
+
+def _marketing(auto_publish: bool) -> tuple[ToolSpec, ...]:
+    return (
+        _spec(
+            "marketing.products",
+            "list product URLs from a store, fresh ones first",
+            "none",
+            L0,
+            "brand",
+            optional=("words", "limit"),
+            idempotent=True,
+            guidance="brand is 'ghumr' or 'bazaar'. words filters by slug, e.g. 'anarkali red'.",
+        ),
+        _spec(
+            "marketing.product",
+            "read one product: title, price, description, photos",
+            "none",
+            L0,
+            "url",
+            idempotent=True,
+        ),
+        _spec(
+            "marketing.make_image",
+            "make a branded social post image from a real product",
+            "creates a local draft image",
+            L1,
+            "brand",
+            "product_url",
+            "headline",
+            optional=("subline", "cta", "badge", "layout", "style"),
+            **_MINE,
+            guidance=(
+                "layout: portrait|square|story. style: editorial|bold|minimal. headline under "
+                "8 words. The post is laid out on the product's own photo."
+            ),
+        ),
+        _spec(
+            "marketing.make_video",
+            "make a short vertical UGC-style video from a real product",
+            "creates a local draft video",
+            L1,
+            "brand",
+            "product_url",
+            "scenes",
+            optional=("title", "voiceover", "end_card", "animate"),
+            **_MINE,
+            guidance=(
+                'scenes is JSON: [{"caption": "...", "seconds": 3, "prompt": "camera and '
+                'motion"}], 3-6 scenes, 10-25 s in total. Unless AI footage is available the '
+                "result is a template video made from the product's own photos, labelled as "
+                "such; never call it AI-generated. A voiceover is spoken in Hindi if it is "
+                "written in Devanagari, otherwise in English."
+            ),
+        ),
+        _spec(
+            "marketing.describe_product",
+            "have the vision model look at a product's photos and suggest scenes and captions",
+            "none",
+            L0,
+            "product_url",
+            optional=("question",),
+            idempotent=True,
+        ),
+        _spec(
+            "marketing.describe_video",
+            "have the vision model look at frames of a made video",
+            "none",
+            L0,
+            "asset_id",
+            optional=("question",),
+            idempotent=True,
+            **_MINE,
+        ),
+        _spec(
+            "marketing.caption",
+            "set the caption (and title) on an asset",
+            "edits a local draft",
+            L1,
+            "asset_id",
+            "caption",
+            optional=("title",),
+            **_MINE,
+        ),
+        _spec(
+            "marketing.publish",
+            "publish an asset to the brand's social accounts",
+            "public on Instagram/Facebook/YouTube; deleting later is not unpublishing",
+            L1 if auto_publish else L2,
+            "asset_id",
+            optional=("platforms", "workspace"),
+            **_MINE,
+            guidance=(
+                "platforms: comma list of instagram, facebook, youtube; empty = all. "
+                "A post only ever goes to the workspace this job belongs to."
+            ),
+        ),
+        _spec(
+            "marketing.assets",
+            "list recent creative and its status",
+            "none",
+            L0,
+            optional=("brand", "status", "limit"),
+            idempotent=True,
+            **_MINE,
+        ),
+        _spec(
+            "marketing.insights",
+            "reach and engagement of a published asset",
+            "none",
+            L0,
+            "asset_id",
+            idempotent=True,
+        ),
+        _spec(
+            "marketing.reject",
+            "mark an asset as not good enough to use",
+            "edits a draft",
+            L1,
+            "asset_id",
+            idempotent=True,
+            **_MINE,
+        ),
+        _spec(
+            "marketing.plan_save",
+            "save a marketing plan for a brand",
+            "adds a plan",
+            L1,
+            "brand",
+            "title",
+            "items",
+            optional=("strategy",),
+            **_MINE,
+            guidance=(
+                'items is JSON: [{"day": "YYYY-MM-DD", "format": "image|video", "platforms": '
+                '["instagram","facebook"], "product_url": "...", "angle": "...", '
+                '"owner": "manager|producer"}].'
+            ),
+        ),
+        _spec(
+            "marketing.plans",
+            "read the latest marketing plans",
+            "none",
+            L0,
+            optional=("brand",),
+            idempotent=True,
+            **_MINE,
+        ),
+    )
+
+
+_TEAM = (
+    _spec(
+        "team.delegate",
+        "hand a job to a team member; returns a job id at once",
+        "a team member starts working",
+        L1,
+        "member",
+        "brief",
+        optional=("title", "project", "priority", "deadline", "depends_on", "expected_output"),
+        **_MINE,
+        guidance=(
+            "Write the brief so it stands alone: goal, inputs, what to return. Optional: "
+            "project (ghumr or bazaar), priority (low, normal, high, urgent), deadline (ISO "
+            "date or date-time), depends_on (comma-separated job ids that must finish first), "
+            "expected_output (what done looks like)."
+        ),
+    ),
+    _spec(
+        "team.wait",
+        "wait for delegated jobs to finish and get their results",
+        "none",
+        L0,
+        "job_ids",
+        optional=("timeout_seconds",),
+        idempotent=True,
+        **_MINE,
+        guidance="job_ids is a comma list. Default timeout 600 s.",
+    ),
+    _spec(
+        "team.status",
+        "what every team member is doing right now",
+        "none",
+        L0,
+        idempotent=True,
+        **_MINE,
+    ),
+    _spec(
+        "memory.remember",
+        "write down a fact, decision or note about one project for later jobs",
+        "adds a memory entry to that project; the owner can delete it",
+        L1,
+        "project",
+        "text",
+        optional=("kind",),
+        idempotent=True,
+        **_MINE,
+        guidance=(
+            "project is a project key. kind is fact, decision, note, preference, brand, "
+            "product, technical, task, worked or failed. Up to 1,000 characters. A job that "
+            "belongs to a project can only write to that project. Never store secrets or the "
+            "other business's details."
+        ),
+    ),
+    _spec(
+        "memory.recall",
+        "look up what the team remembers about one project",
+        "none",
+        L0,
+        optional=("project", "query"),
+        idempotent=True,
+        **_MINE,
+        guidance=(
+            "Returns up to 20 entries with their ids and workspaces. query matches any of its "
+            "words (word starts too) and puts the most relevant first; without one, pinned "
+            "then newest. A job that belongs to a project can only read that project; a job "
+            "without one may leave project empty to search every workspace it works in."
+        ),
+    ),
+    _spec(
+        "task.create",
+        "capture a task against one of his projects",
+        "adds a row and an event, both reversible",
+        L1,
+        "project",
+        "title",
+        **_MINE,
+    ),
+)
+
+
+def build_registry(*, trusted_shell: bool = False, auto_publish: bool = False) -> Registry:
     registry = Registry()
-    for spec in MVP_TOOLS:
+    families = (*_FILES, *_SITES, *_REPOS, *_machine(trusted_shell), *_marketing(auto_publish))
+    for spec in (*families, *_TEAM, *ROUTINE, *DESKTOP):
         registry.register(spec)
     return registry
