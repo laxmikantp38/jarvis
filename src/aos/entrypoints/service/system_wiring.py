@@ -20,6 +20,8 @@ from aos.adapters.system.settings import Settings
 from aos.app.ai.registry import AiRegistry
 from aos.app.ai.usage import UsageService
 from aos.app.events.bus import EventBus, announcer
+from aos.app.notification.escalator import Escalator
+from aos.app.notification.important_tool import IMPORTANT
 from aos.app.scheduling.scheduler import Scheduler
 from aos.app.scheduling.waking import Waking
 from aos.app.system.actions import SystemActions
@@ -32,7 +34,9 @@ from aos.app.team.team import Team
 from aos.common import paths
 from aos.common.timeutil import utc_now
 from aos.domain.scheduling.trigger import Kind, NotificationClass, Trigger
+from aos.entrypoints.service.escalation_wiring import build_escalator, important_tool
 from aos.ports.channel import Channel
+from aos.ports.execution import Tool
 from aos.ports.notification import NotificationRequest
 from aos.ports.persistence.work import EventStore
 
@@ -166,6 +170,9 @@ class AlwaysOn:
     lifecycle: Lifecycle
     loop: TickLoop
     heartbeat: FileHeartbeat
+    escalation: Escalator
+    tools: dict[str, Tool]
+    """The tools these parts offer the team (`team.important`)."""
 
 
 def build_always_on(  # noqa: PLR0913 - the composition root's one assembly, keywords only
@@ -197,6 +204,7 @@ def build_always_on(  # noqa: PLR0913 - the composition root's one assembly, key
     loop = TickLoop(TICK_SECONDS, utc_now)
     heartbeat = FileHeartbeat(paths.state_dir(environment) / "heartbeat")
     health = _health(settings, sessions, loop, team, usage_repo, ai, channels, state)
+    escalation = build_escalator(settings.escalation, sessions, team, notifier, bus)
 
     def announce(kind: str, data: dict[str, object]) -> None:
         bus.emit(kind, data=data)
@@ -240,4 +248,6 @@ def build_always_on(  # noqa: PLR0913 - the composition root's one assembly, key
         ),
         loop=loop,
         heartbeat=heartbeat,
+        escalation=escalation,
+        tools={IMPORTANT: important_tool(team, escalation)},
     )

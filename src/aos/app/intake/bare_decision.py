@@ -4,6 +4,9 @@ A bare answer acts only when exactly one request is open AND that request is the
 most recently put in front of him in this conversation, with nothing said after it. Anything else
 (a card that expired, a new request he has not seen, a question asked since, a request that never
 had a card) gets "Which one?" with a card for every open request, so he decides what he can see.
+
+From the assistant's own Telegram account there are no cards and no buttons, so a bare answer
+there never acts: it gets "Which one? Reply yes <id>" and the open requests with their ids.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from aos.domain.execution.approval import Outcome
 from aos.domain.execution.brief import brief_of, card_payload
 from aos.domain.execution.permission import Level
 from aos.domain.team.conversation import ASSISTANT
+from aos.ports.channel import ACCOUNT_CHANNEL
 
 NOTHING = "Nothing is waiting for your approval right now."
 LOOKBACK = 40
@@ -58,6 +62,10 @@ def resolve(
     found = open_requests(execution, now)
     if not found:
         return NOTHING, ""
+    lines = [f"{brief_of(r).summary} (id {r.id})" for r in found[:4]]
+    if channel == ACCOUNT_CHANNEL:
+        verb = "yes" if granted else "no"
+        return f"Which one? Reply {verb} <id>.\n" + "\n".join(lines), ""
     if len(found) == 1 and last_seen(conversation, channel) == found[0].id:
         only = found[0]
         if granted and only.level >= Level.HIGH_RISK:
@@ -65,5 +73,4 @@ def resolve(
         return "", only.id
     if conversation is not None:
         conversation.which_one("chief", [card_payload(r) for r in found], channel)
-    lines = [f"{brief_of(r).summary} (id {r.id})" for r in found[:4]]
     return "Which one?\n" + "\n".join(lines), ""

@@ -94,6 +94,12 @@ class LazyModel:
         return self._connect() is not None
 
     @property
+    def ref(self) -> str:
+        """`provider:model` as its answers name it, so the budget gate can find its price."""
+        model = self._settings
+        return f"{'nvidia' if model.provider == 'nvidia' else 'claude'}:{model.model}"
+
+    @property
     def _key_name(self) -> str:
         return NVIDIA_KEY if self._settings.provider == "nvidia" else ANTHROPIC_KEY
 

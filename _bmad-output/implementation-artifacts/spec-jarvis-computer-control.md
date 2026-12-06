@@ -2,7 +2,7 @@
 title: 'Jarvis: control apps and windows by name, and type or click inside apps, with read-back and approvals for risky steps'
 type: 'feature'
 created: '2026-12-06'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '1a3a235ca5df25e7bda421449ca956cb3e4eb621'
 route: 'dispatch'
 review_loop_iteration: 0

@@ -15,6 +15,9 @@ from typing import Protocol
 
 from aos.domain.scheduling.trigger import NotificationClass
 
+ACCOUNT_CHANNEL = "telegram-account"
+"""The assistant's own Telegram user account, messaging the owner (no buttons: replies by id)."""
+
 
 @dataclass(frozen=True, slots=True)
 class OutboundMessage:

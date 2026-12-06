@@ -2,9 +2,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { HandsFree } from "./HandsFree";
 import { ScreenGlow, glowOf } from "./ScreenGlow";
-import { coreTint } from "./fx/CoreFx";
+import { CoreFx, coreColour, coreLevel, coreTint } from "./fx/CoreFx";
+import type { CoreShape } from "./fx/CoreFx";
 import { UNKNOWN, onVoiceEvent, resetVoiceLive } from "../lib/useHandsFree";
 import type { VoiceLive } from "../lib/useHandsFree";
+import { reloadAnimations, setAnimations } from "../lib/motion";
 
 vi.mock("../lib/live", () => ({ useLive: () => ({ overview: { name: "Chief Name" }, connected: true }) }));
 
@@ -95,8 +97,29 @@ it("draws the glow around the window only once the service has said the state", 
   expect(screen.getByTestId("screen-glow").style.boxShadow).toContain("inset");
 });
 
-it("tints the office centrepiece pink-red only when muted", () => {
+it("tints the office centrepiece green with the voice speaking, orange thinking, pink-red muted", () => {
+  expect(coreColour("speaking")).toBe("#20d98a");
+  expect(coreLevel("speaking", 0.8)).toBe("0.800");
+  expect(coreTint("speaking")).toContain("var(--voice-level");
+  expect(coreColour("thinking")).toBe("#ff6b00");
+  expect(coreColour("muted")).toBe("#ff3366");
+  expect(coreLevel("muted", 0.8)).toBe("0");
   expect(coreTint("muted")).toContain("hue-rotate");
   expect(coreTint("listening")).toBe("none");
-  expect(coreTint("speaking")).toBe("none");
+  expect(coreColour("listening")).toBe("#00d4ff");
+});
+
+it("sets the centrepiece's voice variables from the store, as colour only when animations are off", () => {
+  setAnimations(false); // the canvas layer needs the live overview; the colour must show without motion anyway
+  const shape = { vw: 100, vh: 100, glow: { cx: 50, cy: 50, r: 20 } } as CoreShape;
+  act(() => onVoiceEvent({ ...LISTENING, state: "speaking", level: 0.8 }));
+  const { container } = render(<CoreFx shape={shape} />);
+  const vars = container.querySelector<HTMLElement>('[data-fx="core-voice"]')!;
+  expect(vars.style.getPropertyValue("--voice-colour")).toBe("#20d98a");
+  expect(container.querySelector('[data-fx="core-tint"]')!.getAttribute("data-voice")).toBe("speaking");
+  act(() => onVoiceEvent(MUTED));
+  expect(vars.style.getPropertyValue("--voice-colour")).toBe("#ff3366");
+  cleanup();
+  localStorage.clear();
+  reloadAnimations();
 });

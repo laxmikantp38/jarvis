@@ -12,7 +12,12 @@ from aos.entrypoints.service.wiring import _channels_for
 
 
 def settings_for(environment: str, **telegram: object) -> Settings:
-    payload: dict[str, object] = {"environment": environment, "timezone": "Asia/Kolkata"}
+    payload: dict[str, object] = {
+        "environment": environment,
+        "timezone": "Asia/Kolkata",
+        # The bot on its own: the account channel is tested with the account messaging.
+        "telegram_caller": {"enabled": False},
+    }
     if telegram:
         payload["telegram"] = telegram
     return Settings(**payload)  # type: ignore[arg-type]

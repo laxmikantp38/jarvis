@@ -13,9 +13,9 @@ export const BAR: Record<string, { x: number; y: number; w: number; h: number; d
   producer: { x: 736, y: 618, w: 293, h: 55, deg: 3.7 },
 };
 
-/** The assistant's desk: no cabin is painted for her, so a glass desk card sits in the lounge below the core. */
+/** The assistant's desk: no cabin is painted for her, so a glass card sits in the owner's cabin, beside him. */
 export const DESK: Record<string, [number, number, number, number]> = {
-  assistant: [465, 604, 200, 78],
+  assistant: [244, 150, 162, 60],
 };
 
 /** The clickable area of each cabin (and of the assistant's desk). */

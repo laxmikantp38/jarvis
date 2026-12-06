@@ -44,6 +44,8 @@ Run = Callable[[Callable[[], object]], None]
 Later = Callable[[float, Callable[[], None]], Cancellable | None]
 Blocked = Callable[[], str]
 """Why a call may not ring right now (switched off, quiet hours); empty when it may."""
+Answer = Callable[[CallResult | None], None]
+"""Told how one call went; None when it was not placed (and the voice note went instead)."""
 
 
 class VoiceWire(Protocol):
@@ -83,9 +85,9 @@ class VoiceCourier:
     def words(self, message: OutboundMessage) -> str:
         return spoken_words(message.title, message.body, message.speaker, late=message.late)
 
-    def note(self, message: OutboundMessage) -> Path:
-        """The message spoken, as a file; raises when it cannot be spoken."""
-        return self._speak(self.words(message), message.speaker)
+    def note(self, message: OutboundMessage, words: str = "") -> Path:
+        """The message spoken (or `words` instead, as given), as a file; raises when it cannot."""
+        return self._speak(words or self.words(message), message.speaker)
 
     def deliver(self, message: OutboundMessage, channels: list[Channel], why: str = "") -> bool:
         """Send it as a voice note off this thread; False when no channel can carry one."""
@@ -189,9 +191,47 @@ class CallDesk:
             )
         return result
 
-    def _ring(self, caller: Caller, message: OutboundMessage) -> CallResult:
+    def ring_once(
+        self,
+        message: OutboundMessage,
+        channels: list[Channel],
+        blocked: Blocked,
+        words: str = "",
+        on_result: Answer | None = None,
+    ) -> None:
+        """One call off the caller's thread, no retry: an escalation decides what comes next.
+
+        Not placed (not set up, blocked, over the limits) or failed: the voice note goes
+        instead. Missed or declined: nothing more here. `words` replace the spoken message.
+        """
+
+        def work() -> None:
+            with self._line:
+                caller, refusal = self._ready(blocked)
+                result = None if caller is None else self._ring(caller, message, words)
+            if result is None:
+                self._not_placed(message, channels, refusal, 1)
+            else:
+                self._log(message, result.outcome.value, result.reason, 1)
+                if result.outcome is CallOutcome.FAILED:
+                    self._courier.send_now(message, channels, "call failed")
+            if on_result is not None:
+                on_result(result)
+
+        self._run(work)
+
+    def refusal(self) -> str:
+        """Why a call would not ring now (not set up, over the limits); empty when it would.
+
+        A look only: nothing is spent, and the switch and quiet hours are the notifier's say.
+        """
+        if self._caller() is None:
+            return NOT_SET_UP
+        return self._budget.refusal(self._now())
+
+    def _ring(self, caller: Caller, message: OutboundMessage, words: str = "") -> CallResult:
         try:
-            audio = self._courier.note(message)
+            audio = self._courier.note(message, words)
         except Exception as failure:  # nothing to play: the voice path says it as text
             return CallResult(CallOutcome.FAILED, f"could not speak it: {failure}")
         self._budget.spend(self._now())

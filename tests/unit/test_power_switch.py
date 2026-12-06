@@ -311,6 +311,7 @@ def test_the_host_releases_nothing_held_for_later_while_off() -> None:
     from aos.entrypoints.service.host import ServiceHost
 
     released: list[int] = []
+    chased: list[object] = []
     state = SystemState(Path("unused-never-written.json"))
     state._state = state._state.__class__(paused=True, since=BASE)
     runtime = SimpleNamespace(
@@ -319,6 +320,7 @@ def test_the_host_releases_nothing_held_for_later_while_off() -> None:
         autopilot=SimpleNamespace(run_if_due=lambda now: False),
         waking=SimpleNamespace(tick=lambda: None),
         notifier=SimpleNamespace(release_due=lambda: released.append(1)),
+        escalation=SimpleNamespace(tick=chased.append),
         bus=SimpleNamespace(flush_due=lambda: None),
         heartbeat=SimpleNamespace(beat=lambda: None),
         system=SimpleNamespace(state=state),
@@ -328,10 +330,10 @@ def test_the_host_releases_nothing_held_for_later_while_off() -> None:
     host._prune_usage_if_due = lambda r: None  # type: ignore[method-assign]
     host._prune_events_if_due = lambda r: None  # type: ignore[method-assign]
     host._work(runtime)  # type: ignore[arg-type]
-    assert released == []
+    assert released == [] and chased == []  # escalations pause while off too
     state._state = state._state.__class__()
     host._work(runtime)  # type: ignore[arg-type]
-    assert released == [1]
+    assert released == [1] and len(chased) == 1
 
 
 @pytest.fixture

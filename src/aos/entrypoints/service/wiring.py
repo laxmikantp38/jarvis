@@ -7,15 +7,11 @@ development run cannot reach a real channel.
 from __future__ import annotations
 
 import logging
-import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
-from aos.adapters.channel.stub import StubChannel
-from aos.adapters.channel.telegram_channel import TelegramChannel
 from aos.adapters.notification.channel_notifier import ChannelNotifier
-from aos.adapters.notification.rate_limited import RateLimitedChannel, run_later
 from aos.adapters.persistence.sqlite.ai_repository import SqliteAiRepository
 from aos.adapters.persistence.sqlite.content_pipeline_repository import SqliteContentRepository
 from aos.adapters.persistence.sqlite.content_repository import (
@@ -44,7 +40,6 @@ from aos.adapters.persistence.sqlite.studio_repository import (
     SqlitePlanRepository,
 )
 from aos.adapters.persistence.sqlite.trigger_repository import SqliteTriggerRepository
-from aos.adapters.persistence.sqlite.usage_repository import SqliteUsageRepository
 from aos.adapters.persistence.sqlite.work_repository import (
     SqliteEventStore,
     SqliteProjectMemoryRepository,
@@ -54,7 +49,6 @@ from aos.adapters.persistence.sqlite.work_repository import (
     SqliteUserFactRepository,
 )
 from aos.adapters.system.file_heartbeat import FileHeartbeat
-from aos.adapters.system.keyring_secrets import KeyringSecretStore
 from aos.adapters.system.settings import Settings
 from aos.adapters.system.system_clock import SystemClock
 from aos.app.activity.timeline import Timeline
@@ -87,6 +81,7 @@ from aos.app.marketing.post_snapshot import PostSnapshots, open_publish_approval
 from aos.app.marketing.studio import Studio
 from aos.app.marketing.tools import studio_tools
 from aos.app.meeting.meeting import Meetings
+from aos.app.notification.escalator import Escalator
 from aos.app.review.weekly import WeeklyReview
 from aos.app.scheduling.scheduler import Scheduler
 from aos.app.scheduling.waking import Waking
@@ -102,7 +97,11 @@ from aos.app.work.project_memory import ProjectMemory
 from aos.common import paths
 from aos.common.timeutil import utc_now
 from aos.domain.team.members import roster
-from aos.entrypoints.service.ai_wiring import build_ai_registry
+from aos.entrypoints.service.ai_wiring import build_ai_registry, build_usage
+from aos.entrypoints.service.automation_wiring import Automations, automations_for, quiet
+from aos.entrypoints.service.call_wiring import owner_ring
+from aos.entrypoints.service.channel_wiring import account_of, approvals_waiting
+from aos.entrypoints.service.channel_wiring import channels_for as _channels_for
 from aos.entrypoints.service.event_wiring import activity_timeline, approval_announcer, event_bus
 from aos.entrypoints.service.feedback_wiring import build_feedback, feedback_commands
 from aos.entrypoints.service.media_wiring import Media, build_media
@@ -128,8 +127,6 @@ from aos.ports.execution import Tool
 from aos.ports.persistence.inbound import InboundRepository
 
 log = logging.getLogger(__name__)
-
-TELEGRAM_TOKEN = "telegram_token"  # noqa: S105 - the lookup name, not a secret
 
 
 @dataclass(frozen=True)
@@ -177,44 +174,12 @@ class Runtime:
     watchdog: Watchdog
     lifecycle: Lifecycle
     loop: TickLoop
+    escalation: Escalator
     inbound: InboundRepository
     feedback: FeedbackService
     activity: Timeline
     voice_live: VoiceLive = field(default_factory=VoiceLive)
-
-
-def _channels_for(settings: Settings, media: Media | None = None) -> list[Channel]:
-    """Ordered by preference. The last one always works, so nothing is lost."""
-    console = StubChannel("console")
-
-    if not settings.is_live:
-        # Not a policy check that could be bypassed: in dev the real adapter is
-        # never constructed, so there is nothing to accidentally send through.
-        return [console]
-
-    if not settings.telegram.usable:
-        log.info("telegram not configured; delivering to the console only")
-        return [console]
-
-    token = KeyringSecretStore().get(TELEGRAM_TOKEN)
-    if not token:
-        log.warning(
-            "telegram is enabled but no token is stored; run: python run.py --set-secret %s",
-            TELEGRAM_TOKEN,
-        )
-        return [console]
-
-    telegram = TelegramChannel(
-        token,
-        settings.telegram.chat_id,
-        media.voice.transcribe_file if media else None,
-        media.voice.voice_note if media else None,
-        paths.data_dir(settings.environment) / "media" / "voice",
-    )
-    limited = RateLimitedChannel(
-        telegram, settings.telegram.max_per_minute, time.monotonic, run_later
-    )
-    return [limited, console]
+    automations: Automations | None = None
 
 
 def _studio_tools(studio: Studio, executor: Executor, teams: list[Team]) -> dict[str, Tool]:
@@ -278,9 +243,10 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
     media = build_media(
         settings, lambda: secret(NVIDIA_KEY), lambda: secret(ELEVENLABS_KEY), utc_now
     )
-    channels = _channels_for(settings, media)
+    channels = _channels_for(settings, media, approvals_waiting(executor))
     notifier = ChannelNotifier(
-        channels=channels,
+        channels=[c for c in channels if c is not account_of(channels)],
+        account=account_of(channels),
         policy=settings.notifications.as_policy(),
         zone=zone,
         now=utc_now,
@@ -310,16 +276,16 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
         fallback.reset()
 
     ai = build_ai_registry(SqliteAiRepository(sessions), settings, secret, keys_changed)
-    usage_repo = SqliteUsageRepository(sessions)
+    usage_repo, budget = build_usage(settings, sessions, ai, notifier, _job_scope(teams))
     team = build_team(
         settings,
         executor,
         SqliteJobRepository(sessions),
         studio,
-        _notify(channels),
+        quiet(_notify(channels), sessions, teams),
         ai,
         fallback,
-        UsageRecorder(usage_repo, current_job, utc_now),
+        UsageRecorder(usage_repo, current_job, utc_now, budget=budget),
         bus,
         project_memory.context_for,
         lambda: [p.key for p in projects.all()],
@@ -358,11 +324,15 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
             scheduler=always_on.scheduler,
             bus=bus,
             executor=executor,
+            ring=owner_ring(notifier, utc_now),
+            speaker=lambda: _job_scope(teams)()[1],
         )
+        | always_on.tools
     )
     meetings = build_meetings(settings, team, bus, projects, _notify(channels))
     return Runtime(
         settings=settings,
+        automations=automations_for(settings, sessions, team, review, tools),
         inbound=SqliteInboundRepository(sessions),
         feedback=(feedback := build_feedback(sessions, project_memory, utc_now)),
         activity=activity_timeline(sessions),
@@ -394,7 +364,7 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
         team=team,
         bus=bus,
         ai=ai,
-        usage=UsageService(usage_repo, ai, zone, utc_now),
+        usage=UsageService(usage_repo, ai, zone, utc_now, budget=budget),
         studio=studio,
         media=media,
         autopilot=_autopilot(settings, team, projects, lambda: pause.paused),
@@ -443,6 +413,7 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
         watchdog=always_on.watchdog,
         lifecycle=always_on.lifecycle,
         loop=always_on.loop,
+        escalation=always_on.escalation,
     )
 
 

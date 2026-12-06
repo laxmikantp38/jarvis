@@ -30,9 +30,11 @@ START_S = 0.06
 END_SILENCE_S = 0.6
 PRE_ROLL_S = 0.3
 """Audio kept from before the start, so the first syllable of the name is not cut."""
-FLOOR_RATIO = 3.0
+FLOOR_RATIO = 2.5
 """Speech is this many times louder than the room's noise floor (and above the threshold)."""
 FLOOR_FOLLOW = 0.05
+FLOOR_SLOW = 0.2
+"""While the level reads as speech, the floor follows at this fraction of the normal pace."""
 
 CHIEF = "chief"
 TEAM_WORDS = frozenset({"team", "teams", "teem", "tim", "टीम"})
@@ -86,9 +88,14 @@ class Segmenter:
     def feed(self, frame: bytes) -> bytes | None:
         level = rms(frame)
         speech = self.is_speech(level)
-        if not speech and not self._active:
-            self.floor += (level - self.floor) * FLOOR_FOLLOW
+        if not self._active:
+            # Learn the room's loudness all the time: quickly while quiet, slowly while loud, so a
+            # steady background (fans, a noisy mic) above the fixed threshold raises the floor
+            # instead of looking like endless speech.
+            follow = FLOOR_FOLLOW if not speech else FLOOR_FOLLOW * FLOOR_SLOW
+            self.floor += (level - self.floor) * follow
         if self._skipping:  # the rest of an over-long utterance: wait for silence
+            self.floor += (level - self.floor) * FLOOR_FOLLOW * FLOOR_SLOW
             self._skipping = self._count_silence(frame, speech) < END_SILENCE_S
             return None
         if not self._active:

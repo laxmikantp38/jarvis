@@ -20,7 +20,7 @@ from aos.adapters.system.settings import Settings
 from aos.app.finance.goals import seed_goals
 from aos.app.maintenance.backup import BackupService
 from aos.app.marketing.destinations import sync_connected
-from aos.app.scheduling.routine import default_routine
+from aos.app.scheduling.routine import default_automations, default_routine
 from aos.app.scheduling.scheduler import MissedOccurrence
 from aos.app.work.projects import SUPERSEDED, default_projects
 from aos.common import paths
@@ -152,6 +152,9 @@ class ServiceHost:
 
         self._seed_goals()
 
+        automations = getattr(runtime, "automations", None)
+        if automations is not None:  # the built-in reports, off until he turns them on
+            automations.seed(default_automations())
         seeded = runtime.triggers.add_missing(default_routine())
         if seeded:
             print(f"  Set up your routine: {', '.join(seeded)}.\n", flush=True)
@@ -314,6 +317,8 @@ class ServiceHost:
                     return
             except Exception:  # a failing record must not silence the owner
                 log.warning("could not record inbound %s", message.external_id, exc_info=True)
+        if message.reply_to_text:  # answering a reminder stops that item's escalation
+            runtime.escalation.replied(message.reply_to_text)
         try:
             runtime.intake.handle(message, reply)
         except Exception:
@@ -346,10 +351,17 @@ class ServiceHost:
             runtime.autopilot.run_if_due(now)
         except Exception:  # a failed morning run must not stop the scheduler
             log.exception("marketing autopilot failed")
+        automations = getattr(runtime, "automations", None)
+        if automations is not None:  # holds its own fires while switched off
+            try:
+                automations.tick(now)
+            except Exception:  # one bad automation must not stop the scheduler
+                log.exception("automations failed")
         if not (paused and state.pause_alarms):  # a pause that holds alarms silences them too
             runtime.waking.tick()
         if not paused:  # switched off, nothing held for later goes out; turning on releases it
             runtime.notifier.release_due()
+            runtime.escalation.tick(now)  # paused while off; carries on from its step on ON
         self._backup_if_due()
         self._prune_usage_if_due(runtime)
         self._prune_events_if_due(runtime)

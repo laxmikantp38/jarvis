@@ -18,7 +18,7 @@ class Outcome(StrEnum):
     NO_KEY = "no_key"
     TIMEOUT = "timeout"
     SKIPPED = "skipped"
-    """Not called: the model was cooling down after repeated failures."""
+    """Not called: cooling down after failures, or stopped by a budget or free-only mode."""
 
 
 @dataclass(frozen=True, slots=True)

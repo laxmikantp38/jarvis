@@ -182,10 +182,10 @@ class Intake(Routing):
                 )
             reply(said)
             return
-        decision = slash.decision(text)
+        decision = slash.decision(raw)  # lower-cased inside, except a note keeps its words
         if decision:
             raw = text = decision  # "No." is the word "no"
-            if decision.startswith("changes "):
+            if decision.startswith("changes ") and ":" not in decision:
                 pass  # asks again, which replaces the earlier request
             else:
                 self.changes.pop(message.channel, None)  # a decision; the note is dropped
@@ -266,6 +266,10 @@ class Intake(Routing):
             (
                 _starting("deny", "refuse", "no"),
                 lambda raw: self._decide(raw, channel, granted=False),
+            ),
+            (
+                lambda text: slash.CHANGES_NOTE.fullmatch(text) is not None,
+                lambda raw: slash.changes_with_note(self.execution, self.team, raw, channel),
             ),
             (_job_command("changes"), lambda raw: self._ask_for_changes(raw, channel)),
             (_exactly("team", "who is working", "floor"), lambda _: self._team_status()),

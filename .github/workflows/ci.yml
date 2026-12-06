@@ -33,15 +33,10 @@ jobs:
         run: pytest
 
       # AD-9: renaming the assistant must be a single configuration change.
-      # The name may appear in config and docs, never in source.
+      # The name may appear in config and docs, never in source. The test reads
+      # the name from AOS_AGENT_NAME, the one place it is set.
       - name: Naming rule
-        run: |
-          name=$(python -c "import tomllib,pathlib; print(tomllib.loads(pathlib.Path('config.example.toml').read_text())['agent_name'])")
-          if grep -ril --include='*.py' "$name" src tests run.py 2>/dev/null | grep .; then
-            echo "::error::'$name' appears in source. It belongs in configuration only (AD-9)."
-            exit 1
-          fi
-          echo "clean: '$name' appears in no source file"
+        run: pytest tests/unit/test_naming_rule.py
 
   frontend:
     runs-on: ubuntu-latest

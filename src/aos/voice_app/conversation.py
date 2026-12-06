@@ -54,12 +54,26 @@ class Reconnect(Exception):
     """The server asked us to move (go-away) or the watchdog found a dead session."""
 
 
+class Quiet(Exception):
+    """The server asked us to move while the owner had gone quiet: close, do not reconnect."""
+
+
+class Switch(Exception):
+    """The owner said another member's wake name mid-conversation."""
+
+    def __init__(self, wake: Wake) -> None:
+        super().__init__(wake.member)
+        self.wake = wake
+
+
 @dataclass
 class Turn:
     """What has been heard and said in the turn so far, shown when it completes."""
 
     heard: list[str] = field(default_factory=list)
     said: list[str] = field(default_factory=list)
+    woke: bool = False
+    """The owner's words this turn started with a wake name (handled once per turn)."""
 
 
 class Conversation:
@@ -74,6 +88,7 @@ class Conversation:
         self.pending_text = wake.command or greeting_turn()
         self.session: Session | None = None
         self.last_activity = time.monotonic()
+        """When the owner last spoke (the wake counts): only their speech resets it."""
         self.waiting_since: float | None = None
         self.turn = Turn()
         self.tools = ToolRunner(self)
@@ -87,6 +102,10 @@ class Conversation:
         self.speaking = False
         self.handle = ""
         """The latest resumable session handle: in memory only, never written anywhere."""
+        self.switch_to: Wake | None = None
+        """Set when the owner woke another member: the engine opens that conversation next."""
+        self.opening: asyncio.Task[None] | None = None
+        self.speaker_ready = False
 
     # ------------------------------------------------------------------ setup
 
@@ -118,23 +137,37 @@ class Conversation:
     # ------------------------------------------------------------------ run
 
     async def run(self) -> None:
-        """The speaker stream exists only during a conversation, like the session."""
+        """The speaker stream exists only during a conversation, like the session.
+
+        It opens in a thread while the live connection is made, not before it.
+        """
+        speaker = self.parts.speaker
+        self.opening = asyncio.create_task(asyncio.to_thread(speaker.open))
+        try:
+            await self.converse()
+        finally:
+            with contextlib.suppress(Exception):
+                await self.opening
+            speaker.close()
+
+    async def _speaker_up(self) -> bool:
+        """Waits for the speaker opened in parallel; False (with the reason) when it failed."""
+        if self.speaker_ready or self.opening is None:
+            return True
         speaker = self.parts.speaker
         try:
-            speaker.open()
+            await self.opening
         except Exception as failure:  # AudioUnavailable: say why, end this conversation
             self.parts.activity.note(mark.WARN, short(str(failure), 160))
-            return
+            return False
+        self.speaker_ready = True
         self.gate.latency_s = speaker.latency_s
         self.parts.activity.note(
             mark.SPEAKER,
             f"Output latency {speaker.latency_s * 1000:.0f} ms → echo tail "
             f"{self.gate.total_tail_s * 1000:.0f} ms",
         )
-        try:
-            await self.converse()
-        finally:
-            speaker.close()
+        return True
 
     async def converse(self) -> None:
         setup = await self.setup()
@@ -146,8 +179,15 @@ class Conversation:
                 async with self.parts.connector.connect(setup) as session:
                     self.parts.activity.note(mark.CONNECTED, f"Connected ({setup.model})")
                     failures, backoff = 0, FIRST_BACKOFF_S
+                    if not await self._speaker_up():
+                        return
                     if await self.pump(session, setup):
                         return
+            except Quiet:
+                return
+            except Switch as to:
+                self.switch_to = to.wake
+                return
             except Reconnect as why:
                 self.parts.activity.note(mark.RECONNECT, f"Reconnecting ({why})")
                 setup = replace(setup, handle=self.handle or setup.handle)
@@ -234,8 +274,8 @@ class Conversation:
         level = rms(chunk)
         if not self.gate.allows(level, speaker.playing, speaker.since_end_s()):
             return
-        if level >= self.parts.settings.vad_threshold:
-            self.last_activity = time.monotonic()
+        if level >= self.parts.settings.vad_threshold and not speaker.playing:
+            self.last_activity = time.monotonic()  # the owner speaking, not the voice's echo
         await session.send_audio(chunk)
 
     def _track_playback(self) -> None:
@@ -244,6 +284,7 @@ class Conversation:
             return
         self.speaking = playing
         if not playing:
+            # The owner gets the full idle window to answer once the voice stops.
             self.last_activity = time.monotonic()
             busy = self.tools.busy
             self.parts.view.show(State.THINKING if busy else State.LISTENING, self.name)
@@ -270,8 +311,7 @@ class Conversation:
         elif isinstance(event, Interrupted):
             self.parts.speaker.clear()
         elif isinstance(event, HeardText):
-            self.turn.heard.append(event.text)
-            self.last_activity = now
+            await self._heard(event.text, now)
         elif isinstance(event, SaidText):
             self._answered(now)
             self.turn.said.append(event.text)
@@ -283,11 +323,33 @@ class Conversation:
         elif isinstance(event, Resumable):
             self.handle = event.handle  # in memory only, and only when marked resumable
         elif isinstance(event, GoAway):
-            raise Reconnect("server time limit")
+            raise Quiet if self._idle() else Reconnect("server time limit")
 
-    def _answered(self, now: float) -> None:
-        self.waiting_since = None
-        self.last_activity = now
+    def _answered(self, _now: float) -> None:
+        self.waiting_since = None  # the reply does not count as the owner speaking
+
+    async def _heard(self, text: str, now: float) -> None:
+        """The owner's own words: the only thing besides their voice that keeps the talk open."""
+        self.turn.heard.append(text)
+        if text.strip():
+            self.last_activity = now
+            await self._rewake()
+
+    async def _rewake(self) -> None:
+        """A wake name mid-conversation: another member's opens theirs; our own is answered."""
+        if self.turn.woke:
+            return
+        wake = self.engine.wake_of("".join(self.turn.heard))
+        if wake is None:
+            return
+        self.turn.woke = True
+        member = wake.member or "chief"
+        self.parts.activity.note(mark.WAKE, f"Wake word: {self.engine.display(member)}")
+        self.parts.view.show(State.WAKE, self.engine.display(member))
+        if member != self.member:
+            raise Switch(Wake(member, wake.command))
+        if not wake.command:
+            await self.send_text(greeting_turn())
 
     def _finish_turn(self) -> None:
         heard = "".join(self.turn.heard).strip()

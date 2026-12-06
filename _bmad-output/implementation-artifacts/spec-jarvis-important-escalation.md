@@ -2,7 +2,7 @@
 title: 'Jarvis: important approvals and tasks escalate — 3 reminders, then 3 Telegram calls 5 minutes apart'
 type: 'feature'
 created: '2026-12-06'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '1a3a235ca5df25e7bda421449ca956cb3e4eb621'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -72,8 +72,8 @@ Owner decisions (2026-12-06): 3 reminders, then 3 calls 5 minutes apart. Reminde
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] escalation logic, state table and migration, hooks, tick.
-- [ ] tests; full gate.
+- [x] escalation logic, state table and migration, hooks, tick.
+- [x] tests; full gate.
 - [ ] Live: I (the orchestrator) create a test L2 approval and watch the timeline with a short gap setting.
 
 **Acceptance Criteria:**
@@ -81,6 +81,14 @@ Owner decisions (2026-12-06): 3 reminders, then 3 calls 5 minutes apart. Reminde
 - Given the owner approves at any step, then nothing further is sent.
 
 ## Implementation Notes
+
+- Pure steps: `app/notification/escalation.py` (`Rules`, `Escalation`, `next_step`, `plan`, wording). Step = steps done: 0 flagged (job still running), 1 = the card/report (reminder 1), 2 reminder, 3 voice reminder, 4-6 calls, then `stopped_reason = exhausted`. Gap after a reminder is `reminder_gap`, after a call `call_gap`.
+- Service: `app/notification/escalator.py` (`Escalator.tick/flag/stop/replied/active`), driven by the host's tick only while not paused. Approvals are noticed on the tick (`approvals.pending()`, L2+, status pending), so every way an approval is asked is covered; no hook in the executor. A decision (approve, decline, request changes = decline, expiry, withdrawal) is seen on the next tick from the approval's status, before anything is sent.
+- Shared: one reminder lists every due item; when a call is due, every item in its call phase is on it (up to 3 read, rest counted), never within `call_gap` of the last call.
+- Rules: quiet hours/modes/switch via the new `ChannelNotifier.blocked_now`; non-critical items wait (do not advance). Sends via `ChannelNotifier.send_now` / `call_now` -> `CallDesk.ring_once` (one call, no retry; not placed or failed -> voice note, step counts; missed/declined -> nothing more). Answered -> every item on the call stops (`answered`) and one "still waiting" text goes. A reply whose quoted text contains an item id stops it (`replied`).
+- Table `escalation` (migration `0030_escalation`) with the spec's columns plus `critical`. Jobs need no new column: a flag is an escalation row at step 0 that begins when the job finishes (completed or failed; cancelled stops it).
+- Flags: owner `POST /api/escalations/{kind}/{id}` (`{"critical": true}` optional), `DELETE` to dismiss, `GET /api/escalations`; employees `team.important` (L1, flags the top-level job). No UI button yet.
+- Spoken text drops `(id ...)` / `(job ...)` (domain/notification/spoken.py).
 
 ## Spec Change Log
 

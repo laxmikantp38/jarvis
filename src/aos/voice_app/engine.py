@@ -154,7 +154,10 @@ class Engine:
                 continue
             if not await self.allowed(wake):
                 continue
-            await Conversation(self, wake).run()
+            while wake is not None and not self._stopping:
+                conversation = Conversation(self, wake)
+                await conversation.run()
+                wake = conversation.switch_to  # a wake name for another member, mid-talk
             if not self._stopping:
                 self.parts.activity.note(mark.IDLE, "Idle — back to wake word")
                 self._show_idle()
@@ -216,6 +219,16 @@ class Engine:
             return None
         if self.parts.settings.debug_audio:
             log.info("wake check heard: %s", heard)
+        wake = self.wake_of(heard)
+        if wake is None:
+            return None
+        member = wake.member or CHIEF
+        self.parts.activity.note(mark.WAKE, f"Wake word: {self.display(member)}")
+        self.parts.view.show(State.WAKE, self.display(member))
+        return wake
+
+    def wake_of(self, heard: str) -> Wake | None:
+        """The wake in a transcript (gate or mid-talk), the CEO swapped for a chosen member."""
         extra = tuple(self.parts.settings.wake_extra_aliases)
         wake = parse_wake(heard, self.parts.name, self.parts.people, extra, self.direct)
         if wake is None:
@@ -223,8 +236,6 @@ class Engine:
         member = wake.member or CHIEF
         if wake.member == CHIEF and self.who:
             member = self.who
-        self.parts.activity.note(mark.WAKE, f"Wake word: {self.display(member)}")
-        self.parts.view.show(State.WAKE, self.display(member))
         return Wake(member, wake.command)
 
     async def allowed(self, wake: Wake) -> bool:

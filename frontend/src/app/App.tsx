@@ -6,6 +6,7 @@ import { AiControl } from "../pages/AiControl";
 import { Alarms } from "../pages/Alarms";
 import { AlarmBanner } from "../pages/alarms/Banner";
 import { Approvals } from "../pages/Approvals";
+import { Automations } from "../pages/Automations";
 import { Calendar } from "../pages/Calendar";
 import { CommandCenter } from "../pages/CommandCenter";
 import { Creator } from "../pages/Creator";
@@ -22,22 +23,7 @@ import { Team } from "../pages/Team";
 import { Workspace } from "../pages/Workspace";
 import { Workspaces } from "../pages/Workspaces";
 import { Boundary } from "./Boundary";
-import { SECTIONS } from "./sections";
 import { Shell } from "./Shell";
-
-function ComingNext({ path }: { path: string }) {
-  const section = SECTIONS.find((s) => s.path === path);
-  if (!section) return <NotFound />;
-  return (
-    <div className="space-y-4">
-      <h1 className="font-display text-2xl font-extrabold">{section.label}</h1>
-      <Card title="Coming next">
-        <p className="text-sm">{section.coming}</p>
-        <p className="mt-3 text-sm text-ink-dim">This section is not built yet.</p>
-      </Card>
-    </div>
-  );
-}
 
 function NotFound() {
   return (
@@ -48,9 +34,6 @@ function NotFound() {
     </Card>
   );
 }
-
-/** Sections that have a real page; the rest still open the "coming next" card. */
-const BUILT = new Set(["ai", "projects", "calendar", "tasks", "team", "notifications", "settings", "reports", "alarms", "dev", "content", "office"]);
 
 function Routed() {
   return (
@@ -67,6 +50,7 @@ function Routed() {
       <Route path="settings/*" element={<Settings />} />
       <Route path="reports/*" element={<Reports />} />
       <Route path="alarms/*" element={<Alarms />} />
+      <Route path="automations/*" element={<Automations />} />
       <Route path="dev/*" element={<Dev />} />
       <Route path="development/*" element={<Navigate to="/dev" replace />} />
       <Route path="content/*" element={<Studio />} />
@@ -75,9 +59,6 @@ function Routed() {
       <Route path="social/*" element={<Social />} />
       <Route path="creator/*" element={<Creator />} />
       <Route path="activity/*" element={<Activity />} />
-      {SECTIONS.filter((s) => s.path !== "" && !BUILT.has(s.path)).map((s) => (
-        <Route key={s.path} path={`${s.path}/*`} element={<ComingNext path={s.path} />} />
-      ))}
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

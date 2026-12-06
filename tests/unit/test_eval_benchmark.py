@@ -279,6 +279,14 @@ def test_bench_refuses_when_any_model_is_unknown(
     assert "nope" in capsys.readouterr().err and not list(tmp_path.glob("*.json"))
 
 
+def test_models_without_bench_is_a_clear_usage_error(
+    wired: Setup, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert evaluate.dispatch(cli_args(models=[f"{PAID},{FREE}"])) == 2
+    assert "--models is for `eval bench`" in capsys.readouterr().err
+    assert wired.ledger.rows == []
+
+
 def test_compare_many_names_a_missing_label(
     wired: Setup, capsys: pytest.CaptureFixture[str]
 ) -> None:

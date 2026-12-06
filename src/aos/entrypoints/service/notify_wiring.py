@@ -6,14 +6,17 @@ from pathlib import Path
 from uuid import uuid4
 
 from aos.domain.scheduling.trigger import NotificationClass
-from aos.ports.channel import Channel, OutboundMessage
+from aos.ports.channel import ACCOUNT_CHANNEL, Channel, OutboundMessage
 
 
 class TeamNotify:
     """Work asked for in the local interface is shown there, so it is not echoed to his phone.
 
     An approval goes to the phone whatever its origin, because the point is that he can answer
-    it from anywhere. Only an approval message carries ids, and so only it gets buttons.
+    it from anywhere. Only an approval message carries ids, and so only it gets buttons (or, from
+    the assistant's own account, the "reply yes <id>" lines). With `[telegram] sender = "account"`
+    an approval goes from the account first; everything else keeps to the channel it came from,
+    or the bot. A channel that does not deliver hands the message to the next one.
     """
 
     def __init__(self, channels: list[Channel]) -> None:
@@ -43,21 +46,31 @@ class TeamNotify:
         urgent: bool,
         feedback: str = "",
     ) -> None:
-        real = [c for c in self._channels if c.reaches_a_real_person]
-        named = [c for c in self._channels if c.name == origin]
-        for channel in named or real[:1] or self._channels[-1:]:
-            channel.send(
-                OutboundMessage(
-                    dedupe_key=f"team:{uuid4().hex}",
-                    title="",
-                    body=text,
-                    notification_class=NotificationClass.NORMAL,
-                    urgent=urgent,
-                    approvals=ids,
-                    feedback=feedback,
-                )
-            )
+        message = OutboundMessage(
+            dedupe_key=f"team:{uuid4().hex}",
+            title="",
+            body=text,
+            notification_class=NotificationClass.NORMAL,
+            urgent=urgent,
+            approvals=ids,
+            feedback=feedback,
+        )
+        for channel in self._targets(origin):
+            result = channel.send(message)
+            if result is not None and not result.delivered:
+                continue  # the next one takes it
             sender = getattr(channel, "send_file", None)
             for file in files[:4]:
                 if sender is not None:
                     sender(Path(file), "")
+            return
+
+    def _targets(self, origin: str) -> list[Channel]:
+        """Where to try, in order: the channel he used, else the phone, the console last."""
+        account = [c for c in self._channels if c.name == ACCOUNT_CHANNEL]
+        others = [c for c in self._channels if c.name != ACCOUNT_CHANNEL]
+        real = [c for c in others if c.reaches_a_real_person]
+        named = [c for c in self._channels if c.name == origin]
+        if origin == "approval":
+            return [*account, *real, *others[-1:]]
+        return named or [*real[:1], *account, *others[-1:]][:1]

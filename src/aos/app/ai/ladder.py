@@ -8,6 +8,10 @@ a skipped or failed one, is written to the usage ledger.
 When a shared health tracker is given, a model that keeps failing cools down
 and is skipped while a healthier rung exists. An employee is never left with
 nothing: if every rung is cooling, the least recently failed one is tried.
+
+The recorder's budget gate is asked before each paid rung: in free-only mode, or
+with a budget covering the call at its limit, that rung is skipped with the reason,
+so a free rung further down answers. Free models are never stopped.
 """
 
 from __future__ import annotations
@@ -110,6 +114,14 @@ def without_images(messages: list[dict[str, object]]) -> list[dict[str, object]]
         return out
 
     return [{**m, "content": clean(m.get("content"))} for m in messages]
+
+
+def _exhausted(tried: list[str], stopped: list[str]) -> ModelUnavailable:
+    """Why no rung answered: the failures, and any budget or free-only stops."""
+    if not tried:
+        return ModelUnavailable("; ".join(stopped) if stopped else NO_KEY)
+    also = f"; skipped: {'; '.join(stopped)}" if stopped else ""
+    return ModelUnavailable("every model failed: " + "; ".join(tried) + also)
 
 
 def _price_in(rung: Rung) -> float:
@@ -231,7 +243,8 @@ class ModelLadder:
             )
             previous = rung.model.ref
         keys = {rung.model.ref: self._registry.key_of(rung.provider) for rung in rungs}
-        skip = self._cooling(rungs, keys)
+        blocked = self._blocked(rungs, keys)
+        skip = self._cooling(rungs, {r: "" if r in blocked else k for r, k in keys.items()})
         for rung in rungs:
             model = rung.model
             label = model.label or model.model_id
@@ -239,6 +252,11 @@ class ModelLadder:
             key = keys[model.ref]
             if not key:
                 self._note(rung, Outcome.NO_KEY, started, previous, "no key stored")
+                previous = model.ref
+                continue
+            if model.ref in blocked:
+                self._note(rung, Outcome.SKIPPED, started, previous, blocked[model.ref])
+                said.append(f"{label} was skipped ({blocked[model.ref]})")
                 previous = model.ref
                 continue
             if model.ref in skip:
@@ -281,9 +299,20 @@ class ModelLadder:
             if self._health:
                 self._health.answered(model.ref)
             return dataclasses.replace(done, answered_by=label, fell_back_from="; ".join(said))
-        if not tried:
-            raise ModelUnavailable(NO_KEY)
-        raise ModelUnavailable("every model failed: " + "; ".join(tried))
+        raise _exhausted(tried, list(dict.fromkeys(blocked.values())))
+
+    def _blocked(self, rungs: list[Rung], keys: dict[str, str]) -> dict[str, str]:
+        """Ref -> why the budget gate stops it, for each rung that has a key."""
+        gate = self._recorder.budget if self._recorder else None
+        if gate is None:
+            return {}
+        found: dict[str, str] = {}
+        for rung in rungs:
+            if keys[rung.model.ref]:
+                reason = gate.refusal(self._member, rung.model, rung.provider.id)
+                if reason:
+                    found[rung.model.ref] = reason
+        return found
 
     def _cooling(self, rungs: list[Rung], keys: dict[str, str]) -> set[str]:
         """Refs to skip on this call. Never every usable rung: one is always left to try."""
@@ -305,6 +334,12 @@ class ModelLadder:
         tools: list[dict[str, object]] | None,
     ) -> Completion:
         started = self._started()
+        gate = self._recorder.budget if self._recorder else None
+        if gate is not None:
+            known = self._registered(str(getattr(self._fallback, "ref", "")))
+            if reason := gate.refusal(self._member, known):
+                self._record("global", "global", Outcome.SKIPPED, started, error=reason)
+                raise ModelUnavailable(reason)
         try:
             done = run_within(
                 lambda: self._fallback(messages, system, tools or []), DEFAULT_TIMEOUT_S

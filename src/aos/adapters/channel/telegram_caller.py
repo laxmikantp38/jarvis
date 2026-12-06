@@ -250,4 +250,3 @@ def ensure_ffprobe() -> None:
             log.info("using ffprobe from %s", folder)
             return
     log.warning("ffprobe was not found; calls need ffmpeg installed")
-

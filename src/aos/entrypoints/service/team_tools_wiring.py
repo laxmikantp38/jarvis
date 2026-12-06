@@ -8,8 +8,9 @@ from zoneinfo import ZoneInfo
 
 from aos.app.events.bus import EventBus, announcer
 from aos.app.execution.executor import Executor
+from aos.app.notification.call_owner_tool import CallOwner, Ring, status_line
 from aos.app.scheduling.alarms import AlarmService
-from aos.app.scheduling.routine_tools import Day, routine_tools
+from aos.app.scheduling.routine_tools import Day, RoutineAdd, routine_tools
 from aos.app.scheduling.scheduler import Scheduler
 from aos.app.scheduling.waking import Waking
 from aos.app.team import memory_tools
@@ -47,10 +48,22 @@ def routine_tools_for(  # noqa: PLR0913 - the pieces the alarm service needs, ke
     scheduler: Scheduler,
     bus: EventBus,
     executor: Executor,
+    ring: Ring | None = None,
+    speaker: Callable[[], str] = lambda: "",
 ) -> dict[str, Tool]:
-    """The routine tools over the same alarm service, lock and announcements as the Alarms page."""
+    """The routine tools over the same alarm service, lock and announcements as the Alarms page.
+
+    With `ring`, also `telegram.call_owner`: a call now, or later as a one-off routine item.
+    """
     alarms = AlarmService(
         triggers, zone, now, waking=waking, announce=announcer(bus), lock=scheduler.lock
     )
     day = Day(alarms, zone, now, waiting=lambda: len(executor.approvals.pending()))
-    return {tool.name: tool for tool in routine_tools(day)}
+    tools: list[Tool] = routine_tools(day)
+    if ring is not None:
+
+        def status() -> str:
+            return status_line(speaker(), day.waiting() if day.waiting else None)
+
+        tools.append(CallOwner(ring, RoutineAdd(day).invoke, status, speaker, now, zone))
+    return {tool.name: tool for tool in tools}

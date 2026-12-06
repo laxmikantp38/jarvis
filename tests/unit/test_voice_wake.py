@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import math
+import urllib.request
 from array import array
 
+import pytest
+
 from aos.domain.team.members import roster
+from aos.voice_app import transcribe
+from aos.voice_app.transcribe import whisper_language
 from aos.voice_app.wake import (
     BLOCK_SAMPLES,
     CHIEF,
@@ -19,6 +25,7 @@ from aos.voice_app.wake import (
     rms,
     seconds_of,
 )
+from aos.voice_app.wiring import wake_prompt
 
 NAME = "Marvis"  # a stand-in; the real name is configuration
 PEOPLE = [Person(m.key, m.name, m.title) for m in roster(NAME)]
@@ -183,3 +190,45 @@ def test_a_wake_name_equal_to_the_assistant_name_is_ignored() -> None:
     usable, ignored = direct_wakes({NAME.lower(): "producer", "": "qa"}, PEOPLE, NAME)
     assert usable == {}
     assert len(ignored) == 2
+
+
+class _Answer:
+    def __init__(self, body: dict[str, str]) -> None:
+        self.body = json.dumps(body).encode()
+
+    def __enter__(self) -> _Answer:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        return None
+
+    def read(self) -> bytes:
+        return self.body
+
+
+def test_whisper_gets_the_vocabulary_and_language_and_other_languages_are_no_wake(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent: list[bytes] = []
+    answers = [
+        {"text": "¿Qué haces?", "language": "spanish"},
+        {"text": "Hey Mona, kya haal hai", "language": "english"},
+    ]
+
+    def urlopen(request: urllib.request.Request, timeout: float) -> _Answer:
+        sent.append(request.data)  # type: ignore[arg-type]
+        return _Answer(answers.pop(0))
+
+    monkeypatch.setattr(transcribe.urllib.request, "urlopen", urlopen)
+    prompt = wake_prompt(NAME, PEOPLE, {"mona": "assistant"})
+    for word in (f"Hey {NAME}", "Mona", "Dev", "Ananya", "Meera", "Zoya", "GHUMR", "Bazaar"):
+        assert word in prompt
+    assert "Haan" in prompt
+    groq = transcribe.GroqTranscriber("k", prompt=prompt, language=whisper_language("auto"))
+    assert groq.transcribe(tone(0.5, 8000)) == ""
+    assert groq.transcribe(tone(0.5, 8000)) == "Hey Mona, kya haal hai"
+    body = sent[0].decode("latin-1")
+    assert 'name="language"\r\n\r\nen\r\n' in body
+    assert f'name="prompt"\r\n\r\n{prompt}\r\n' in body
+    assert whisper_language("hi") == "hi"
+    assert whisper_language("en") == "en"

@@ -5,16 +5,18 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import math
+import time
 from array import array
 from collections.abc import AsyncIterator, Callable
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from aos.adapters.system.settings import VoiceAppSettings
 from aos.domain.team.members import roster
+from aos.voice_app import audio, tool_calls
 from aos.voice_app import conversation as conversation_module
-from aos.voice_app import tool_calls
 from aos.voice_app.activity import Activity
 from aos.voice_app.audio import EchoGate
 from aos.voice_app.engine import Engine, Parts
@@ -30,8 +32,9 @@ from aos.voice_app.live import (
     TurnComplete,
 )
 from aos.voice_app.look import State
+from aos.voice_app.persona import greeting_turn
 from aos.voice_app.tools import Clock, ServiceDown, Tools
-from aos.voice_app.wake import BLOCK_SAMPLES, SAMPLE_RATE, Person
+from aos.voice_app.wake import BLOCK_SAMPLES, SAMPLE_RATE, Person, Wake
 
 NAME = "Marvis"
 PEOPLE = [Person(m.key, m.name, m.title) for m in roster(NAME)]
@@ -487,3 +490,122 @@ def test_a_direct_wake_name_opens_a_session_with_its_member(
 def test_voices_accept_a_member_key_not_on_the_team_yet() -> None:
     settings = VoiceAppSettings(voices={"chief": "Charon", "assistant": "Despina"})
     assert settings.voices["assistant"] == "Despina"
+
+
+def test_idle_counts_only_the_owners_speech() -> None:
+    engine, connector, _api, _view, _speaker = make()
+
+    async def chatter() -> None:  # server messages keep coming; none is the owner speaking
+        while True:
+            session = connector.sessions[-1]
+            for event in (AudioOut(b"\x01\x00"), SaidText("..."), Resumable("h"), HeardText(" ")):
+                session.push(event)
+            await asyncio.sleep(0.05)
+
+    async def script() -> None:
+        engine.talk("chief")
+        await until(lambda: bool(connector.sessions))
+        pusher = asyncio.create_task(chatter())
+        try:
+            await until(lambda: any("Idle" in line for line in engine.parts.activity.lines()), 3)
+        finally:
+            pusher.cancel()
+
+    asyncio.run(running(engine, script))
+
+
+def test_go_away_while_idle_closes_instead_of_reconnecting() -> None:
+    engine, _connector, _api, _view, _speaker = make()
+    talk = conversation_module.Conversation(engine, Wake("chief", ""))
+    talk.last_activity -= 100
+    with pytest.raises(conversation_module.Quiet):
+        asyncio.run(talk.on_event(GoAway()))
+    talk.last_activity = time.monotonic()
+    with pytest.raises(conversation_module.Reconnect):
+        asyncio.run(talk.on_event(GoAway()))
+
+
+def test_a_wake_name_mid_conversation_is_answered_or_switches_member() -> None:
+    engine, connector, _api, view, _speaker = make(idle_close_s=5.0)
+
+    async def script() -> None:
+        engine.talk("chief")
+        await until(lambda: bool(connector.sessions))
+        first = connector.sessions[0]
+        first.push(HeardText(f"Hey {NAME}"))
+        await until(lambda: len(first.texts) == 2)  # acknowledged in the same session
+        first.push(TurnComplete())
+        first.push(HeardText("Hey Mona,"))
+        await until(lambda: len(connector.sessions) == 2)
+
+    asyncio.run(running(engine, script))
+    assert connector.sessions[0].texts[1] == greeting_turn()
+    assert connector.setups[0].voice == "Charon"
+    assert connector.setups[1].voice == "Despina"
+    assert (State.WAKE, "Mona") in view.states
+
+
+class SlowSpeaker(FakeSpeaker):
+    def __init__(self) -> None:
+        super().__init__()
+        self.ready = False
+
+    def open(self) -> None:
+        time.sleep(0.3)
+        self.ready = True
+        super().open()
+
+
+def test_the_live_connection_starts_while_the_speaker_opens() -> None:
+    speaker = SlowSpeaker()
+    seen: list[bool] = []
+
+    class Watching(FakeConnector):
+        @contextlib.asynccontextmanager
+        async def connect(self, setup: Setup) -> AsyncIterator[FakeSession]:
+            seen.append(speaker.ready)
+            async with super().connect(setup) as session:
+                yield session
+
+    connector = Watching()
+    engine, _connector, _api, _view, _speaker = make(connector=connector)
+    engine.parts.speaker = speaker
+
+    async def script() -> None:
+        engine.talk("chief")
+        await until(lambda: bool(connector.sessions and connector.sessions[0].texts))
+
+    asyncio.run(running(engine, script))
+    assert seen[0] is False  # connecting began before the speaker was open
+    assert speaker.opened == speaker.closed == 1
+    assert any("Output latency 50 ms" in line for line in engine.parts.activity.lines())
+
+
+def test_the_output_latency_is_measured_once_per_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    reads: list[int] = []
+
+    class Stream:
+        def __init__(self, **_kw: Any) -> None:
+            return
+
+        @property
+        def latency(self) -> float:
+            reads.append(1)
+            return 0.12
+
+        def start(self) -> None:
+            return
+
+        def stop(self) -> None:
+            return
+
+        def close(self) -> None:
+            return
+
+    monkeypatch.setattr(audio, "sound_device", lambda: SimpleNamespace(RawOutputStream=Stream))
+    speaker = audio.Speaker()
+    for _ in range(3):
+        speaker.open()
+        speaker.close()
+    assert len(reads) == 1
+    assert speaker.latency_s == pytest.approx(0.12)

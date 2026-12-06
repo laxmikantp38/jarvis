@@ -9,21 +9,30 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy.orm import Session, sessionmaker
+
 from aos.adapters.model.claude import ClaudeProvider
 from aos.adapters.model.nvidia import OpenAICompatibleProvider
 from aos.adapters.model.probe import probe
+from aos.adapters.persistence.sqlite.budget_repository import SqliteBudgetRepository
+from aos.adapters.persistence.sqlite.usage_repository import SqliteUsageRepository
+from aos.adapters.persistence.sqlite.work_repository import SqliteProjectRepository
 from aos.adapters.system.keyring_secrets import KeyringSecretStore
 from aos.adapters.system.settings import Settings
 from aos.app.agent.context import budget_for
+from aos.app.ai.budget import BudgetGate, FreeOnlySwitch
 from aos.app.ai.health import MINUTE, ModelHealthTracker
 from aos.app.ai.ladder import Build, Converser, ModelLadder, Talk
 from aos.app.ai.registry import AiRegistry
 from aos.app.ai.usage import UsageRecorder
 from aos.app.eval.forced import ForcedLadder, ModelTalk
 from aos.app.review.answer_check import Rules, Verifier
+from aos.common import paths
 from aos.common.logging_setup import register_secret
+from aos.domain.ai.budget import Budget, Scope
 from aos.domain.ai.registry import VERIFY_LIST, Kind, ModelEntry, Provider
 from aos.domain.team.members import roster
+from aos.ports.notification import Notifier
 from aos.ports.persistence.ai import AiRepository
 
 log = logging.getLogger(__name__)
@@ -73,6 +82,59 @@ def build_ai_registry(
     except Exception:  # the tables may not exist before the first migration
         log.warning("could not seed the AI registry", exc_info=True)
     return registry
+
+
+def build_usage(
+    settings: Settings,
+    sessions: sessionmaker[Session],
+    registry: AiRegistry,
+    notifier: Notifier,
+    job_scope: Callable[[], tuple[str, str]],
+) -> tuple[SqliteUsageRepository, BudgetGate]:
+    """The usage ledger and the one budget gate that reads it."""
+    return SqliteUsageRepository(sessions), build_budget(
+        settings, sessions, registry, notifier, job_scope
+    )
+
+
+def build_budget(
+    settings: Settings,
+    sessions: sessionmaker[Session],
+    registry: AiRegistry,
+    notifier: Notifier,
+    job_scope: Callable[[], tuple[str, str]],
+) -> BudgetGate:
+    """The one budget gate: limits from the database, free-only from config or the owner."""
+    projects = SqliteProjectRepository(sessions)
+    names = {m.key: m.name for m in roster(settings.agent_name)}
+
+    def name_of(budget: Budget) -> str:
+        key = budget.key
+        match budget.scope:
+            case Scope.GLOBAL:
+                return "All AI use"
+            case Scope.PROVIDER:
+                return next((p.name for p in registry.providers() if p.id == key), key)
+            case Scope.MODEL:
+                return next((m.label for m in registry.models() if m.ref == key), "") or key
+            case Scope.MEMBER:
+                return names.get(key, key)
+            case Scope.WORKSPACE:
+                found = projects.get(key)
+                return found.name if found is not None else key
+
+    switch = FreeOnlySwitch(
+        settings.budget.free_only, paths.state_dir(settings.environment) / "budget.json"
+    )
+    return BudgetGate(
+        SqliteBudgetRepository(sessions),
+        switch,
+        settings.zone,
+        lambda: datetime.now(UTC),
+        notifier=notifier,
+        workspace=lambda: job_scope()[0],
+        name_of=name_of,
+    )
 
 
 def adapter_builder(settings: Settings) -> Build:

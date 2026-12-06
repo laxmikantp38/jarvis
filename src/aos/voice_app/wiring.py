@@ -18,7 +18,7 @@ from aos.voice_app.audio import AudioUnavailable, Microphone, Speaker, play_wav
 from aos.voice_app.engine import Engine, Parts
 from aos.voice_app.live import GeminiConnector
 from aos.voice_app.tools import ServiceApi, Tools
-from aos.voice_app.transcribe import GroqTranscriber
+from aos.voice_app.transcribe import GroqTranscriber, whisper_language
 from aos.voice_app.view import StateView
 from aos.voice_app.wake import Person
 
@@ -26,6 +26,8 @@ log = logging.getLogger(__name__)
 
 GEMINI_KEY = "gemini_api_key"
 GROQ_KEY = "groq_api_key"
+HINGLISH = "Haan, nahi, kya, kaise, karo, batao, bolo, theek hai, acha, yaar."
+"""Common Hinglish words, so Whisper keeps them as heard instead of guessing a language."""
 
 
 @dataclass
@@ -78,6 +80,13 @@ def people_of(settings: Settings) -> tuple[list[Person], dict[str, str]]:
     return [Person(m.key, m.name, m.title) for m in team], {m.key: m.brief for m in team}
 
 
+def wake_prompt(name: str, people: list[Person], wake_names: dict[str, str]) -> str:
+    """Whisper's vocabulary hint: the wake names with "hey", the team, the brands, Hinglish."""
+    first_names = ", ".join(p.name.split()[0] for p in people[1:])
+    direct = "".join(f" Hey {w}." for w in wake_names)
+    return f"Hey {name}. {name} team {first_names}.{direct} GHUMR, Bazaar. {HINGLISH}"
+
+
 def build(settings: Settings, activity: Activity, view: StateView) -> App:
     """The voice's parts; without both keys there is no engine and the view shows why."""
     people, briefs = people_of(settings)
@@ -91,15 +100,17 @@ def build(settings: Settings, activity: Activity, view: StateView) -> App:
             activity.note(mark.WARN, f"Missing key {name}: python run.py --set-secret {name}")
         view.fail(f"Missing key {', '.join(missing)}")
         return app
-    first_names = ", ".join(p.name.split()[0] for p in people[1:])
     name = settings.agent_name
-    direct = "".join(f" {w}." for w in settings.voice_app.wake_names)
     parts = Parts(
         settings=settings.voice_app,
         name=name,
         owner=settings.owner_name,
         people=people,
-        transcriber=GroqTranscriber(groq, prompt=f"{name}. {name} team {first_names}.{direct}"),
+        transcriber=GroqTranscriber(
+            groq,
+            prompt=wake_prompt(name, people, settings.voice_app.wake_names),
+            language=whisper_language(settings.voice_app.language),
+        ),
         connector=GeminiConnector(gemini),
         tools=Tools(ServiceApi(settings.voice_app.api_base)),
         speaker=speaker,

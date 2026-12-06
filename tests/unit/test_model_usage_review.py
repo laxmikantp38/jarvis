@@ -239,9 +239,6 @@ def test_health_merges_repo_data_into_the_matching_model() -> None:
     assert rows[PRIMARY]["failures_last_hour"] == 4
     assert rows[PRIMARY]["last_ok_at"].endswith("Z")
     assert rows[BACKUP]["failures_last_hour"] == 0
-    body = client(busy_world()).get("/api/models").json()
-    got = next(r for r in body["models"] if r["model"] == PRIMARY)
-    assert (got["last_outcome"], got["failures_last_hour"]) == ("timeout", 4)
 
 
 def test_usage_endpoint_names_employees_and_totals() -> None:
@@ -252,18 +249,6 @@ def test_usage_endpoint_names_employees_and_totals() -> None:
     assert (line["calls"], line["input_tokens"], line["output_tokens"]) == (3, 1200, 300)
     assert line["cost_usd"] == 0.5
     assert body["recent"][0]["member_name"] == qa.name
-
-
-def test_api_models_reports_a_ledger_failure_as_503() -> None:
-    class Broken(Ledger):
-        def health(self, now: datetime) -> dict[str, ModelHealth]:
-            raise RuntimeError("db gone")
-
-    runtime = world({})
-    runtime.usage = UsageService(Broken(), runtime.ai, ZoneInfo("UTC"), lambda: NOW)
-    response = client(runtime).get("/api/models")
-    assert response.status_code == 503
-    assert "error" in response.json()
 
 
 def test_a_broken_ledger_leaves_the_registry_open() -> None:

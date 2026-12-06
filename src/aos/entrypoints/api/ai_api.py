@@ -208,7 +208,9 @@ def usage_of(runtime: Runtime) -> dict[str, Any]:
         raise HTTPException(503, "The AI registry is not running.")
     names = {m.key: m.name for m in roster(runtime.settings.agent_name)}
     board = usage.board()
+    budget = getattr(usage, "budget", None)
     return {
+        "month": budget.month_spend() if budget is not None else None,
         "totals": {
             "calls": board.totals.calls,
             "tokens": board.totals.tokens,

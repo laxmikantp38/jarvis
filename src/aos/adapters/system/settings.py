@@ -122,6 +122,10 @@ class TelegramSettings(BaseModel):
     """Messages to the chat per minute; the rest are folded into one digest."""
     voice_messages: bool = True
     """Alarms marked deliver=voice (or a call that cannot ring) go as spoken voice notes."""
+    sender: Literal["account", "bot"] = "account"
+    """Who sends approvals, escalation reminders and important messages: the assistant's own
+    account (from `[telegram_caller]`, replies by id), or the bot. The bot stays the fallback
+    and keeps everything else either way."""
 
     @property
     def usable(self) -> bool:
@@ -142,6 +146,25 @@ class TelegramCallerSettings(BaseModel):
     max_per_day: int = Field(default=30, ge=1)
     ring_seconds: int = Field(default=30, ge=10, le=120)
     retry_after_min: int = Field(default=5, ge=1, le=60)
+
+
+class EscalationSettings(BaseModel):
+    """Important approvals and jobs: reminders, then calls, then it stops."""
+
+    enabled: bool = True
+    reminder_gap_min: int = Field(default=5, ge=1, le=240)
+    reminders: int = Field(default=3, ge=1, le=10)
+    """Including the first, which is the approval card or the job's report itself."""
+    calls: int = Field(default=3, ge=0, le=3)
+    call_gap_min: int = Field(default=5, ge=1, le=240)
+
+
+class BudgetSettings(BaseModel):
+    """Money limits on model calls. The limits themselves are set on the AI Control Center."""
+
+    free_only: bool = False
+    """Only models priced at zero; a model with no price counts as paid. The owner's switch on
+    the Budgets tab, once used, is kept in the state folder and wins over this value."""
 
 
 class ModelSettings(BaseModel):
@@ -318,8 +341,11 @@ class VoiceAppSettings(BaseModel):
     """Kept after playback on top of the measured output latency before the mic is sent again."""
     barge_in: bool = False
     """Whether speaking over the voice interrupts it. Off: the mute button and Esc interrupt."""
-    proactive_audio: bool = True
-    """Let the live model ignore speech that is not addressed to it, where the API offers it."""
+    proactive_audio: bool = False
+    """Let the live model ignore speech that is not addressed to it, where the API offers it.
+    Off by default: it can make the model ignore the owner. Sent only when true."""
+    language: Literal["auto", "en", "hi"] = "auto"
+    """The language the wake check asks Whisper for: auto and en ask for English, hi for Hindi."""
     voices: dict[str, str] = Field(
         default_factory=lambda: {
             "chief": "Charon",
@@ -390,6 +416,8 @@ class Settings(BaseSettings):
     server: ServerSettings = Field(default_factory=ServerSettings)
     telegram: TelegramSettings = Field(default_factory=TelegramSettings)
     telegram_caller: TelegramCallerSettings = Field(default_factory=TelegramCallerSettings)
+    escalation: EscalationSettings = Field(default_factory=EscalationSettings)
+    budget: BudgetSettings = Field(default_factory=BudgetSettings)
     model: ModelSettings = Field(default_factory=ModelSettings)
     access: AccessSettings = Field(default_factory=AccessSettings)
     workspaces: dict[str, WorkspaceSettings] = Field(default_factory=dict)

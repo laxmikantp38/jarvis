@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from aos.adapters.system.settings import VoiceAppSettings
 from aos.app.intake.activity import command_received, logged_channel
 from aos.voice_app.live import (
     AudioOut,
@@ -77,7 +78,7 @@ def test_only_resumable_handles_are_kept() -> None:
 
 
 def test_config_has_audio_voice_tools_transcription_and_resumption() -> None:
-    setup = Setup("models/m", "PERSONA", "Leda", TOOLS, handle="h1")
+    setup = Setup("models/m", "PERSONA", "Leda", TOOLS, handle="h1", proactive=True)
     config = config_of(setup)
     assert config.response_modalities[0].value == "AUDIO"
     voice = config.speech_config.voice_config.prebuilt_voice_config.voice_name
@@ -101,6 +102,13 @@ def test_optional_settings_can_be_left_out() -> None:
     assert config.proactivity is None
     assert config.context_window_compression is None
     assert config.session_resumption.handle is None
+
+
+def test_proactive_audio_is_off_by_default_and_only_sent_when_on() -> None:
+    assert VoiceAppSettings().proactive_audio is False
+    config = config_of(Setup("models/m", "P", "Puck", TOOLS))
+    assert config.proactivity is None
+    assert config.context_window_compression is not None
 
 
 def test_unknown_voices_fall_back() -> None:

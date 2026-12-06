@@ -242,4 +242,13 @@ body {
 .screen-glow-flash { animation: screen-glow-flash 600ms ease-out 1; }
 .voice-mic { transition: color 250ms ease, border-color 250ms ease, background-color 250ms ease, box-shadow 250ms ease; }
 .fx-core { transition: filter 250ms ease; }
+.fx-core-tint {
+  opacity: 0; background-color: var(--voice-colour); mix-blend-mode: color;
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 55%, transparent 100%); mask-image: radial-gradient(circle closest-side, #000 55%, transparent 100%);
+  transition: opacity 250ms ease, background-color 250ms ease;
+}
+.fx-core-tint[data-voice="speaking"] { opacity: calc(.55 + var(--voice-level, 0) * .4); }
+.fx-core-tint[data-voice="thinking"], .fx-core-tint[data-voice="muted"] { opacity: .55; }
+@keyframes fx-core-think { 0%,100% { opacity: .3; } 50% { opacity: .65; } }
+[data-motion="on"] .fx-core-tint[data-voice="thinking"] { animation: fx-core-think 2.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .screen-glow-flash { animation: none; } }

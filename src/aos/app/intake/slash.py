@@ -8,6 +8,7 @@ existing intake command or a read; nothing here is new behaviour.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
@@ -176,14 +177,21 @@ def answer(name: str, reads: dict[str, Callable[[], str]]) -> str:
 _BARE_ANSWERS = {"approve", "yes", "deny", "refuse", "no"}
 _ID_ANSWERS = {"approve", "deny", "changes"}
 _PHRASES = {"go ahead": "approve", "decline": "deny"}
+_REPLY_ANSWERS = {"yes", "no"}
+_APPROVAL_ID = re.compile(r"[0-9a-f]{8}")
+CHANGES_NOTE = re.compile(r"changes\s+([0-9a-f]{8})\s*:\s*(\S.*)", re.IGNORECASE | re.DOTALL)
+"""`changes <id>: what to change` in one message: how a reply to the account asks for changes."""
 
 
 def decision(text: str) -> str:
     """The message as a decision, or empty when it is anything else (so it is the note).
 
-    A decision is exactly one answer word (case and trailing punctuation ignored), or
-    `approve|deny|changes <id>`, which is what a button tap sends.
+    A decision is exactly one answer word (case and trailing punctuation ignored),
+    `approve|deny|changes <id>`, which is what a button tap sends, `yes|no <id>` or
+    `changes <id>: what to change`, which is how a reply without buttons answers.
     """
+    if CHANGES_NOTE.fullmatch(text.strip()):
+        return text.strip()
     plain = text.strip().rstrip(".!?, ").lower()
     plain = _PHRASES.get(plain, plain)
     parts = plain.split()
@@ -191,7 +199,22 @@ def decision(text: str) -> str:
         return parts[0]
     if len(parts) == 2 and parts[0] in _ID_ANSWERS:  # noqa: PLR2004 - verb and id
         return plain
+    if len(parts) == 2 and parts[0] in _REPLY_ANSWERS and _APPROVAL_ID.fullmatch(parts[1]):  # noqa: PLR2004
+        return plain
     return ""
+
+
+def changes_with_note(
+    execution: ExecutionCommands, team: Team | None, raw: str, channel: str
+) -> str:
+    """`changes <id>: what to change`, all at once: refused and sent back with the note."""
+    found = CHANGES_NOTE.fullmatch(raw.strip())
+    if found is None:
+        return "Say: changes <id>: what to change."
+    reference = found[1].lower()
+    if team is None or team.job_waiting_on(reference) is None:
+        return "Nothing is waiting on that."
+    return send_changes(execution, team, reference, found[2].strip(), channel)
 
 
 HELP = (

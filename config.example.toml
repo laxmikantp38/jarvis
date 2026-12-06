@@ -70,6 +70,11 @@ max_per_minute = 20
 # Alarms marked "voice" arrive as voice notes in the speaker's voice (his assistant for the
 # routine), with the text as the caption. Off: they arrive as text.
 voice_messages = true
+# Who sends approvals, escalation reminders and important messages: "account" (the assistant's
+# own Telegram account from [telegram_caller]; no buttons, you reply "yes <id>", "no <id>" or
+# "changes <id>: ...") or "bot". The bot stays the fallback when the account is not set up or a
+# send fails, and keeps every other message.
+sender = "account"
 
 [telegram_caller]
 # Real Telegram calls for reminders marked "call", from the assistant's own Telegram account
@@ -84,6 +89,25 @@ max_per_hour = 6
 max_per_day = 30
 ring_seconds = 30       # unanswered after this: a voice note, and one more try later
 retry_after_min = 5
+
+[escalation]
+# Important things that wait on you: approvals (L2 and up) and jobs flagged important.
+# Reminder 1 is the card or report itself, then a message, then a voice note, a gap apart;
+# then a call (from [telegram_caller]; a voice note when it cannot ring) every call_gap_min,
+# at most `calls` times. It stops when you act on it, reply to a reminder or answer a call.
+# Quiet hours: only critical items remind or ring; the rest wait until they end.
+enabled = true
+reminder_gap_min = 5
+reminders = 3
+calls = 3               # never more than 3
+call_gap_min = 5
+
+[budget]
+# Monthly money limits (global, provider, model, employee, workspace) are set on the
+# AI Control Center's Budgets tab. A paid model whose budget is reached is skipped and the
+# next free model answers. free_only = true uses only models priced 0; a model with no
+# price counts as paid. Once flipped on the Budgets tab, that switch wins over this value.
+free_only = false
 
 [model]
 # The hosted model behind every agent. Effort trades depth for speed and cost.
@@ -243,7 +267,8 @@ vad_threshold = 500        # mic loudness (16-bit RMS) that counts as speech for
 barge_threshold = 2500     # loudness that counts as really speaking over the echo tail
 echo_tail_s = 0.25         # kept after playback, on top of the measured output latency
 barge_in = false           # true: speaking over the voice interrupts it (else mute or Esc)
-proactive_audio = true     # let the live model ignore speech not addressed to it
+proactive_audio = false    # true: the live model may ignore speech it thinks is not for it
+language = "auto"          # wake check language: "auto" or "en" (English), "hi" (Hindi)
 wake_extra_aliases = []    # other spellings the transcript may give the wake word
 wake_names = { mona = "assistant" }   # direct wake names -> member key;
                            # a member key not on the team yet is ignored, with a log line

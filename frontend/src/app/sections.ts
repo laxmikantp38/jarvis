@@ -95,6 +95,7 @@ export const MODULE_NAV: Section[] = [
   { path: "social", label: "Business Social Media", icon: "M4 5h16v10H9l-5 4zM8 9h8M8 12h5", coming: "" },
   { path: "creator", label: "Personal Creator Studio", icon: "M4 7h11v10H4zM15 10l5-3v10l-5-3z", coming: "" },
   { path: "activity", label: "Activity Log", icon: "M3 12h4l3-8 4 16 3-8h4", coming: "" },
+  { path: "automations", label: "Automations", icon: "M4 4h16v16H4zM8 9l3 3-3 3M13 15h3", coming: "" },
 ];
 /** Any workspace page, for the breadcrumb; the Shell swaps in the workspace's own name. */
 export const WORKSPACE_PAGE: Section = { path: "w/:key", label: "Workspace", icon: SPACE_ICON, coming: "" };
@@ -121,6 +122,7 @@ const SUBTITLES: Record<string, string> = {
   reports: "Business performance, team productivity and AI usage",
   ai: "Models, health, fallbacks and cost",
   alarms: "Alarms that keep going until you answer",
+  automations: "Scheduled jobs for your team, with every run",
   notifications: "Everything that reached you",
   settings: "Configuration, connections and preferences",
   approvals: "Waiting on you",

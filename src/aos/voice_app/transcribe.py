@@ -20,6 +20,8 @@ ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions"
 MODEL = "whisper-large-v3-turbo"
 USER_AGENT = "aos-voice/1.0"
 TIMEOUT_S = 10.0
+SPOKEN = frozenset({"english", "hindi", "en", "hi"})
+"""Detected languages a wake can be in; any other transcript is treated as no wake."""
 
 
 class TranscribeError(RuntimeError):
@@ -55,16 +57,26 @@ def multipart(fields: dict[str, str], audio: bytes) -> tuple[bytes, str]:
     return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
 
+def whisper_language(setting: str) -> str:
+    """The voice language setting as Whisper's code: hi for Hindi, en for auto and English."""
+    return "hi" if setting.lower().startswith("hi") else "en"
+
+
 class GroqTranscriber:
-    def __init__(self, key: str, prompt: str = "", endpoint: str = ENDPOINT) -> None:
+    def __init__(
+        self, key: str, prompt: str = "", endpoint: str = ENDPOINT, language: str = ""
+    ) -> None:
         self._key = key
         self._prompt = prompt
         self._endpoint = endpoint
+        self._language = language
 
     def transcribe(self, pcm: bytes) -> str:
-        fields = {"model": MODEL, "response_format": "json", "temperature": "0"}
+        fields = {"model": MODEL, "response_format": "verbose_json", "temperature": "0"}
         if self._prompt:
             fields["prompt"] = self._prompt  # names the wake word, so Whisper spells it right
+        if self._language:
+            fields["language"] = self._language
         body, content_type = multipart(fields, wav_bytes(pcm))
         request = urllib.request.Request(  # noqa: S310 - a fixed https endpoint
             self._endpoint,
@@ -85,4 +97,9 @@ class GroqTranscriber:
             raise TranscribeError("transcription service unreachable") from failure
         except json.JSONDecodeError as failure:
             raise TranscribeError("transcription answer unreadable") from failure
-        return str(answer.get("text", "")).strip() if isinstance(answer, dict) else ""
+        if not isinstance(answer, dict):
+            return ""
+        detected = str(answer.get("language") or "").lower()
+        if detected and detected not in SPOKEN:
+            return ""  # e.g. Spanish: neither English nor Hindi, so no wake
+        return str(answer.get("text", "")).strip()

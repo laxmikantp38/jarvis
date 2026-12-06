@@ -48,7 +48,7 @@ function Mark({ size = 44 }: { size?: number }) {
 
 /** Sidebar order from designs 07 and 08; "Workspaces" is a group between Virtual Office and Projects. */
 const NAV_BEFORE = ["", "office"];
-const NAV_AFTER = ["projects", "team", "tasks", "social", "creator", "content", "calendar", "dev", "reports", "activity", "ai", "alarms", "notifications", "settings"];
+const NAV_AFTER = ["projects", "team", "tasks", "social", "creator", "content", "calendar", "dev", "reports", "activity", "ai", "alarms", "automations", "notifications", "settings"];
 /** The workspace tile colours of design 07. */
 const TILE: Record<string, string> = { ghumr: "#E8445A", bazaar: "#F58A1F", railzy: "#19B5C8", etu: "#8A5CF6" };
 const NAV_LABEL: Record<string, string> = { office: "Virtual Office (3D)", team: "AI Team" };

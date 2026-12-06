@@ -306,7 +306,6 @@ class TestTheOldOfficeIsGone:
     def test_the_apis_the_new_app_uses_still_answer(self) -> None:
         web = client(Runtime(Repo()))
 
-        assert web.get("/api/state").status_code != 404
         assert web.get("/api/talk").status_code != 404
         assert web.get("/api/overview").status_code == 200
         # A route that exists refuses a bad verb or an unknown job, it is never a missing route.

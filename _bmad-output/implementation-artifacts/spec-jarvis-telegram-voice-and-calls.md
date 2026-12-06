@@ -2,7 +2,7 @@
 title: 'Jarvis: spoken Telegram voice messages on schedule, and real Telegram calls for reminders from Jarvis''s own account'
 type: 'feature'
 created: '2026-12-06'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '1a3a235ca5df25e7bda421449ca956cb3e4eb621'
 route: 'dispatch'
 review_loop_iteration: 0

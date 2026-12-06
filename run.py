@@ -224,8 +224,6 @@ def report_config_drift() -> bool:
     if not CONFIG.exists() or not CONFIG_EXAMPLE.exists():
         return False
 
-    import tomllib
-
     current = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
     shipped = tomllib.loads(CONFIG_EXAMPLE.read_text(encoding="utf-8"))
     missing = sorted(set(shipped) - set(current))
@@ -436,7 +434,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--install-autostart", action="store_true", help="start hidden at every login"
     )
     parser.add_argument("--remove-autostart", action="store_true", help="stop starting at login")
-    parser.add_argument("operator_command", nargs=argparse.REMAINDER, help="eval|telegram-login|app")
+    parser.add_argument(
+        "operator_command", nargs=argparse.REMAINDER, help="eval|say|telegram-login|app"
+    )
     return parser
 
 
@@ -490,7 +490,7 @@ def main() -> int:
     for flag, command in flags.items():
         if getattr(args, flag):
             return start(environment, CLI, [command])
-    if args.operator_command[:1] in (["eval"], ["telegram-login"]):
+    if args.operator_command[:1] in (["eval"], ["say"], ["telegram-login"]):
         return start(environment, CLI, args.operator_command)
     return start(environment, SERVICE, [])
 

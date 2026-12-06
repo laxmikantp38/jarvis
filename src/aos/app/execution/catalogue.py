@@ -11,8 +11,11 @@ relaxed by configuration; the destructive tier stays local-UI only.
 
 from __future__ import annotations
 
+from aos.app.execution.automation_specs import SPECS as AUTOMATION
 from aos.app.execution.desktop_specs import DESKTOP
 from aos.app.execution.routine_specs import ROUTINE
+from aos.app.notification.call_owner_tool import SPECS as CALL_OWNER
+from aos.app.notification.important_tool import SPECS as ESCALATION
 from aos.domain.execution.permission import Level
 from aos.domain.execution.registry import Registry, ToolSpec
 
@@ -485,6 +488,6 @@ _TEAM = (
 def build_registry(*, trusted_shell: bool = False, auto_publish: bool = False) -> Registry:
     registry = Registry()
     families = (*_FILES, *_SITES, *_REPOS, *_machine(trusted_shell), *_marketing(auto_publish))
-    for spec in (*families, *_TEAM, *ROUTINE, *DESKTOP):
+    for spec in (*families, *_TEAM, *ESCALATION, *CALL_OWNER, *ROUTINE, *AUTOMATION, *DESKTOP):
         registry.register(spec)
     return registry

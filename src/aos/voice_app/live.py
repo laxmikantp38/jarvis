@@ -95,7 +95,8 @@ class Setup:
     handle: str = ""
     optional: bool = True
     """Proactive audio and context compression; dropped on a retry when the server refuses."""
-    proactive: bool = True
+    proactive: bool = False
+    """Off by default: proactive audio can make the model ignore the owner."""
 
 
 def voice_or_default(wanted: str, default: str = DEFAULT_VOICE) -> str:

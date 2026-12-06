@@ -160,7 +160,7 @@ class Executor:
     def decide(self, request_id: str, *, granted: bool, via: Channel) -> Request:
         request = self.approvals.get(request_id)
         if request is None:
-            msg = f"{request_id} is not a request I am waiting on"
+            msg = f"No approval {request_id} is waiting."
             raise ApprovalError(msg)
         now = self.now()
         decided = request.grant(now, via) if granted else request.refuse(now, via)

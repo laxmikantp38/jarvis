@@ -300,6 +300,9 @@ def dispatch(args: argparse.Namespace) -> int:
     words = list(args.compare)
     if not words and not args.models:
         return run_eval(args)
+    if not words:
+        print("  --models is for `eval bench`; use --model for one model", file=sys.stderr)
+        return 2
     if words[0] == "compare" and len(words) == 3:  # noqa: PLR2004
         args.a, args.b = words[1], words[2]
         return run_compare(args)

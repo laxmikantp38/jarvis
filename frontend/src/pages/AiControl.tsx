@@ -7,6 +7,7 @@ import { useLive } from "../lib/live";
 import { useResource } from "../lib/resource";
 import type { AiRegistry, AiUsage } from "../lib/types";
 import { AgentModels } from "./ai/AgentModels";
+import { Budgets } from "./ai/Budgets";
 import { Feedback } from "./ai/Feedback";
 import { Models } from "./ai/Models";
 import { Providers } from "./ai/Providers";
@@ -21,6 +22,7 @@ const TABS = [
   ["models", "Model Routing"],
   ["agents", "Agent Config"],
   ["usage", "Usage & Cost"],
+  ["budgets", "Budgets"],
   ["feedback", "Feedback"],
   ["providers", "Keys & Providers"],
   ["health", "Health"],
@@ -75,6 +77,7 @@ export function AiControl() {
       {reg && tab === "agents" && <AgentModels reg={reg} done={done} />}
       {tab === "voice" && <Voice done={done} />}
       {tab === "feedback" && <Feedback />}
+      {tab === "budgets" && <Budgets done={done} />}
       {tab === "evals" && <Evaluations zone={overview?.zone ?? "UTC"} />}
       {tab === "capabilities" && <Capabilities zone={overview?.zone ?? "UTC"} done={done} />}
       {wantsUsage && usage.data && tab === "usage" && <Usage usage={usage.data} zone={overview?.zone ?? "UTC"} />}

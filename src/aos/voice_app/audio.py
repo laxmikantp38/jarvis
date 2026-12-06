@@ -120,6 +120,8 @@ class Speaker:
         self.level = 0.0
         """Loudness of the chunk playing now, for the screen's speaking pulse."""
         self.latency_s = 0.0
+        self._measured = False
+        """The output latency is measured on the first open only, then kept for the process."""
         self._ended_at = 0.0
         self._was_playing = False
 
@@ -138,7 +140,9 @@ class Speaker:
             stream.start()
         except Exception as failure:
             raise AudioUnavailable(f"The speaker could not be opened ({failure}).") from failure
-        self.latency_s = float(stream.latency or 0.0)
+        if not self._measured:
+            self.latency_s = float(stream.latency or 0.0)
+            self._measured = True
         self._stream = stream
 
     def _fill(self, out: Any, frames: int, _time: Any, _status: Any) -> None:

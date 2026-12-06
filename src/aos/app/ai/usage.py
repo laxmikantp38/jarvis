@@ -7,7 +7,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from aos.app.ai.registry import AiRegistry
@@ -17,13 +17,19 @@ from aos.domain.ai.usage import MAX_ERROR, Attempt, Outcome, Totals, UsageLine, 
 from aos.ports.model import Completion
 from aos.ports.persistence.usage import UsageRepository
 
+if TYPE_CHECKING:
+    from aos.app.ai.budget import BudgetGate
+
 log = logging.getLogger(__name__)
 
 RECENT = 20
 
 
 class UsageRecorder:
-    """Turns one finished attempt into a ledger row. Never raises into a turn."""
+    """Turns one finished attempt into a ledger row. Never raises into a turn.
+
+    It also carries the budget gate, since every ladder (work, eval, checks) shares it.
+    """
 
     def __init__(
         self,
@@ -31,11 +37,13 @@ class UsageRecorder:
         job: Callable[[], str],
         now: Callable[[], datetime],
         clock: Callable[[], float] = time.monotonic,
+        budget: BudgetGate | None = None,
     ) -> None:
         self._repo = repo
         self._job = job
         self._now = now
         self.clock = clock
+        self.budget = budget
 
     def recent_attempts(self, since: datetime) -> list[Attempt]:
         """Ledger rows since `since`, for seeding the health tracker at start."""
@@ -101,11 +109,14 @@ class UsageService:
         registry: AiRegistry,
         zone: ZoneInfo,
         now: Callable[[], datetime],
+        budget: BudgetGate | None = None,
     ) -> None:
         self._repo = repo
         self._registry = registry
         self._zone = zone
         self._now = now
+        self.budget = budget
+        """The month's spend per scope and the owner's limits, for the usage page."""
 
     def since(self) -> datetime:
         """Local midnight, as a moment."""

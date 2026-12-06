@@ -15,11 +15,14 @@ from aos.entrypoints.api.activity_api import register_activity_api
 from aos.entrypoints.api.ai_api import register_ai_api
 from aos.entrypoints.api.alarms_api import register_alarms_api
 from aos.entrypoints.api.approvals_api import register_approvals
+from aos.entrypoints.api.automations_api import register_automations_api
+from aos.entrypoints.api.budget_api import register_budget_api
 from aos.entrypoints.api.calendar_api import register_calendar_api
 from aos.entrypoints.api.command_api import register_command_api
 from aos.entrypoints.api.conversation_live import register_conversation_live
 from aos.entrypoints.api.creator_api import register_creator_api
 from aos.entrypoints.api.dev_api import register_dev_api
+from aos.entrypoints.api.escalation_api import register_escalation_api
 from aos.entrypoints.api.eval_api import register_eval_api
 from aos.entrypoints.api.event_pages import register_events
 from aos.entrypoints.api.feedback_api import register_feedback_api
@@ -53,7 +56,9 @@ def create_app(runtime: Runtime) -> FastAPI:
     register_events(app, runtime)
     register_overview(app, runtime)
     register_approvals(app, runtime)
+    register_escalation_api(app, runtime)
     register_ai_api(app, runtime)
+    register_budget_api(app, runtime)
     register_voice_live_api(app, runtime)  # before /api/voice/... of the media routes
     register_media_api(app, runtime)
     register_workspace_api(app, runtime)
@@ -69,6 +74,7 @@ def create_app(runtime: Runtime) -> FastAPI:
     register_notifications_api(app, runtime)
     register_settings_api(app, runtime)
     register_alarms_api(app, runtime)
+    register_automations_api(app, runtime)
     register_reports_api(app, runtime)
     register_feedback_api(app, runtime)
     register_activity_api(app, runtime)

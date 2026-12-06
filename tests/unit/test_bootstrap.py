@@ -34,6 +34,17 @@ def test_config_scaffolding_never_overwrites(tmp_path: Path, monkeypatch) -> Non
     assert existing.read_text(encoding="utf-8") == "agent_name = 'Mine'"
 
 
+def test_say_goes_to_the_cli_not_the_service(monkeypatch) -> None:
+    boot = _load_bootstrap()
+    started: list[tuple[str, list[str]]] = []
+    monkeypatch.setattr(boot, "setup", lambda environment: None)
+    monkeypatch.setattr(boot, "start", lambda env, module, extra: started.append((module, extra)))
+    monkeypatch.setattr(sys, "argv", ["run.py", "say", "hello", "there"])
+
+    boot.main()
+    assert started == [(boot.CLI, ["say", "hello", "there"])]
+
+
 def test_directory_creation_is_idempotent(tmp_path: Path, monkeypatch) -> None:
     boot = _load_bootstrap()
     monkeypatch.setattr(boot, "ROOT", tmp_path)

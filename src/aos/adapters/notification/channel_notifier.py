@@ -21,13 +21,16 @@ from aos.ports.channel import Channel, OutboundMessage
 from aos.ports.notification import NotificationRequest
 
 if TYPE_CHECKING:
-    from aos.adapters.notification.voice_delivery import CallDesk, VoiceCourier
+    from aos.adapters.notification.voice_delivery import Answer, CallDesk, VoiceCourier
 
 log = logging.getLogger(__name__)
 
 SWITCHED_OFF_CAP = 20
 """How many held messages go out one by one when switched on; the rest become one line."""
 SUMMARY_NAMES = 30
+FROM_ACCOUNT = frozenset({NotificationClass.IMPORTANT, NotificationClass.CRITICAL})
+"""What goes from the assistant's own account when there is one: important and critical
+messages, which include every escalation reminder. The rest stay with the bot."""
 
 
 @dataclass
@@ -73,6 +76,7 @@ class ChannelNotifier:
         switched_off: Callable[[NotificationRequest], bool] | None = None,
         voice: VoiceCourier | None = None,
         calls: CallDesk | None = None,
+        account: Channel | None = None,
     ) -> None:
         if not channels:
             msg = "a notifier with no channel would deliver nothing, silently"
@@ -88,6 +92,8 @@ class ChannelNotifier:
         """Says a voice or call reminder as a voice note; None sends such reminders as text."""
         self._calls = calls
         """Rings him for a call reminder; None makes every call a voice note."""
+        self._account = account
+        """`[telegram] sender = "account"`: important messages go from it, the bot behind it."""
         self._zone = zone
         self._now = now
         self._delivered: set[str] = set()
@@ -221,6 +227,33 @@ class ChannelNotifier:
     def pending(self) -> int:
         return len(self._held) + len(self._batched) + len(self._off_held)
 
+    # --- sent now, by a caller that already applied the rules -------------
+
+    def send_now(self, request: NotificationRequest) -> None:
+        """Out now, past the policy: for a caller (an escalation) that has checked the rules."""
+        self._deliver(request)
+
+    def call_now(self, request: NotificationRequest, words: str, on_result: Answer) -> bool:
+        """One call, no retry, saying `words`; False when there is no call desk at all."""
+        if self._calls is None:
+            return False
+        self._calls.ring_once(
+            self._message(request),
+            self._route(request),
+            lambda: self._call_blocked(request),
+            words,
+            on_result,
+        )
+        return True
+
+    def blocked_now(self, request: NotificationRequest) -> str:
+        """Why it may not interrupt him now (switched off, quiet hours, a mode); empty: it may."""
+        return self._call_blocked(request)
+
+    def call_refusal(self) -> str:
+        """Why a call would not ring now (not set up, over the limits); empty when it would."""
+        return "calls are not set up" if self._calls is None else self._calls.refusal()
+
     # --- delivery --------------------------------------------------------
 
     def _hold(self, request: NotificationRequest, now: datetime, reason: str) -> None:
@@ -244,8 +277,8 @@ class ChannelNotifier:
             return ""
         return self._workspace_name(request.project_key)
 
-    def _deliver(self, request: NotificationRequest) -> None:
-        message = OutboundMessage(
+    def _message(self, request: NotificationRequest) -> OutboundMessage:
+        return OutboundMessage(
             dedupe_key=request.dedupe_key,
             title=request.title,
             body=request.body,
@@ -255,10 +288,19 @@ class ChannelNotifier:
             voice=request.voice,
             speaker=request.speaker,
         )
+
+    def _route(self, request: NotificationRequest) -> list[Channel]:
+        """The channels to try, in order: the account first for what is important."""
+        if self._account is not None and request.notification_class in FROM_ACCOUNT:
+            return [self._account, *self._channels]
+        return self._channels
+
+    def _deliver(self, request: NotificationRequest) -> None:
+        message = self._message(request)
         if self._spoken(request, message):
             self._counted(request, "voice")
             return
-        for channel in self._channels:
+        for channel in self._route(request):
             result = channel.send(message)
             if result.delivered:
                 self._counted(request, result.channel)
@@ -283,11 +325,12 @@ class ChannelNotifier:
 
     def _spoken(self, request: NotificationRequest, message: OutboundMessage) -> bool:
         """A call or voice note handed to its own path (which runs off this thread)."""
+        channels = self._route(request)
         if request.deliver is Delivery.CALL and self._calls is not None:
-            self._calls.place(message, self._channels, lambda: self._call_blocked(request))
+            self._calls.place(message, channels, lambda: self._call_blocked(request))
             return True
         if request.deliver is not Delivery.TEXT and self._voice is not None:
-            return self._voice.deliver(message, self._channels)
+            return self._voice.deliver(message, channels)
         return False
 
     def _call_blocked(self, request: NotificationRequest) -> str:

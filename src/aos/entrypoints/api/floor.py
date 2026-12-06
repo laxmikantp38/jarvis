@@ -1,4 +1,4 @@
-"""The team's live endpoints: the state, the conversation and holding or approving work.
+"""The team's live endpoints: the conversation and holding or approving work.
 
 The page itself is the single-page app; this module only serves its JSON.
 """
@@ -6,7 +6,6 @@ The page itself is the single-page app; this module only serves its JSON.
 from __future__ import annotations
 
 import json
-import logging
 import re
 from datetime import datetime
 from pathlib import Path
@@ -16,23 +15,18 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi import Request as HttpRequest
 from fastapi.responses import FileResponse, JSONResponse
 
-from aos.app.marketing.destinations import as_owner, sync_connected
+from aos.app.marketing.destinations import as_owner
 from aos.app.system.power import OFF_LINE
-from aos.app.team.casting import Casting
 from aos.app.team.team import TeamError
 from aos.domain.execution.action import Action, Result
 from aos.domain.execution.approval import Channel
 from aos.domain.marketing.asset import AssetStatus
 from aos.domain.team.chat_brief import brief_of
-from aos.entrypoints.api.approvals_api import decide_approval
-from aos.entrypoints.api.floor_state import state_of
 from aos.entrypoints.api.guard import local_host, local_only, same_origin
-from aos.entrypoints.service.team_wiring import refresh
 
 if TYPE_CHECKING:
     from aos.entrypoints.service.wiring import Runtime
 
-log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
 PERSON = re.compile(r"[a-z]+-(idle|working|thinking|waiting|blocked)\.png")
 CACHE_A_DAY = {"Cache-Control": "public, max-age=86400"}
@@ -40,8 +34,6 @@ JOB_VERBS = ("pause", "resume", "cancel", "retry")
 
 
 def register_floor(app: FastAPI, runtime: Runtime) -> None:  # noqa: PLR0915 - one handler per endpoint
-    casting = Casting(folder=STATIC / "people")
-
     @app.get("/static/people/{name}")
     def people(name: str) -> FileResponse:
         # Only the cast, by exact shape: nothing else in the folder is served.
@@ -51,23 +43,6 @@ def register_floor(app: FastAPI, runtime: Runtime) -> None:  # noqa: PLR0915 - o
         if not target.is_file():
             raise HTTPException(404)
         return FileResponse(target, media_type="image/png", headers=CACHE_A_DAY)
-
-    @app.get("/api/state")
-    def state(member: str = "chief") -> JSONResponse:
-        body = state_of(runtime, member)
-        body["photos"] = casting.photos()
-        return JSONResponse(body)
-
-    @app.get("/api/models")
-    def models() -> JSONResponse:
-        usage = getattr(runtime, "usage", None)
-        if usage is None:
-            raise HTTPException(503, "the AI registry is not running")
-        try:
-            return JSONResponse({"models": usage.health()})
-        except Exception as failure:
-            log.warning("model health failed", exc_info=True)
-            return JSONResponse({"error": type(failure).__name__}, status_code=503)
 
     @app.get("/api/talk")
     def conversation(member: str = "chief") -> JSONResponse:
@@ -181,20 +156,6 @@ def register_floor(app: FastAPI, runtime: Runtime) -> None:  # noqa: PLR0915 - o
     # Granting here counts as the local screen (L3 allowed), so a change from any
     # other origin must be refused - the same guard as /api/approvals.
     guarded = [Depends(local_only(runtime))]
-
-    @app.post("/api/approve/{request_id}", dependencies=guarded)
-    def approve(request_id: str) -> JSONResponse:
-        return JSONResponse(decide_approval(runtime, request_id, granted=True))
-
-    @app.post("/api/deny/{request_id}", dependencies=guarded)
-    def deny(request_id: str) -> JSONResponse:
-        return JSONResponse(decide_approval(runtime, request_id, granted=False))
-
-    @app.post("/api/reload")
-    def reload() -> JSONResponse:
-        said = refresh(runtime.studio, runtime.settings)
-        sync_connected(runtime.social_accounts, runtime.projects, runtime.studio.publishers)
-        return JSONResponse({"message": said})
 
     @app.post("/api/marketing/run")
     def run_marketing() -> JSONResponse:

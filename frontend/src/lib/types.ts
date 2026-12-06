@@ -257,6 +257,46 @@ export interface AiUsage {
   by_model: UsageLine[];
   recent: AiAttempt[];
   health: ModelHealth[];
+  /** Month to date per scope; null when budgets are not set up. */
+  month?: MonthSpend | null;
+}
+
+export type BudgetScope = "global" | "provider" | "model" | "member" | "workspace";
+
+export interface SpendLine { key: string; spent_usd: number; eval_usd: number }
+
+export interface MonthSpend {
+  month: string;
+  spent_usd: number;
+  eval_usd: number;
+  by_provider: SpendLine[];
+  by_model: SpendLine[];
+  by_member: SpendLine[];
+  by_workspace: SpendLine[];
+}
+
+export interface BudgetLine {
+  id: number;
+  scope: BudgetScope;
+  key: string;
+  name: string;
+  limit_usd: number;
+  alert_pct: number;
+  spent_usd: number;
+  eval_usd: number;
+  pct: number;
+  state: "ok" | "alert" | "reached";
+}
+
+export interface BudgetChoice { key: string; name: string; pricing?: string }
+
+export interface AiBudgets {
+  available: boolean;
+  free_only: boolean;
+  month?: string;
+  budgets: BudgetLine[];
+  spend?: MonthSpend;
+  choices: Partial<Record<BudgetScope, BudgetChoice[]>>;
 }
 
 export interface ActionRecord {

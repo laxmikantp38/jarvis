@@ -29,11 +29,6 @@ class Level(IntEnum):
         return self >= Level.APPROVAL
 
     @property
-    def may_be_granted_in_advance(self) -> bool:
-        """L3 cannot be pre-authorised, by any standing rule (FR-38)."""
-        return self is not Level.HIGH_RISK
-
-    @property
     def local_ui_only(self) -> bool:
         """A compromised chat channel must not be able to authorise this.
 

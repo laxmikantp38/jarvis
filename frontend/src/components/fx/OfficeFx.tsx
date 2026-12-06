@@ -263,7 +263,7 @@ export function OfficeFx({ members, door, meeting = null, signal = null, owner =
   const here = order.filter((k) => people.some((m) => m.key === k));
   const turn = useTurn(Boolean(meeting), here);
   const beams = useBeams(signal);
-  if (!on) return null;
+  if (!on) return <CoreFx shape={CORE} />; // the voice colour only, no motion
   const doorBox = door.key ? CABIN[door.key] : null;
   return (
     <div aria-hidden data-fx="office" className="pointer-events-none absolute inset-0">

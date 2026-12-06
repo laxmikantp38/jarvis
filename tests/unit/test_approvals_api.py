@@ -16,7 +16,6 @@ from aos.domain.execution.action import Action, Result
 from aos.domain.execution.approval import Channel, Request
 from aos.domain.execution.permission import Level
 from aos.entrypoints.api.approvals_api import register_approvals
-from aos.entrypoints.api.floor import register_floor
 
 OWN = {"Origin": "http://127.0.0.1:8765"}
 CLOCK = {"now": datetime(2026, 11, 28, 10, 0, tzinfo=UTC)}
@@ -210,33 +209,6 @@ def test_old_agent_urls_redirect_to_the_new_section() -> None:
         response = web.get(path, follow_redirects=False)
         assert response.status_code == 302
         assert response.headers["location"] == "/approvals"
-
-
-def floor_client(runtime: SimpleNamespace) -> TestClient:
-    app = FastAPI()
-    register_floor(app, runtime)  # type: ignore[arg-type]
-    return TestClient(app, base_url="http://127.0.0.1:8765")
-
-
-@pytest.mark.parametrize("verb", ["approve", "deny"])
-def test_the_older_floor_routes_refuse_cross_site_and_unmarked_requests(verb: str) -> None:
-    runtime = world(Team())
-    request = ask(runtime, "files.delete")
-    web = floor_client(runtime)
-    for headers in ({"Origin": "http://evil.example"}, {}):
-        assert web.post(f"/api/{verb}/{request.id}", headers=headers).status_code == 403
-    assert runtime.executor.approvals.get(request.id).outcome.value == "pending"
-
-
-def test_the_older_floor_routes_decide_from_this_origin() -> None:
-    runtime = world(Team())
-    granted = ask(runtime, "files.delete")
-    refused = ask(runtime, "repo.push")
-    web = floor_client(runtime)
-    assert web.post(f"/api/approve/{granted.id}", headers=OWN).json()["ok"] is True
-    assert web.post(f"/api/deny/{refused.id}", headers=OWN).json()["ok"] is True
-    assert runtime.executor.approvals.get(granted.id).outcome.value == "granted"
-    assert runtime.executor.approvals.get(refused.id).outcome.value == "refused"
 
 
 def test_the_action_log_and_tool_list_are_served() -> None:

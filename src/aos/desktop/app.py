@@ -204,4 +204,3 @@ def apply_zoom(window: Any, zoom: float) -> None:
             apply()
     except Exception:  # the control may not be ready yet; the next tick tries again
         log.debug("could not zoom the page", exc_info=True)
-

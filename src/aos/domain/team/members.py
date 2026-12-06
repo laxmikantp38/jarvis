@@ -137,7 +137,8 @@ def roster(chief_name: str) -> tuple[Member, ...]:
                 "what it will do. When the CTO finishes a code change, have the QA Manager "
                 "verify it before you call it done, naming the repo and what changed. Wait "
                 "for results with team.wait when he is expecting an answer, then report "
-                "back in a few plain lines.",
+                "back in a few plain lines. When he asks you to call him, use "
+                "telegram.call_owner (now, or later with in_minutes or at).",
             ),
             tools=(
                 *_TEAM_TOOLS,
@@ -149,6 +150,8 @@ def roster(chief_name: str) -> tuple[Member, ...]:
                 "desktop.",
                 "shell.run",
                 "site.",
+                "telegram.call_owner",
+                "automation.create",
             ),
             delegates=True,
         ),
@@ -173,10 +176,14 @@ def roster(chief_name: str) -> tuple[Member, ...]:
                 "the next alarms and open reminders from routine.list and how many approvals "
                 "are waiting on him. Business, code, marketing and video work is never yours: "
                 "hand it to the CEO with team.delegate (member chief) and tell him it is with "
-                "the CEO.",
+                "the CEO. When he asks you to call him, use telegram.call_owner: now, or later "
+                "with in_minutes or at, and a message to say (for his day, read routine.list "
+                "first and say it in a few lines).",
             ),
             tools=(
                 "routine.",
+                "telegram.call_owner",
+                "automation.create",
                 *_MEMORY,
                 "team.delegate",
                 "team.wait",

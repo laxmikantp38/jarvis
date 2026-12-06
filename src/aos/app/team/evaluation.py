@@ -8,8 +8,9 @@ from aos.app.agent.loop import Agent
 from aos.app.team.shared import Wiring
 from aos.domain.team.members import Member
 
-EVAL_BLOCKED = frozenset({"team.delegate", "team.wait"})
-"""Observe-level, or hands read-only work on, in a real job; never allowed in an evaluation."""
+EVAL_BLOCKED = frozenset({"team.delegate", "team.wait", "telegram.call_owner"})
+"""Observe-level, or hands read-only work on, in a real job; never allowed in an evaluation
+(an evaluation must never ring his phone either)."""
 
 
 class Evaluates:
