@@ -102,6 +102,7 @@ class HealthService:
         telegram: Callable[[], tuple[bool, bool, str]],
         state: SystemState,
         disk_path: Path,
+        extra: Callable[[], dict[str, Any]] = dict,
     ) -> None:
         self._now = now
         self._started_at = started_at
@@ -114,6 +115,8 @@ class HealthService:
         self._telegram = telegram
         self._state = state
         self._disk_path = disk_path
+        self._extra = extra
+        """This computer's role and what it can do, added to the report."""
 
     @property
     def version(self) -> str:
@@ -136,6 +139,7 @@ class HealthService:
         state = self._state.state
         passed = sum(c.status == OK for c in checks)
         return {
+            **self._extra(),
             "status": self._overall(checks),
             "version": self._version,
             "started_at": self._started_at.isoformat(),
@@ -226,6 +230,8 @@ class HealthService:
         channel = next((c for c in self._channels if c.name == "telegram"), None)
         if channel is None:
             return Check("telegram", "Telegram", FAIL if configured else WARN, why)
+        if getattr(channel, "standby", False):
+            return Check("telegram", "Telegram", OK, "standby: the main computer reads it")
         if getattr(channel, "connected", True) is False:
             return Check("telegram", "Telegram", FAIL, "polling is not running")
         return Check("telegram", "Telegram", OK, "connected")

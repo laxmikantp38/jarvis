@@ -215,7 +215,7 @@ def make(
     **overrides: Any,
 ) -> tuple[Engine, FakeConnector, FakeApi, FakeView, FakeSpeaker]:
     settings = VoiceAppSettings.model_construct(
-        **{**VoiceAppSettings().model_dump(), "idle_close_s": 0.4, **overrides}
+        **{**VoiceAppSettings().model_dump(), "idle_close_s": 0.4, "wake_engine": "cloud", **overrides}
     )
     api = api or FakeApi()
     connector = connector or FakeConnector()

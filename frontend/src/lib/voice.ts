@@ -156,7 +156,7 @@ export async function fetchVoiceProfile(): Promise<VoiceProfile> {
   return ((await response.json()) as { profile: VoiceProfile }).profile;
 }
 
-/** The voice profile together with each team member's own voice id (member key to voice; the CEO has none). */
+/** The voice profile together with each team member's own voice id (member key to voice; the Chief of Staff has none). */
 export async function fetchVoiceSetup(): Promise<{ profile: VoiceProfile; members: Record<string, string> }> {
   const response = await fetch("/api/voice/profile", { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error(`/api/voice/profile answered ${response.status}`);

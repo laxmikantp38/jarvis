@@ -6,7 +6,7 @@ export type Note = { ok: boolean; text: string };
 
 /**
  * Switch an employee on or off through the guarded endpoint. Off: no new work reaches them and
- * their queued work waits. The server decides; a refusal (the CEO cannot be switched off) is shown.
+ * their queued work waits. The server decides; a refusal (the Chief of Staff cannot be switched off) is shown.
  */
 export function EnabledSwitch({ who, enabled, report, after, compact = false }: {
   who: { key: string; name: string };

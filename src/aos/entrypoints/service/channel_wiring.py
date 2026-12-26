@@ -20,7 +20,7 @@ from typing import Any
 from aos.adapters.channel.stub import StubChannel
 from aos.adapters.channel.telegram_account import AccountClient
 from aos.adapters.channel.telegram_account_channel import TelegramAccountChannel
-from aos.adapters.channel.telegram_channel import TelegramChannel
+from aos.adapters.channel.telegram_channel import PollWatch, TelegramChannel
 from aos.adapters.notification.rate_limited import RateLimitedChannel, run_later
 from aos.adapters.system.keyring_secrets import KeyringSecretStore
 from aos.adapters.system.settings import Settings
@@ -40,6 +40,7 @@ def channels_for(
     settings: Settings,
     media: Media | None = None,
     waiting: Callable[[], bool] = lambda: False,
+    watch: PollWatch | None = None,
 ) -> list[Channel]:
     """Ordered by preference. The last one always works, so nothing is lost.
 
@@ -48,7 +49,7 @@ def channels_for(
     console = StubChannel("console")
     if not settings.is_live:
         return [console]
-    bot = _bot(settings, media)
+    bot = _bot(settings, media, watch)
     found: list[Channel] = [] if bot is None else [bot]
     account = _account(settings, bot or console, waiting)
     if account is not None:
@@ -70,7 +71,7 @@ def approvals_waiting(executor: Any) -> Callable[[], bool]:
     return waiting
 
 
-def _bot(settings: Settings, media: Media | None) -> Channel | None:
+def _bot(settings: Settings, media: Media | None, watch: PollWatch | None) -> Channel | None:
     if not settings.telegram.usable:
         log.info("telegram not configured; delivering to the console only")
         return None
@@ -88,6 +89,7 @@ def _bot(settings: Settings, media: Media | None) -> Channel | None:
         media.voice.voice_note if media else None,
         paths.data_dir(settings.environment) / "media" / "voice",
         owner_id=settings.telegram.owner_user_id,
+        watch=watch,
     )
     return RateLimitedChannel(telegram, settings.telegram.max_per_minute, time.monotonic, run_later)
 

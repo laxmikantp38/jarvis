@@ -22,7 +22,7 @@ were written are left out.
 | Spec | State |
 |---|---|
 | Budgets | Built (migration 0031, gate in the ladder, `/api/ai/budgets`, Budgets tab). Implementation notes and live verification not recorded yet. |
-| Automations | Built overnight on 2026-12-06: migration 0032, `/api/automations`, the scheduler side, `automation.create` for the CEO and Mona, and the Automations page (`/automations`: list, form, history drawer). The built-in "Daily summary" (21:00) and "Weekly report" (Sunday 19:00) are seeded switched off. Implementation notes and live verification not recorded yet. |
+| Automations | Built overnight on 2026-12-06: migration 0032, `/api/automations`, the scheduler side, `automation.create` for the Chief of Staff and Mona, and the Automations page (`/automations`: list, form, history drawer). The built-in "Daily summary" (21:00) and "Weekly report" (Sunday 19:00) are seeded switched off. Implementation notes and live verification not recorded yet. |
 | Important escalation | Built (migration 0030). No interface button to flag a job; use the API or `team.important`. |
 | Telegram account messaging | Built. The live test (an approval sent from the account, and "call me") is still to be done. |
 | Telegram voice and calls | Built. The calls spec says the caller had not been run against the real libraries; the later account-messaging spec records a live call the owner heard. |
@@ -40,7 +40,7 @@ From the validation report, still open:
 - **§5.2 / §5.7 Tasks:** no required capabilities, selected model or verification result on a task; no
   "awaiting external service" or "verified" status; priority names differ from the PRD.
 - **§5.6 Queue:** no general retry limit and no list of permanently failed jobs.
-- **§7.2 / AC-12 Publishing and QA:** the CEO and QA review before the owner's approval is asked for in the
+- **§7.2 / AC-12 Publishing and QA:** the Chief of Staff and QA review before the owner's approval is asked for in the
   briefs, not enforced.
 - **§8.4 Creative assets:** no version history.
 - **§10.3 Scheduled reports:** now seeded as automations, switched off by default.
@@ -62,7 +62,7 @@ jobs), the commute briefing, the "modes", and the finance, goals, decisions and 
 
 ### AI gateway and models
 
-- **Honesty about the running model:** the CEO once answered "built by researchers at Anthropic" while
+- **Honesty about the running model:** the Chief of Staff once answered "built by researchers at Anthropic" while
   running on NVIDIA. Short replies are not answer-checked. The briefing should name the model that answered,
   or members should say they do not know.
 - **Cloudflare Workers AI** rejects some real job requests with HTTP 400 ("oneOf … required properties

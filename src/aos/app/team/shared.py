@@ -95,6 +95,8 @@ class Wiring:
     """A project key -> its display name when it is a workspace, else empty."""
     paused: Callable[[], bool] = lambda: False
     """True during a global pause: no worker picks a new job until it is false again."""
+    holds: Callable[[Job], bool] = lambda _job: False
+    """True for a queued job this computer must leave waiting (it is on standby)."""
     conversation: Conversation | None = None
     """The stored conversation; without it chats keep their thread in memory only."""
     verifier: Verifier | None = None

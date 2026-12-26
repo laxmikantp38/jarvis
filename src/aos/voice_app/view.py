@@ -34,6 +34,7 @@ class StateView:
         self._state = State.LISTENING
         self._member = ""
         self._detail = ""
+        self._notices: dict[str, str] = {}
         self._power = ""
         self._muted = False
         self._mic_ok = False
@@ -85,6 +86,14 @@ class StateView:
             self._detail = detail
         self._send()
 
+    def notice(self, about: str, text: str) -> None:
+        """A standing problem ("wake word off: ..."), shown while idle until cleared."""
+        with self._lock:
+            changed = self._notices.get(about, "") != text
+            self._notices[about] = text
+        if changed:
+            self._send()
+
     def mic(self, ok: bool) -> None:
         with self._lock:
             changed, self._mic_ok = self._mic_ok != ok, ok
@@ -112,6 +121,7 @@ class StateView:
             state, member, detail = self._state, self._member, self._detail
             muted, mic_ok, level = self._muted, self._mic_ok, self._level
             power = self._power
+            notice = next((text for _k, text in sorted(self._notices.items()) if text), "")
         try:  # read only when it can change what shows: not ten times a second while speaking
             if state in (State.LISTENING, State.MUTED):
                 power = self._read_power() or power
@@ -127,7 +137,9 @@ class StateView:
             "enabled": True,
             "power": power,
             "level": round(level, 2),
-            "text": status_text(state, self._name, member, detail),
+            "text": notice
+            if notice and state in (State.LISTENING, State.DND) and not member
+            else status_text(state, self._name, member, detail),
         }
 
     def _send(self) -> None:

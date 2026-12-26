@@ -34,7 +34,7 @@ Repo keys map to folders in `[access.repos]` in `config.toml`; brand keys map to
   business". Its memory, its content, reel and footage records (the old `content` project was renamed to
   `etu` in migration 0015; `content` still resolves as an alias), the folders listed in
   `[workspaces.etu] folders` (empty by default, so none), and three social accounts: YouTube
-  @ExploreTheUnmapped, Facebook and Instagram explore_the_unmapped (all **not connected**). The CEO handles
+  @ExploreTheUnmapped, Facebook and Instagram explore_the_unmapped (all **not connected**). The Chief of Staff handles
   it; no business member does.
 - **`personal`:** the owner's personal day: his routine (alarms and reminders), what he asks to be
   remembered and his preferences. It is Mona's workspace (added in migration 0028). The intake never routes
@@ -47,17 +47,17 @@ Two more projects exist that are not workspaces (no division): `freelance` (the 
 
 | Member | Workspaces |
 |---|---|
-| CEO (`chief`) | all |
+| Chief of Staff (`chief`) | all |
 | Mona (`assistant`) | `personal` |
 | CTO, QA Manager, Social Media & Content Manager, Video Editor | `ghumr`, `bazaar`, `railzy` |
 
 A job for a workspace the member may not work in is refused with the reason, when it is assigned and again
 when the queue picks it up (and after a restart). Work with no workspace, or for a non-workspace project, is
-taken only by the CEO and business members, never by Mona.
+taken only by the Chief of Staff and business members, never by Mona.
 
 ## Isolation rules
 
-1. **Jobs and delegation.** Every job carries one workspace. A job Mona hands to the CEO does not inherit
+1. **Jobs and delegation.** Every job carries one workspace. A job Mona hands to the Chief of Staff does not inherit
    `personal`. Delegation uses the receiver's own workspaces and tools.
 2. **Memory.** `memory.remember` and `memory.recall` are scoped to the job's workspace, and business members
    cannot read personal-workspace memory. (An owner authorisation flow to allow it for one job is not built.)
@@ -65,7 +65,7 @@ taken only by the CEO and business members, never by Mona.
    - a personal-division member may read only the personal folders (`[workspaces.etu] folders`), never a
      business repository or the marketing data folder;
    - a business member may not read the personal folders;
-   - the CEO is not restricted.
+   - the Chief of Staff is not restricted.
    Each refusal says why and is written to the action log.
 4. **Publishing.** Every `marketing.publish` goes through the publish guard. The destination is always the
    workspace that owns the asset's brand, never a free choice. It is refused unless the account belongs to

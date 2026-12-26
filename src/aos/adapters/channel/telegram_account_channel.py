@@ -128,6 +128,7 @@ class TelegramAccountChannel:
     def start(self, on_message: MessageHandler) -> None:
         """Nothing connects here: reading starts only when an approval waits or he is expected."""
         self._handler = on_message
+        self._stop.clear()  # it may be started again after standby
         self.wake()
 
     def stop(self) -> None:

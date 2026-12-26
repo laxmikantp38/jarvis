@@ -118,6 +118,8 @@ class QueueControls:
                     key=lambda j: (-j.priority.rank, j.created_at),
                 )
                 for job in queue:
+                    if self.wiring.holds(job):
+                        continue  # queued before this computer stood by: waits for promotion
                     if job.member not in self._running:
                         reason = f"nobody called {job.member!r} is on the team"
                         failed.append(self._fail_quietly(job, reason))

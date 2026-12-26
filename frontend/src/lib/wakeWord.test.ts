@@ -4,7 +4,7 @@ import { aliasesFor, findMember, isStop, levenshtein, parseWake } from "./wakeWo
 // A stand-in for the configured assistant name: the real one is config, never written in source.
 const NAME = "Friday";
 const TEAM = [
-  { key: "chief", name: NAME, title: "CEO" },
+  { key: "chief", name: NAME, title: "Chief of Staff" },
   { key: "engineer", name: "Dev Malhotra", title: "Chief Technical Officer (CTO)" },
   { key: "qa", name: "Ananya Iyer", title: "QA Manager" },
   { key: "manager", name: "Meera Kapoor", title: "Social Media & Content Manager" },
@@ -12,7 +12,11 @@ const TEAM = [
 ];
 
 describe("parseWake: the matrix, as text", () => {
-  it("CEO: the name, then the command", () => {
+  it("still takes the old spoken title for the chief", () => {
+    expect(findMember("ceo", [{ key: "chief", name: NAME, title: "Chief of Staff" }])).toBe("chief");
+  });
+
+  it("Chief of Staff: the name, then the command", () => {
     expect(parseWake(`${NAME}, what's on my plate today?`, NAME, TEAM)).toEqual({ member: "chief", command: "what's on my plate today?" });
   });
 

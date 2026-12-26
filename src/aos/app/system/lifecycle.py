@@ -87,19 +87,22 @@ class Lifecycle:
         self._started_data = started_data or {}
         self._boot_time = boot_time
 
-    def on_start(self) -> str:
-        """Say it started; say so too if the last run was cut short. Returns that text."""
+    def on_start(self, *, send: bool = True) -> str:
+        """Say it started; say so too if the last run was cut short. Returns that text.
+
+        `send` False (a standby computer): the app still hears it, the phone does not."""
         stopped = self._marker.unclean_since()
         beat = self._last_beat()
         # The newest sign of life is when it really stopped; the marker only says when it began.
         if stopped is not None and beat is not None and beat > stopped:
             stopped = beat
         self._marker.mark_running()
-        self._say("started", f"{self._name} started (v{self._version})", "system.started")
+        started = f"{self._name} started (v{self._version})"
+        self._say("started", started, "system.started", send=send)
         closing = self._closing_note()
         if stopped is None:
             if closing:
-                self._say("recovered", closing, "system.health_changed")
+                self._say("recovered", closing, "system.health_changed", send=send)
             return closing
         count = self._resumed()
         when = stopped.astimezone(self._zone).strftime("%a %d %b, %H:%M")
@@ -111,7 +114,7 @@ class Lifecycle:
         else:
             said = f"Recovered after an unexpected stop at {when}; {jobs} resumed."
         said = f"{said} {closing}" if closing else said
-        self._say("recovered", said, "system.health_changed")
+        self._say("recovered", said, "system.health_changed", send=send)
         return said
 
     def _closing_note(self) -> str:
@@ -130,8 +133,11 @@ class Lifecycle:
             )
         return " ".join(parts)
 
-    def on_clean_stop(self) -> None:
+    def on_clean_stop(self, *, send: bool = True) -> None:
         """Say goodbye only if it can be sent within two seconds, then remove the marker."""
+        if not send:
+            self._marker.mark_clean()
+            return
         worker = threading.Thread(target=self._say_stopped, name="stopped-message", daemon=True)
         worker.start()
         worker.join(STOP_MESSAGE_WAIT)
@@ -142,19 +148,20 @@ class Lifecycle:
     def _say_stopped(self) -> None:
         self._say("stopped", f"{self._name} stopped.", None)
 
-    def _say(self, kind: str, text: str, event: str | None) -> None:
+    def _say(self, kind: str, text: str, event: str | None, *, send: bool = True) -> None:
         """To the phone through the notifier and policy, and into the app as an event."""
         now = self._now()
         try:
-            self._notifier.submit(
-                NotificationRequest(
-                    dedupe_key=f"lifecycle:{kind}:{now.isoformat()}",
-                    title="",
-                    body=text,
-                    notification_class=NotificationClass.IMPORTANT,
-                    due_at=now,
+            if send:
+                self._notifier.submit(
+                    NotificationRequest(
+                        dedupe_key=f"lifecycle:{kind}:{now.isoformat()}",
+                        title="",
+                        body=text,
+                        notification_class=NotificationClass.IMPORTANT,
+                        due_at=now,
+                    )
                 )
-            )
         except Exception:
             log.warning("could not send the %s message", kind, exc_info=True)
         if event is not None:

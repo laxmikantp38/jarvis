@@ -7,7 +7,7 @@ import { STOP_SPEAKING, VOICE_COMMAND } from "../lib/voice";
 vi.mock("../lib/live", () => ({ useLive: () => ({ lastEvent: null, refresh: vi.fn(), overview: { name: "Chief Name" } }) }));
 
 const MEMBERS = [
-  { key: "chief", name: "Chief Name", title: "CEO", initials: "CN", colour: "#7cc4ff", photo: "" },
+  { key: "chief", name: "Chief Name", title: "Chief of Staff", initials: "CN", colour: "#7cc4ff", photo: "" },
   { key: "producer", name: "Zoya Mirza", title: "Video Editor", initials: "ZM", colour: "#bbb", photo: "" },
 ];
 

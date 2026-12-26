@@ -5,6 +5,7 @@ import { CommandBar } from "../components/CommandBar";
 import { HandsFree } from "../components/HandsFree";
 import { OwnerMenu } from "../components/OwnerMenu";
 import { PowerSwitch } from "../components/PowerSwitch";
+import { RoleSwitch } from "../components/RoleSwitch";
 import { ScreenGlow } from "../components/ScreenGlow";
 import { StatusPill } from "../components/StatusPill";
 import { CountBadge } from "../components/ui";
@@ -306,6 +307,7 @@ function TopBar({
             <StatusPill healthy={health.healthy} paused={paused} passed={health.passed} total={health.total} />
           </>
         )}
+        <RoleSwitch />
         <PowerSwitch />
         <HandsFree />
         <MachineMeter />

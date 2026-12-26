@@ -128,7 +128,7 @@ Seeded employee lists (first start, `app/ai/seeds.py`; all NVIDIA):
 | `manager`, `producer` | Mistral Large 4 → Nemotron 3 Ultra |
 
 The live lists have been edited since (for example, the Mona spec records her list as Nemotron 3 Ultra →
-Groq GPT-OSS → Cloudflare GPT-OSS, carried over from the CEO's). The AI Control Center always shows the
+Groq GPT-OSS → Cloudflare GPT-OSS, carried over from the Chief of Staff's). The AI Control Center always shows the
 current lists.
 
 ### Switching a model for a while

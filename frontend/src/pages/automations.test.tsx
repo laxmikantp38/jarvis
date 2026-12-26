@@ -32,7 +32,7 @@ beforeEach(() => {
   doc = {
     available: true, zone: "Asia/Kolkata", automations: [weekPlan, daily],
     members: [
-      { key: "chief", name: "Chief", title: "CEO", workspaces: ["*"] },
+      { key: "chief", name: "Chief", title: "Chief of Staff", workspaces: ["*"] },
       { key: "manager", name: "Meera Kapoor", title: "Social Media & Content Manager", workspaces: ["ghumr", "bazaar"] },
     ],
     workspaces: [{ key: "ghumr", name: "GHUMR" }, { key: "etu", name: "Explore The Unmapped" }],

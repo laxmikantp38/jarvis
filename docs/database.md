@@ -63,7 +63,7 @@ and never delete owner data.
 | `0025_quick_list.py` | The shared `task:quick` list, tried first for simple requests. |
 | `0026_reply_feedback.py` | The owner's ratings and corrections of replies. |
 | `0027_event_parent_job.py` | `parent_job` on `event_log` and indexes, for the activity log. |
-| `0028_personal_workspace.py` | The `personal` workspace and Mona's model list (copied from the CEO's). |
+| `0028_personal_workspace.py` | The `personal` workspace and Mona's model list (copied from the Chief of Staff's). |
 | `0029_trigger_deliver.py` | How a Telegram alarm is delivered: text, voice note or call. |
 | `0030_escalation.py` | `escalation`: where each important approval or job stands in its reminders and calls. |
 | `0031_budget.py` | `budget`: monthly USD limits per scope (global, provider, model, member, workspace). |

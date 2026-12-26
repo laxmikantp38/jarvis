@@ -96,7 +96,7 @@ Enforced in code, not only in prompts. Summary (details in [workspaces.md](works
 - A member works only in its own workspaces (`Member.may_work_in`); assigning or dequeuing a job elsewhere
   is refused with the reason.
 - File tools check the member's division: personal work cannot read business repositories or marketing
-  data; business work cannot read the personal folders. The CEO is not restricted. Refusals are logged.
+  data; business work cannot read the personal folders. The Chief of Staff is not restricted. Refusals are logged.
 - Memory is scoped by workspace; business members cannot read personal-workspace memory.
 - A post can only go to an account owned by the job's workspace, of the publishing member's division, and
   connected. Everything else is refused and logged.

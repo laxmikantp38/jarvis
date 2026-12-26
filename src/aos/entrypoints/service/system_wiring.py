@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import cache
 from importlib import metadata
 
 import psutil  # type: ignore[import-untyped,unused-ignore]
@@ -28,6 +29,7 @@ from aos.app.system.actions import SystemActions
 from aos.app.system.health import HealthService
 from aos.app.system.lifecycle import Lifecycle, RunMarker
 from aos.app.system.loop import TickLoop
+from aos.app.system.role import RoleKeeper
 from aos.app.system.state import SystemState
 from aos.app.system.watchdog import Watchdog
 from aos.app.team.team import Team
@@ -35,6 +37,7 @@ from aos.common import paths
 from aos.common.timeutil import utc_now
 from aos.domain.scheduling.trigger import Kind, NotificationClass, Trigger
 from aos.entrypoints.service.escalation_wiring import build_escalator, important_tool
+from aos.platforms import part
 from aos.ports.channel import Channel
 from aos.ports.execution import Tool
 from aos.ports.notification import NotificationRequest
@@ -52,6 +55,7 @@ def _health(  # noqa: PLR0913, PLR0917 - the things the health page looks at
     ai: AiRegistry,
     channels: list[Channel],
     pause: SystemState,
+    role: RoleKeeper | None = None,
 ) -> HealthService:
     def probe_db() -> None:
         with sessions() as session:
@@ -80,7 +84,22 @@ def _health(  # noqa: PLR0913, PLR0917 - the things the health page looks at
         telegram=telegram,
         state=pause,
         disk_path=paths.data_dir(settings.environment),
+        extra=lambda: _this_computer(role),
     )
+
+
+@cache
+def _capabilities() -> dict[str, bool]:
+    """Looked once a run: some checks ask the system, which takes a second."""
+    found: dict[str, bool] = part("capabilities").capabilities()
+    return found
+
+
+def _this_computer(role: RoleKeeper | None) -> dict[str, object]:
+    return {
+        "role": role.as_json() if role is not None else None,
+        "capabilities": _capabilities(),
+    }
 
 
 def _boot_time() -> datetime | None:
@@ -188,6 +207,7 @@ def build_always_on(  # noqa: PLR0913 - the composition root's one assembly, key
     usage_repo: SqliteUsageRepository,
     ai: AiRegistry,
     channels: list[Channel],
+    role: RoleKeeper | None = None,
 ) -> AlwaysOn:
     environment = settings.environment
     # Only a live run is allowed to make the machine shriek; dev never builds the noisy one.
@@ -203,7 +223,11 @@ def build_always_on(  # noqa: PLR0913 - the composition root's one assembly, key
     )
     loop = TickLoop(TICK_SECONDS, utc_now)
     heartbeat = FileHeartbeat(paths.state_dir(environment) / "heartbeat")
-    health = _health(settings, sessions, loop, team, usage_repo, ai, channels, state)
+    health = _health(settings, sessions, loop, team, usage_repo, ai, channels, state, role)
+
+    def active() -> bool:
+        return role is None or role.active
+
     escalation = build_escalator(settings.escalation, sessions, team, notifier, bus)
 
     def announce(kind: str, data: dict[str, object]) -> None:
@@ -217,8 +241,8 @@ def build_always_on(  # noqa: PLR0913 - the composition root's one assembly, key
             events=events,
             announce=announce,
             now=utc_now,
-            on_resume=lambda: scheduler.tick(utc_now()),
-            release_held=notifier.release_switched_off,
+            on_resume=lambda: scheduler.tick(utc_now()) if active() else None,
+            release_held=lambda: notifier.release_switched_off() if active() else None,
             tell_owner=_tell_owner(notifier),
             zone=settings.zone,
         ),

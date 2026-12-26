@@ -78,7 +78,7 @@ def live_calls(  # noqa: PLR0913 - what one live call touches
             log.warning("could not send the dropped-call text", exc_info=True)
 
     def ready(member: str = "", opening: str = "", limit_s: float = 0.0) -> StartTalk | None:
-        """The conversation for a call now: the CEO's by default, or `member`'s own, opening
+        """The conversation for a call now: the Chief of Staff's by default, or `member`'s own, opening
         with exactly `opening` and ending after `limit_s` seconds."""
         gemini = key()
         if not gemini:

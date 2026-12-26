@@ -21,6 +21,7 @@ from aos.entrypoints.cli.growth import dispatch as growth_dispatch
 from aos.entrypoints.cli.telegram_login import telegram_login
 from aos.entrypoints.service.wiring import build
 from aos.ports.channel import InboundMessage
+from aos.voice_app.voice_test import main as voice_test
 
 
 def _set_secret(name: str) -> int:
@@ -116,6 +117,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("telegram-login", help="sign the assistant's Telegram account in for calls")
     add_eval_parsers(sub)
     add_growth_parsers(sub)
+    tuner = sub.add_parser("voice-test", help="tune the wake word (service stopped or muted)")
+    tuner.add_argument("--files", help="measure WAV files instead of the mic")
 
     args = parser.parse_args(argv)
     if args.command == "set-secret":
@@ -132,6 +135,8 @@ def main(argv: list[str] | None = None) -> int:
         return growth_dispatch(args)
     if args.command == "eval":
         return eval_dispatch(args)
+    if args.command == "voice-test":
+        return voice_test(["--files", args.files] if args.files else [])
     if args.command == "telegram-login":
         return telegram_login(KeyringSecretStore())
     return _show_config()

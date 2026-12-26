@@ -296,7 +296,7 @@ class VoiceSettings(BaseModel):
         }
     )
     """ElevenLabs voice id per team member key, so each answers in their own voice.
-    A member left out (and the CEO) speaks in the saved voice."""
+    A member left out (and the Chief of Staff) speaks in the saved voice."""
 
 
 class StudioSettings(BaseModel):
@@ -327,6 +327,17 @@ class VoiceAppSettings(BaseModel):
     """Start listening with the service. Off: the voice modules are never even imported."""
     start_muted: bool = False
     """Start with the mic closed; the header mic icon unmutes it."""
+    wake_engine: Literal["local", "cloud"] = "local"
+    """local: the detector on this computer hears the names, nothing is sent before a wake.
+    cloud: the older loudness gate that transcribes speech online. Local never falls back."""
+    wake_sound: bool = True
+    """A short sound the moment a name is heard (local detector)."""
+    wake_sensitivity: float = Field(default=0.5, ge=0.0, le=1.0)
+    """How eager the local detector is: 0 strict, 1 eager."""
+    name_sensitivity: dict[str, float] = Field(default_factory=dict)
+    """The same for one name (name -> 0..1); the interface's picks win over both."""
+    input_device: str = ""
+    """The microphone's device name; empty is the system default."""
     live_model: str = "models/gemini-3.1-flash-live-preview"
     """Needs the `models/` prefix and the v1beta API, or the server answers 404."""
     idle_close_s: float = Field(default=30.0, ge=5.0, le=600.0)
@@ -381,6 +392,13 @@ class VoiceAppSettings(BaseModel):
         return value
 
 
+class SystemSettings(BaseModel):
+    """Several computers may run this; only one is the main one (`app/system/role.py`)."""
+
+    role: Literal["auto", "active", "standby"] = "auto"
+    """auto: whoever is alone, or takes over. active / standby: fixed, never changed."""
+
+
 class AppSettings(BaseModel):
     """The desktop app window (`python run.py app`)."""
 
@@ -429,6 +447,7 @@ class Settings(BaseSettings):
     backup: BackupSettings = Field(default_factory=BackupSettings)
     voice_app: VoiceAppSettings = Field(default_factory=VoiceAppSettings)
     app: AppSettings = Field(default_factory=AppSettings)
+    system: SystemSettings = Field(default_factory=SystemSettings)
 
     @field_validator("timezone")
     @classmethod

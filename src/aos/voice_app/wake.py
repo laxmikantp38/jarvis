@@ -19,8 +19,12 @@ from array import array
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from aos.voice_app.romanize import romanize
+
+if TYPE_CHECKING:
+    from aos.voice_app.local_wake import Capture
 
 SAMPLE_RATE = 16_000
 BLOCK_SAMPLES = 1024
@@ -201,6 +205,8 @@ class Wake:
     """The member key (CHIEF for the CEO), or None when "team" named nobody known."""
     command: str
     """What followed the wake word (and the member), as heard."""
+    capture: Capture | None = field(default=None, compare=False)
+    """A local wake carries the audio instead: nothing was transcribed."""
 
 
 @dataclass(frozen=True, slots=True)

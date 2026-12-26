@@ -288,7 +288,7 @@ def _workspace_for(runtime: Runtime, body: dict[str, Any]) -> Project:
     if found.division is not Division.BUSINESS or found.brand not in runtime.studio.brands:
         msg = (
             f"{found.name} is not a business workspace with a brand. "
-            "Personal channel material is handled by the CEO in the Personal Creator Studio."
+            "Personal channel material is handled by the Chief of Staff in the Personal Creator Studio."
         )
         raise ValueError(msg)
     asked = text(body, "brand").strip().lower()

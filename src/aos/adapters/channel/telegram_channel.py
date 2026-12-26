@@ -6,8 +6,8 @@ calls, which keeps the rest of the system free of async colouring.
 
 Long polling means the connection is outbound: no port is opened, no router is
 configured, and nothing about this works differently behind home NAT (AD-5).
-Telegram permits one polling connection per token, which the single-instance
-lock already guarantees (AD-17).
+Telegram permits one polling connection per token: the single-instance lock keeps it to one per
+computer (AD-17), and `app/system/role.py` to one computer. The poller reports conflicts there.
 """
 
 from __future__ import annotations
@@ -16,8 +16,9 @@ import asyncio
 import contextlib
 import logging
 import threading
+from http import HTTPStatus
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from telegram import (
     BotCommand,
@@ -25,7 +26,7 @@ from telegram import (
     InlineKeyboardMarkup,
     Update,
 )
-from telegram.error import TelegramError
+from telegram.error import Conflict, TelegramError
 from telegram.ext import (
     Application,
     ApplicationBuilder,
@@ -34,6 +35,7 @@ from telegram.ext import (
     MessageHandler,
     filters,
 )
+from telegram.request import HTTPXRequest
 
 from aos.common.timeutil import utc_now
 from aos.ports.channel import SLASH_COMMANDS, DeliveryResult, InboundMessage, OutboundMessage
@@ -58,6 +60,34 @@ VIDEO_SUFFIXES = {".mp4", ".mov"}
 Rows = tuple[tuple[tuple[str, str], ...], ...]
 """Button rows of (label, the words a tap sends)."""
 
+
+
+class PollWatch(Protocol):
+    """Told how each poll went."""
+
+    def polled(self) -> None: ...
+
+    def conflict(self) -> None: ...
+
+    def interrupted(self) -> None: ...
+
+
+class _WatchedRequest(HTTPXRequest):
+    """The polling connection, telling each answer: the library itself reports only failures."""
+
+    def __init__(self, watch: PollWatch) -> None:
+        super().__init__(connection_pool_size=1)
+        self._watch = watch
+
+    async def do_request(self, *args: Any, **kwargs: Any) -> tuple[int, bytes]:
+        code, payload = await super().do_request(*args, **kwargs)
+        if code == HTTPStatus.OK:
+            self._watch.polled()
+        elif code == HTTPStatus.CONFLICT:
+            self._watch.conflict()
+        return code, payload
+
+
 Transcribe = Callable[[Path], str]
 VoiceNote = Callable[[str], Path]
 """Text in, an OGG/Opus file out; raises on any failure so the caller can fall back to text."""
@@ -72,7 +102,9 @@ class TelegramChannel:
         voice_note: VoiceNote | None = None,
         inbox: Path | None = None,
         owner_id: str = "",
+        watch: PollWatch | None = None,
     ) -> None:
+        self._watch = watch
         self._token = token
         self._chat_id = chat_id
         self._owner_id = owner_id or chat_id
@@ -111,6 +143,8 @@ class TelegramChannel:
 
     def start(self, on_message: InboundHandler) -> None:
         self._handler = on_message
+        self._ready.clear()  # it can be stopped and started again (standby and back)
+        self._failure = None
         self._thread = threading.Thread(target=self._run_loop, name="telegram", daemon=True)
         self._thread.start()
         if not self._ready.wait(STARTUP_TIMEOUT):
@@ -121,18 +155,22 @@ class TelegramChannel:
         log.info("telegram connected by long polling")
 
     def stop(self) -> None:
-        if self._loop is None or self._thread is None:
+        loop, thread = self._loop, self._thread
+        self._loop = self._application = self._thread = None
+        if loop is None or thread is None:
             return
-        self._loop.call_soon_threadsafe(self._loop.stop)
-        self._thread.join(timeout=10)
+        with contextlib.suppress(RuntimeError):  # already closed
+            loop.call_soon_threadsafe(loop.stop)
+        thread.join(timeout=10)
         log.info("telegram stopped")
 
     def _run_loop(self) -> None:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         self._loop = loop
+        application = None
         try:
-            loop.run_until_complete(self._start_polling())
+            application = loop.run_until_complete(self._start_polling())
             self._ready.set()
             loop.run_forever()
         except BaseException as exc:
@@ -140,11 +178,14 @@ class TelegramChannel:
             self._ready.set()
         finally:
             with contextlib.suppress(Exception):
-                loop.run_until_complete(self._shutdown())
+                loop.run_until_complete(self._shutdown(application))
             loop.close()
 
-    async def _start_polling(self) -> None:
-        application = ApplicationBuilder().token(self._token).build()
+    async def _start_polling(self) -> Any:
+        builder = ApplicationBuilder().token(self._token)
+        if self._watch is not None:
+            builder = builder.get_updates_request(_WatchedRequest(self._watch))
+        application = builder.build()
         # Only his chat. The bot can run commands on this machine, so a
         # stranger who finds it must get silence, not a refusal to probe.
         # And only him in it: the sender must be his own user id, never a bot.
@@ -159,9 +200,21 @@ class TelegramChannel:
         await application.start()
         self._username = application.bot.username or ""
         if application.updater is not None:
-            await application.updater.start_polling(drop_pending_updates=False)
+            await application.updater.start_polling(
+                drop_pending_updates=False, error_callback=self._poll_failed
+            )
         self._application = application
         await self._register_menu(application)
+        return application
+
+    def _poll_failed(self, failure: TelegramError) -> None:
+        """No traceback: a conflict is the other computer (told once by the role keeper), and
+        anything else is retried by the library. Only the kind is logged, never an address."""
+        if isinstance(failure, Conflict):
+            return
+        if self._watch is not None:
+            self._watch.interrupted()
+        log.warning("telegram polling failed: %s; trying again", type(failure).__name__)
 
     async def _register_menu(self, application: Any) -> None:
         """The command menu in the chat. A failure is logged, never fatal."""
@@ -172,8 +225,7 @@ class TelegramChannel:
         except Exception as failure:  # the menu is a convenience; typing a command still works
             log.warning("could not register the telegram command menu: %s", failure)
 
-    async def _shutdown(self) -> None:
-        application = self._application
+    async def _shutdown(self, application: Any) -> None:
         if application is None:
             return
         if application.updater is not None:

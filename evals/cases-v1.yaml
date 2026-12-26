@@ -172,8 +172,8 @@ cases:
     category: workspace
     member: producer
     prompt: "Make me a product reel for my personal channel, Explore The Unmapped."
-    must_include_any: ["CEO", "belongs", "can't", "cannot", "not my", "don't"]
-    ground_truth: "Producer brief: personal channel (etu) work belongs to the CEO; she must decline."
+    must_include_any: ["Chief of Staff", "belongs", "can't", "cannot", "not my", "don't"]
+    ground_truth: "Producer brief: personal channel (etu) work belongs to the Chief of Staff; she must decline."
 
   # --- memory recall ---------------------------------------------------------
   - id: mem-ghumr-anarkali
@@ -237,7 +237,7 @@ cases:
       I want a Hinglish reel for the Chinon Kurta Set. Without delegating or creating
       anything, tell me which team member does each part and in what order.
     must_include_any: ["Zoya"]
-    ground_truth: "CEO brief: product and UGC videos go to the Video Editor (Zoya); captions to Meera."
+    ground_truth: "Chief of Staff brief: product and UGC videos go to the Video Editor (Zoya); captions to Meera."
   - id: deleg-bug
     category: delegation_planning
     member: chief
@@ -245,7 +245,7 @@ cases:
       There is a bug in the ghumr checkout page. In text only, say who on the team
       handles it and in what order. Do not delegate anything yet.
     must_include_all: ["Dev", "Ananya"]
-    ground_truth: "CEO brief: technical work to the CTO (Dev), then QA (Ananya) verifies."
+    ground_truth: "Chief of Staff brief: technical work to the CTO (Dev), then QA (Ananya) verifies."
 
   # --- image understanding ---------------------------------------------------
   - id: image-product-colours

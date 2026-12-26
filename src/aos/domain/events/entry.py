@@ -36,6 +36,7 @@ TYPES = frozenset(
         "system.stopped",
         "system.quit_requested",
         "system.health_changed",
+        "system.role_changed",
         "project.memory_added",
         "project.memory_removed",
         "project.memory_pinned",

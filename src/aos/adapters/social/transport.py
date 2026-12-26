@@ -16,6 +16,7 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from aos.ports.media import MediaError
@@ -31,6 +32,7 @@ _PUBLIC_HOSTS = (
 )
 _YOUTUBE_WRITES = ("/upload/youtube/", "/youtube/v3/")
 _state = {"allowed": False}
+_hold: list[Callable[[], str | None]] = []
 
 
 def allow_public_writes(allowed: bool) -> None:
@@ -40,6 +42,11 @@ def allow_public_writes(allowed: bool) -> None:
     that never sets it can read from Meta and Google but can post nothing, whatever calls it.
     """
     _state["allowed"] = bool(allowed)
+
+
+def hold_public_writes(refusal: Callable[[], str | None]) -> None:
+    """A second switch, for a standby computer: why nothing may be posted from here now."""
+    _hold[:] = [refusal]
 
 
 def public_writes_allowed() -> bool:
@@ -114,6 +121,8 @@ def https_request(
 def send(request: urllib.request.Request, timeout: float = TIMEOUT_SECONDS) -> Reply:
     if urllib.parse.urlsplit(request.full_url).scheme != "https":
         raise MediaError("refusing a non-https API call")
+    if _hold and _is_public_write(request) and (held := _hold[0]()):
+        raise MediaError(f"{held} No call was made.")
     if _is_public_write(request) and not _state["allowed"]:
         raise MediaError("test mode: nothing may be posted, commented or uploaded; "
                          "no call was made (set publish_mode = \"live\" in config to allow it)")

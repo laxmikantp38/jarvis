@@ -11,6 +11,7 @@ computer's" version and never checks the system itself:
 - `calls`: which library places Telegram calls
 - `lock`: one copy of the app at a time
 - `shutdown`: hearing that the computer is shutting down
+- `capabilities`: what works on this computer (detection only)
 
 `startup` uses the standard library only: `run.py` needs it before any dependency is installed.
 """

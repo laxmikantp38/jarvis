@@ -310,6 +310,7 @@ def build_team(  # noqa: PLR0913, PLR0917 - the composition root's one assembly
     conversations: ConversationRepository | None = None,
     recover: bool = True,
     member_states: MemberStateRepository | None = None,
+    holds: Callable[[Job], bool] = lambda _job: False,
 ) -> Team:
     def preview(tool: str, inputs: dict[str, str]) -> str | None:
         if not tool.startswith("marketing.") or "asset_id" not in inputs:
@@ -372,6 +373,7 @@ def build_team(  # noqa: PLR0913, PLR0917 - the composition root's one assembly
             project_keys=project_keys,
             workspace_name=workspace_name,
             paused=paused,
+            holds=holds,
             conversation=conversation,
             member_states=member_states,
             max_handoff_depth=settings.team.max_handoff_depth,

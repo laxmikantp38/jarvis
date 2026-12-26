@@ -128,6 +128,25 @@ class VoiceLive:
                 view.show(State.MUTED)
         return self.snapshot()
 
+    # ------------------------------------------------------------------ Settings > Voice
+
+    def setup(self, rescan: bool = False) -> dict[str, Any]:
+        """What the Voice section shows; only `enabled: false` while the voice is off."""
+        app = self._app
+        if app is None or self._view is None:
+            return {"enabled": False}
+        return {"enabled": True, **app.setup(rescan)}
+
+    def choose(self, device: str | None, sensitivity: tuple[str, float] | None) -> bool:
+        """Keep a pick and use it at once; False when it cannot be taken."""
+        with self._lock:
+            app = self._app
+        if app is None:
+            return False
+        if device is not None:
+            app.pick_device(device)
+        return sensitivity is None or app.pick_sensitivity(*sensitivity)
+
     # ------------------------------------------------------------------ a live Telegram call
 
     def hold_for_call(self) -> None:

@@ -92,6 +92,8 @@ class Executor:
     """tool -> what an approval of it must also pin, beyond the inputs (a post's exact content)."""
     gates: dict[str, Gate] = field(default_factory=dict)
     """tool -> what must hold before he is even asked; a refusal goes back to the asker."""
+    holds: dict[str, Callable[[], str | None]] = field(default_factory=dict)
+    """tool -> why it may not run on this computer now (standby); the approval is not spent."""
 
     def run(
         self,
@@ -117,6 +119,9 @@ class Executor:
 
         attempt = _Attempt(tool_name, inputs, started, _fingerprint(tool_name, inputs))
         level = spec.level_for(inputs)
+        hold = self.holds.get(tool_name)
+        if hold is not None and (held := hold()):
+            return self._refused(attempt, level, held)
 
         # What he picked on the card (IG only) is what would run, so that is what "already done"
         # is judged on: a post live on Instagram can still go to Facebook, never twice to either.

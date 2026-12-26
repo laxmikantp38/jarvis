@@ -61,6 +61,8 @@ class RateLimitedChannel:
         return self._inner.reaches_a_real_person
 
     def start(self, on_message: MessageHandler) -> None:
+        with self._lock:
+            self._stopped = False  # it may be started again after standby
         self._inner.start(on_message)
 
     def stop(self) -> None:

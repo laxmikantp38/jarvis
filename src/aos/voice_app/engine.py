@@ -1,5 +1,8 @@
 """The voice's state machine: the wake gate, then one conversation, then the gate again.
 
+The gate is the local detector (`local_loop`, `wake_engine = "local"`): nothing is sent or
+transcribed before a wake. With `wake_engine = "cloud"` it is the loudness and transcript gate.
+
 It runs on its own asyncio loop in a background thread of the service. Mic chunks arrive from
 PortAudio's thread (or a phone call's frames) through `feed()`, and the voice goes out through
 the `AudioPort` in its parts; the service calls `mute()`, `talk()`, `interrupt()` and
@@ -24,9 +27,11 @@ from aos.adapters.system.settings import VoiceAppSettings
 from aos.app.system.power import OFF_LINE
 from aos.ports.audio import AudioPort
 from aos.voice_app import activity as mark
+from aos.voice_app import local_loop
 from aos.voice_app.activity import Activity, short
 from aos.voice_app.clap import ClapDetector
 from aos.voice_app.live import Connector
+from aos.voice_app.local_wake import LocalGate, Utterances
 from aos.voice_app.look import State
 from aos.voice_app.memory import VoiceMemory
 from aos.voice_app.standby import Quiet, resumes
@@ -82,6 +87,8 @@ class Parts:
     """The owner's time zone: the recap's clock, so the voice never works in UTC."""
     memory: VoiceMemory = field(default_factory=VoiceMemory)
     """Recent turns, promised follow-ups and handles kept between conversations."""
+    local: LocalGate | None = None
+    """The detector on this computer, used when `wake_engine` is "local"."""
 
 
 Item = bytes | Wake | str
@@ -195,8 +202,17 @@ class Engine:
         assert self.queue is not None  # noqa: S101 - set in main()
         return await self.queue.get()
 
+    @property
+    def local_wake(self) -> bool:
+        return self.parts.settings.wake_engine == "local"
+
     async def wait_for_wake(self) -> Wake | None:
-        """Cut speech segments and check each for the wake word; None when muted or stopping."""
+        """The next wake; None when muted or stopping.
+
+        Local: the detector on this computer. Cloud: cut speech segments and check each.
+        """
+        if self.local_wake:  # a missing model never falls back to the cloud
+            return await local_loop.wait_for_wake(self)
         settings = self.parts.settings
         segmenter = Segmenter(threshold=settings.vad_threshold)
         claps = ClapDetector(settings.clap_threshold, settings.clap_window_s)
@@ -254,7 +270,12 @@ class Engine:
         Claps and the plain wake word are ignored, and nothing goes to the live model. Ends
         too when the mic icon unmutes (`end_quiet`) or the minutes run out.
         """
-        segmenter = Segmenter(threshold=self.parts.settings.vad_threshold)
+        if self.local_wake:  # only an utterance with the name in it is transcribed
+            utterance = Utterances(self.parts.local).feed
+            if self.parts.local:
+                self.parts.local.reset()
+        else:
+            utterance = Segmenter(threshold=self.parts.settings.vad_threshold).feed
         while not self._stopping:
             quiet = self.quiet
             if quiet is None:
@@ -272,7 +293,7 @@ class Engine:
             if isinstance(item, Wake):
                 self.parts.activity.note(mark.MUTED, "Do not disturb: not opening a talk")
                 continue
-            segment = segmenter.feed(item)
+            segment = utterance(item)
             said = await self.resume_of(segment) if segment is not None else ""
             if said:
                 return self._after_quiet(said)
@@ -377,6 +398,7 @@ class Engine:
             return True
         self.parts.activity.note(mark.POWER, "Power is OFF: refusing")
         self.parts.view.show(State.OFF)
+        self.parts.audio.clear()  # the wake sound, if it has not played yet
         await self.say_fallback(wake.member or CHIEF, OFF_LINE)
         self._show_idle()
         return False

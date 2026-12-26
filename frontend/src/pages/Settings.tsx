@@ -5,9 +5,11 @@ import { Card, Empty, StatusChip } from "../components/ui";
 import { useResource } from "../lib/resource";
 import type { SettingRow, SettingsSummary } from "../lib/workTypes";
 import { Audit, Integrations, MemoryFacts, Rows, System } from "./settings/Sections";
+import { Voice } from "./settings/Voice";
 
 const SECTIONS = [
   ["general", "General", "Profile, timezone, language"],
+  ["voice", "Voice", "Microphone, wake word"],
   ["integrations", "Integrations", "GitHub, Telegram, APIs"],
   ["notifications", "Notifications", "In-app, email, Telegram"],
   ["ai", "AI & Models", "Providers, NVIDIA, budget"],
@@ -21,6 +23,7 @@ type Section = (typeof SECTIONS)[number][0];
 
 const ICONS: Record<Section, string> = {
   general: "M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 8.5 4 8l-1 3 2 1v2l-2 1 1 3 2-.5 1.5 1.5-.5 2 3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z",
+  voice: "M12 3a3 3 0 013 3v6a3 3 0 01-6 0V6a3 3 0 013-3zM5 11a7 7 0 0014 0M12 18v3",
   integrations: "M9 7V3M15 7V3M7 7h10v5a5 5 0 01-10 0zM12 17v4",
   notifications: "M6 17V11a6 6 0 1112 0v6l2 2H4zM10 21h4",
   security: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4",
@@ -31,7 +34,7 @@ const ICONS: Record<Section, string> = {
   audit: "M6 3h9l4 4v14H6zM9 12h7M9 16h7",
 };
 
-const TONES: Record<Section, string> = { general: "#00BFFF", integrations: "#895CFF", notifications: "#FFB547", ai: "#20D98A", security: "#FF4D7A", appearance: "#895CFF", system: "#00BFFF", memory: "#20D98A", audit: "#FFB547" };
+const TONES: Record<Section, string> = { general: "#00BFFF", voice: "#20D98A", integrations: "#895CFF", notifications: "#FFB547", ai: "#20D98A", security: "#FF4D7A", appearance: "#895CFF", system: "#00BFFF", memory: "#20D98A", audit: "#FFB547" };
 
 const find = (rows: SettingRow[], label: string) => rows.find((r) => r.label === label);
 const text = (r?: SettingRow) => (r && r.value !== null && r.value !== "" ? String(r.value) : "not set");
@@ -121,6 +124,7 @@ export function Settings() {
   const body = () => {
     if (section === "memory") return <MemoryFacts />;
     if (section === "audit") return <Audit />;
+    if (section === "voice") return <Voice />;
     if (!data) return <Empty>{loading ? "Loading..." : `${error || "Could not load."} Try again shortly.`}</Empty>;
     switch (section) {
       case "general": return <General data={data} />;

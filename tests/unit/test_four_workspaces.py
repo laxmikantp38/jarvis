@@ -295,7 +295,7 @@ class TestTeamScopes:
         assert by_key["engineer"].title == "Chief Technical Officer (CTO)"
         assert by_key["qa"].workspaces == ("ghumr", "bazaar", "railzy")
         assert by_key["qa"].title == "QA Manager"
-        assert by_key["chief"].title == "CEO"
+        assert by_key["chief"].title == "Chief of Staff"
         assert by_key["manager"].title == "Social Media & Content Manager"
         assert not by_key["manager"].holds("marketing.make_video")
         assert by_key["producer"].title == "Video Editor / UGC Video Editor"

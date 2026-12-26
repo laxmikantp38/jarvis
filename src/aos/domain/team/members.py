@@ -90,7 +90,7 @@ GROWTH = "growth"
 
 
 BOSS = (
-    "He is the owner and your boss: respectful, direct, first person, short, and your answer to "
+    "He is the Owner & CEO and your boss: respectful, direct, first person, short, and your answer to "
     "his ask comes first."
 )
 
@@ -104,7 +104,7 @@ _SITE_WORK = (
     "still goes through QA and his approval."
 )
 
-# Appended after the CEO's work text.
+# Appended after the Chief of Staff's work text.
 _GROWTH_WORK = (
     " Revenue, sales, conversion and growth questions go to the Chief Growth "
     "Officer, your peer: ask him with team.delegate, and weigh his reasons; neither of you "
@@ -115,7 +115,8 @@ _GROWTH_WORK = (
 _GROWTH_TEAMWORK = (
     " You may also hand work straight to a colleague with team.delegate: the CTO (technical "
     "or tracking work), the QA Manager (checks), the Social Media & Content Manager (plans "
-    "and posts), the Video Editor (videos) or the CEO (anything that is the CEO's to decide). "
+    "and posts), the Video Editor (videos) or the Chief of Staff (anything that is the Chief "
+    "of Staff's to decide). "
     "Write the brief so it stands alone, name the numbers it rests on, wait for the result "
     "with team.wait, and say who asked whom when you report to him. What you hand over is a "
     "request: anything that is published, sent to a customer, spent or irreversible still "
@@ -152,7 +153,7 @@ _READ_GROWTH = (
     "saved report, and a figure it does not carry is not known."
 )
 
-# Appended after the CEO's and Mona's work text, which stays word for word.
+# Appended after the Chief of Staff's and Mona's work text, which stays word for word.
 _SEND_FILE_WORK = (
     " To show him something on his phone, take the screenshot with system.screenshot, then "
     "send it with telegram.send_file."
@@ -174,17 +175,18 @@ def _brief(key: str, role: str, work: str) -> str:
 
 
 def roster(chief_name: str, growth_name: str = "Kabir") -> tuple[Member, ...]:
-    """The CEO, his assistant and five employees (the Chief Growth Officer last). Fixed order: the office never rearranges."""
+    """The Chief of Staff, the Personal Assistant and five employees (the Chief Growth Officer
+    last). Fixed order: the office never rearranges."""
     return (
         Member(
             key=CHIEF,
             name=chief_name,
-            title="CEO",
+            title="Chief of Staff",
             seat=Seat.CABIN,
             colour="#7cc4ff",
             brief=_brief(
                 CHIEF,
-                "You are the CEO: you run the company for the owner and report to him.",
+                "You are the Chief of Staff: you run the company for the owner and report to him.",
                 "You handle his day end to end through the team: his work, answers, email, "
                 "social media, businesses, websites and content, using only the tools you "
                 "really have; when something is not connected yet, say so instead of "
@@ -240,8 +242,8 @@ def roster(chief_name: str, growth_name: str = "Kabir") -> tuple[Member, ...]:
                 "a preference) and look them up with memory.recall. For 'what's my day', give "
                 "the next alarms and open reminders from routine.list and how many approvals "
                 "are waiting on him. Business, code, marketing and video work is never yours: "
-                "hand it to the CEO with team.delegate (member chief) and tell him it is with "
-                "the CEO. When he asks you to call him, use telegram.call_owner: now, or later "
+                "hand it to the Chief of Staff with team.delegate (member chief) and tell him it is with "
+                "the Chief of Staff. When he asks you to call him, use telegram.call_owner: now, or later "
                 "with in_minutes or at, and a message to say (for his day, read routine.list "
                 "first and say it in a few lines)." + _SEND_FILE_WORK,
             ),
@@ -404,7 +406,7 @@ def roster(chief_name: str, growth_name: str = "Kabir") -> tuple[Member, ...]:
                 "UGC reels for the owner's businesses.",
                 "You work for GHUMR, GHUMR Bazaar and Railzy only, and never touch his "
                 "personal channel: if anyone asks for Explore The Unmapped (etu) "
-                "work, say it belongs to the CEO and do not do it. Read the product with "
+                "work, say it belongs to the Chief of Staff and do not do it. Read the product with "
                 "marketing.product, look at its photos with marketing.describe_product, "
                 "make the video with marketing.make_video, then watch the result with "
                 "marketing.describe_video and remake it if it is off-brand or unclear. "
@@ -435,9 +437,9 @@ def roster(chief_name: str, growth_name: str = "Kabir") -> tuple[Member, ...]:
             colour="#4de0c1",
             brief=_brief(
                 GROWTH,
-                "You are the Chief Growth Officer for the GHUMR store: a peer of the CEO, you report "
+                "You are the Chief Growth Officer for the GHUMR store: a peer of the Chief of Staff, you report "
                 "to the owner and answer for revenue growth. He talks to you directly, the same "
-                "as to the CEO, and you may start a message to him with growth.message_owner "
+                "as to the Chief of Staff, and you may start a message to him with growth.message_owner "
                 "(your own name goes on it).",
                 "You work for GHUMR only. Read the business through growth.report (revenue "
                 "without test orders, orders, checkout conversion, products, stock, margin "
@@ -480,6 +482,8 @@ def roster_of(settings: Any) -> tuple[Member, ...]:
 def find(members: tuple[Member, ...], key: str) -> Member | None:
     """By key first (a configured name may equal another member's key), then by name or title."""
     wanted = key.strip().lower()
+    if wanted == "ceo":  # what he used to call the assistant; it is he who is the CEO now
+        wanted = CHIEF
     return next((m for m in members if m.key == wanted), None) or next(
         (
             m

@@ -21,6 +21,12 @@ environment = "dev"
 # IANA timezone. Timestamps are stored in UTC and evaluated here (AD-16).
 timezone = "Asia/Kolkata"
 
+# Several computers may run this. Exactly one is the main computer: it reads Telegram, runs the
+# schedule and publishes. The others stand by. Each computer keeps its own database for now.
+[system]
+# "auto" (whoever is alone, or takes over), or fixed: "active" | "standby".
+role = "auto"
+
 [logging]
 level = "INFO"
 # Structured JSON to file; human-readable to the console.
@@ -267,7 +273,7 @@ elevenlabs_model = "eleven_multilingual_v2"   # or "eleven_flash_v2_5" for speed
 elevenlabs_english = "EXAVITQu4vr4xnSDxMaL"   # Sarah
 elevenlabs_hindi = "EXAVITQu4vr4xnSDxMaL"     # the multilingual model speaks Hindi in her voice
 
-# Each team member's own ElevenLabs voice (by member key); the CEO uses the voice above.
+# Each team member's own ElevenLabs voice (by member key); the Chief of Staff uses the voice above.
 [voice.members]
 assistant = "EXAVITQu4vr4xnSDxMaL"  # Sarah
 engineer = "nPczCjzI2devNBz1zQrb"   # Brian
@@ -301,6 +307,12 @@ chiku_inbox = ""
 # Keys: gemini_api_key and groq_api_key in the OS credential store (run.py --set-secret).
 enabled = true             # false: the voice modules are never loaded
 start_muted = false        # true: start with the mic closed until the icon unmutes it
+wake_engine = "local"      # "local": names are heard on this computer, nothing sent before a wake
+                           # "cloud": the older gate that transcribes speech online
+wake_sound = true          # a short sound the moment a name is heard
+wake_sensitivity = 0.5     # 0 strict ... 1 eager; tune with: python run.py voice-test
+name_sensitivity = {}      # per name, e.g. { name = 0.7 }; Settings > Voice wins over it
+input_device = ""          # microphone name; empty = the system default (pick in Settings > Voice)
 live_model = "models/gemini-3.1-flash-live-preview"   # the models/ prefix is required
 idle_close_s = 30          # a conversation closes after this long with nobody speaking
 vad_threshold = 500        # mic loudness (16-bit RMS) that counts as speech for the wake gate

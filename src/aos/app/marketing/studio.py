@@ -105,6 +105,8 @@ class Studio:
     """brand -> "test" or "live". Test is the default: nothing real is ever sent in it."""
     offers: Offer | None = None
     """Told of each free video made, so a paid version can be offered for his approval."""
+    hold: Callable[[], str | None] | None = None
+    """Why nothing may be published from this computer now (standby); None when it may."""
 
     # --- reading the shop --------------------------------------------------
 

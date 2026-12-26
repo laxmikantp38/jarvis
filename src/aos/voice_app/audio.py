@@ -2,13 +2,15 @@
 
 The mic is 16 kHz mono 16-bit in 1024-sample chunks (Live's input format); the speaker plays
 Live's 24 kHz mono 16-bit output. Turning the mic off closes its stream entirely. Nothing is
-written to disk. `sounddevice` is imported on first use, so a missing PortAudio library is
-reported with the command that installs it rather than a traceback.
+written to disk; recovery of a lost mic is `mic_watch`. `sounddevice` is imported on first
+use, so a missing PortAudio library is reported with the command that installs it rather than
+a traceback.
 """
 
 from __future__ import annotations
 
 import io
+import logging
 import sys
 import threading
 import time
@@ -19,10 +21,14 @@ from typing import Any
 
 from aos.voice_app.wake import BLOCK_SAMPLES, SAMPLE_RATE, rms
 
+log = logging.getLogger(__name__)
+
 OUTPUT_RATE = 24_000
 OUTPUT_BLOCK = 1024
 LINUX_HINT = "sudo apt install libportaudio2"
 NO_MIC = "no microphone found"
+PORTAUDIO = threading.RLock()
+"""Held while a stream opens or a whole reply plays, so a device rescan never cuts one off."""
 
 
 class AudioUnavailable(RuntimeError):
@@ -65,40 +71,95 @@ class EchoGate:
         return True
 
 
+def _inputs(sd: Any) -> list[tuple[int, str]]:
+    """(index, name) of each input of the default host system, so no device is listed twice."""
+    devices = list(sd.query_devices())
+    try:
+        host = sd.query_devices(kind="input")["hostapi"]
+    except Exception:  # no default input: list them all
+        host = None
+    found: dict[str, int] = {}
+    for index, device in enumerate(devices):
+        if device["max_input_channels"] > 0 and host in (None, device["hostapi"]):
+            found.setdefault(str(device["name"]), index)
+    return [(index, name) for name, index in found.items()]
+
+
 class Microphone:
     """Opens a 16 kHz input stream and hands each chunk to `on_chunk` (on PortAudio's thread)."""
 
     def __init__(self, on_chunk: Callable[[bytes], None]) -> None:
         self._on_chunk = on_chunk
         self._stream: Any = None
+        self.last_chunk = 0.0
+        """When audio last arrived (monotonic), for noticing a dead stream."""
 
     @property
     def is_open(self) -> bool:
         return self._stream is not None
 
-    def open(self) -> None:
+    @property
+    def active(self) -> bool:
+        """False once PortAudio has stopped or lost the stream."""
+        try:
+            return self._stream is not None and bool(self._stream.active)
+        except Exception:
+            return False
+
+    def devices(self) -> list[str]:
+        try:
+            return [name for _index, name in _inputs(sound_device())]
+        except Exception:
+            return []
+
+    def refresh(self) -> None:
+        """Make PortAudio look at the devices again (it only does when it starts).
+
+        Only with every stream closed: skipped while this one is open or a reply plays.
+        """
+        if self._stream is not None or not PORTAUDIO.acquire(blocking=False):
+            return
+        try:
+            sd = sound_device()
+            sd._terminate()
+            sd._initialize()
+        except Exception:
+            log.debug("the audio devices could not be rescanned", exc_info=True)
+        finally:
+            PORTAUDIO.release()
+
+    def open(self, device: str = "") -> None:
+        """The named input, or the system default for ""."""
         if self._stream is not None:
             return
         sd = sound_device()
         try:
-            sd.query_devices(kind="input")
-        except Exception as missing:  # PortAudio says there is no default input device
-            raise AudioUnavailable(NO_MIC) from missing
+            if device:
+                index = next(i for i, name in _inputs(sd) if name == device)
+            else:
+                index = None
+                sd.query_devices(kind="input")
+        except Exception as missing:  # not there, or PortAudio has no default input
+            raise AudioUnavailable(f"{device} is not connected" if device else NO_MIC) from missing
 
         def callback(data: Any, _frames: int, _time: Any, _status: Any) -> None:
+            self.last_chunk = time.monotonic()
             self._on_chunk(bytes(data))
 
         try:
-            stream = sd.RawInputStream(
-                samplerate=SAMPLE_RATE,
-                channels=1,
-                dtype="int16",
-                blocksize=BLOCK_SAMPLES,
-                callback=callback,
-            )
-            stream.start()
+            with PORTAUDIO:
+                stream = sd.RawInputStream(
+                    samplerate=SAMPLE_RATE,
+                    channels=1,
+                    dtype="int16",
+                    blocksize=BLOCK_SAMPLES,
+                    device=index,
+                    callback=callback,
+                )
+                stream.start()
         except Exception as failure:  # PortAudioError and friends
             raise AudioUnavailable(f"The microphone could not be opened ({failure}).") from failure
+        self.last_chunk = time.monotonic()
         self._stream = stream
 
     def close(self) -> None:
@@ -106,6 +167,8 @@ class Microphone:
         if stream is not None:
             try:
                 stream.stop()
+            except Exception:  # a vanished device may refuse to stop; it is closed anyway
+                log.debug("the mic stream did not stop cleanly", exc_info=True)
             finally:
                 stream.close()
 
@@ -133,20 +196,25 @@ class Speaker:
             return
         sd = sound_device()
         try:
-            stream = sd.RawOutputStream(
-                samplerate=OUTPUT_RATE,
-                channels=1,
-                dtype="int16",
-                blocksize=OUTPUT_BLOCK,
-                callback=self._fill,
-            )
-            stream.start()
+            with PORTAUDIO:
+                stream = sd.RawOutputStream(
+                    samplerate=OUTPUT_RATE,
+                    channels=1,
+                    dtype="int16",
+                    blocksize=OUTPUT_BLOCK,
+                    callback=self._fill,
+                )
+                stream.start()
         except Exception as failure:
             raise AudioUnavailable(f"The speaker could not be opened ({failure}).") from failure
         if not self._measured:
             self.latency_s = float(stream.latency or 0.0)
             self._measured = True
         self._stream = stream
+
+    @property
+    def is_open(self) -> bool:
+        return self._stream is not None
 
     def _fill(self, out: Any, frames: int, _time: Any, _status: Any) -> None:
         wanted = frames * 2
@@ -204,5 +272,5 @@ def play_wav(data: bytes) -> None:
         frames = wav.readframes(wav.getnframes())
     if width != 2:  # noqa: PLR2004 - 16-bit is all the service produces
         raise AudioUnavailable("the spoken reply was not 16-bit audio")
-    with sd.RawOutputStream(samplerate=rate, channels=channels, dtype="int16") as stream:
-        stream.write(frames)
+    with PORTAUDIO, sd.RawOutputStream(samplerate=rate, channels=channels, dtype="int16") as out:
+        out.write(frames)

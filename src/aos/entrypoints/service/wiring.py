@@ -92,6 +92,7 @@ from aos.app.system.health import HealthService
 from aos.app.system.lifecycle import Lifecycle
 from aos.app.system.loop import TickLoop
 from aos.app.system.quit import QuitSwitch
+from aos.app.system.role import RoleKeeper
 from aos.app.system.state import SystemState
 from aos.app.system.watchdog import Watchdog
 from aos.app.team.team import Team, current_job
@@ -117,6 +118,7 @@ from aos.entrypoints.service.media_wiring import Media, build_media
 from aos.entrypoints.service.meeting_wiring import build_meetings
 from aos.entrypoints.service.notify_wiring import TeamNotify
 from aos.entrypoints.service.post_wiring import PostFlow, attach_posts
+from aos.entrypoints.service.role_wiring import build_role, gate_channels, hold_publishing
 from aos.entrypoints.service.scope_wiring import (
     job_scope,
     scoped_file_tools,
@@ -181,6 +183,7 @@ class Runtime:
     autopilot: Autopilot
     waking: Waking
     scheduler: Scheduler
+    role: RoleKeeper
     footage_watch: FootageWatch
     intake: Intake
     meetings: Meetings
@@ -209,7 +212,7 @@ def _studio_tools(studio: Studio, executor: Executor, teams: list[Team]) -> dict
     return {t.name: t for t in studio_tools(studio, job_scope(teams), open_approvals)}
 
 
-def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
+def build(settings: Settings, *, eval_mode: bool = False, service: bool = False) -> Runtime:
     # eval_mode leaves the job queue alone, so an evaluation can run beside the service.
     zone = settings.zone
 
@@ -263,7 +266,9 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
     media = build_media(
         settings, lambda: secret(NVIDIA_KEY), lambda: secret(ELEVENLABS_KEY), utc_now
     )
-    channels = _channels_for(settings, media, approvals_waiting(executor))
+    role = build_role(settings, bus, service=service)  # which computer is the main one
+    found = _channels_for(settings, media, approvals_waiting(executor), role)
+    channels = gate_channels(found, role)
     notifier = ChannelNotifier(
         channels=[c for c in channels if c is not account_of(channels)],
         account=account_of(channels),
@@ -306,7 +311,7 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
         executor,
         SqliteJobRepository(sessions),
         studio,
-        quiet(_notify(channels), sessions, teams),
+        quiet(TeamNotify(channels), sessions, teams),
         ai,
         fallback,
         UsageRecorder(usage_repo, current_job, utc_now, budget=budget),
@@ -318,8 +323,10 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
         conversations=SqliteConversationRepository(sessions),
         recover=not eval_mode,
         member_states=SqliteMemberStateRepository(sessions),
+        holds=lambda job: role.holds(job.created_at),
     )
     teams.append(team)
+    hold_publishing(role, executor, studio)
     studio.guard = PublishGuard(projects, social_accounts, team.member, executor.actions, utc_now)
     tools.update(
         {t.name: t for t in team_and_memory_tools(team, project_memory)}
@@ -339,6 +346,7 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
         usage_repo=usage_repo,
         ai=ai,
         channels=channels,
+        role=role,
     )
 
     tools.update(
@@ -376,6 +384,7 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
             )
         ),
         voice_live=voice_live,
+        role=role,
         social_health=(social := attach_social(settings, studio, sessions, health_alert(channels))),
         quit=QuitSwitch(paths.quit_flag(settings.environment), bus.emit, utc_now),
         settings=settings,
@@ -468,7 +477,7 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
             reload=reload_studio,
             videos=lambda: recent_videos(SqliteAssetRepository(sessions)),
             system=always_on.actions,
-            meetings=(meetings := build_meetings(settings, team, bus, projects, _notify(channels))),
+            meetings=(meetings := build_meetings(settings, team, bus, projects, TeamNotify(channels))),
             models=ModelCommand(ai, lambda: roster_of(settings), zone, utc_now),
             feedback=feedback_commands(feedback, utc_now),
             posts=posts.commands,
@@ -486,8 +495,3 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
 def _workspace_name(projects: SqliteProjectRepository, key: str) -> str:
     found = projects.get(key)
     return found.name if found is not None and found.is_workspace else ""
-
-
-def _notify(channels: list[Channel]) -> TeamNotify:
-    """Team results and approvals; see `TeamNotify`."""
-    return TeamNotify(channels)

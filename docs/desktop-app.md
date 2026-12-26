@@ -16,7 +16,7 @@ Two things, both on the PC the service runs on:
 - **Wake gate (always on, light).** The mic is read in 64 ms chunks and a plain loudness check
   cuts speech segments. Only segments of 0.4 to 6 s go to Groq Whisper for a transcript. A
   transcript that starts with a wake name opens a conversation:
-  - "<name>, what's on today?" goes to the CEO (`<name>` is the configured assistant name);
+  - "<name>, what's on today?" goes to the Chief of Staff (`<name>` is the configured assistant name);
   - "<name> team Zoya, make a reel for the ruby jhumki" goes to Zoya (a member's first name,
     key or title works);
   - a direct wake name from `[voice_app] wake_names` goes straight to its member, for
@@ -24,7 +24,7 @@ Two things, both on the PC the service runs on:
     ignored, with a log line.
 
   Mishearings are tolerated (one letter off, common sound-alikes, `wake_extra_aliases`).
-  A **double clap** (two sharp claps 0.2 to 0.8 s apart) opens a conversation with the CEO, like
+  A **double clap** (two sharp claps 0.2 to 0.8 s apart) opens a conversation with the Chief of Staff, like
   saying the name alone. It is pure local maths on the same chunks (no transcript, no cloud
   call); a single clap, steady noise, speech, and claps while the voice plays or the mic is
   muted are ignored. Settings: `clap_wake`, `clap_threshold` (16-bit peak, default 6000; the

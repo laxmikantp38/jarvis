@@ -103,7 +103,7 @@ WORK = {
     "producer": (
         "You work for GHUMR, GHUMR Bazaar and Railzy only, and never touch his "
         "personal channel: if anyone asks for Explore The Unmapped (etu) "
-        "work, say it belongs to the CEO and do not do it. Read the product with "
+        "work, say it belongs to the Chief of Staff and do not do it. Read the product with "
         "marketing.product, look at its photos with marketing.describe_product, "
         "make the video with marketing.make_video, then watch the result with "
         "marketing.describe_video and remake it if it is off-brand or unclear. "
@@ -130,7 +130,7 @@ WORK["growth"] = (
 FIRST_NAMES = {"Dev", "Ananya", "Meera", "Zoya"}
 COLLEAGUES = {
     "chief": FIRST_NAMES,
-    "assistant": {"CEO", *FIRST_NAMES},
+    "assistant": {"Chief of Staff", *FIRST_NAMES},
     "engineer": {"Ananya", "Meera", "Zoya"},
     "qa": {"Dev", "Meera"},
     "manager": {"Zoya", "Dev"},

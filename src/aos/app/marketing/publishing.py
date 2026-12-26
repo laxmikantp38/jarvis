@@ -151,6 +151,8 @@ class Publishing:
         `project`/`member`/`workspace` go to the publish guard, as the publish tool passes them.
         """
         studio = self._studio
+        if studio.hold is not None and (held := studio.hold()):
+            raise StudioError(held)
         asset = studio._asset(asset_id)
         chosen = self._chosen(asset, platforms, (project, member, workspace))
         # A story has no caption, and YouTube uses the YouTube title instead.

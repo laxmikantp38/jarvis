@@ -1,0 +1,95 @@
+import { useState } from "react";
+import { stamp } from "../../components/kit";
+import { Badge, Empty } from "../../components/ui";
+import { change } from "../../lib/api";
+import { useResource } from "../../lib/resource";
+import { useZone } from "../../lib/zone";
+
+export interface VoiceSetup {
+  enabled: boolean;
+  devices?: string[];
+  input_device?: string;
+  mic?: { state: string; device: string; problem: string };
+  engine?: "local" | "cloud";
+  wake?: "ready" | "cloud" | "off";
+  problem?: string;
+  names?: { name: string; say: string; member: string; sensitivity: number }[];
+  last_wake?: { at: string; name: string } | null;
+}
+
+const FIELD = "w-full rounded-lg border border-white/10 bg-navy-800/70 px-3 py-2 text-sm";
+
+function Sensitivity({ row, save }: { row: NonNullable<VoiceSetup["names"]>[number]; save: (value: number) => void }) {
+  const [value, setValue] = useState(row.sensitivity);
+  const commit = () => {
+    if (value !== row.sensitivity) save(value);
+  };
+  return (
+    <li className="grid items-center gap-2 py-2 sm:grid-cols-[13rem_1fr_3rem]">
+      <span className="text-sm font-medium">"{row.say}"</span>
+      <input type="range" min={0} max={1} step={0.05} value={value} aria-label={`Sensitivity for ${row.say}`}
+        onChange={(e) => setValue(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
+      <span className="text-xs text-ink-dim">{value.toFixed(2)}</span>
+    </li>
+  );
+}
+
+/** Settings > Voice: the microphone, how eagerly each name is heard, and the wake word's state. */
+export function Voice() {
+  const zone = useZone();
+  const [rescan, setRescan] = useState(0);
+  const [said, setSaid] = useState("");
+  const url = rescan ? "/api/voice/setup?rescan=true" : "/api/voice/setup";
+  const { data, error, loading, reload } = useResource<VoiceSetup>(url, rescan, 15_000);
+
+  if (!data) return <Empty>{loading ? "Loading..." : `${error || "Could not load."} Try again shortly.`}</Empty>;
+  if (!data.enabled) return <Empty>The voice is off. Turn it on with [voice_app] enabled = true.</Empty>;
+
+  const send = async (body: object) => {
+    const answer = await change("POST", "/api/voice/setup", body);
+    setSaid(answer.ok ? "Saved." : answer.message);
+    reload();
+  };
+  const devices = data.devices ?? [];
+  const chosen = data.input_device ?? "";
+  const state = data.wake === "ready" ? "Listening on this computer" : data.wake === "cloud" ? "Online transcription" : "Off";
+  return (
+    <div className="space-y-5">
+      <section aria-label="Microphone" className="space-y-2">
+        <h3 className="text-sm font-semibold">Microphone</h3>
+        <div className="flex flex-wrap items-center gap-3">
+          <select aria-label="Input device" className={`${FIELD} sm:max-w-md`} value={chosen}
+            onChange={(e) => void send({ input_device: e.target.value })}>
+            <option value="">System default</option>
+            {chosen && !devices.includes(chosen) && <option value={chosen}>{chosen} (not connected)</option>}
+            {devices.map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
+          <button type="button" className="text-sm font-semibold text-cyan hover:underline" onClick={() => setRescan((n) => n + 1)}>
+            Refresh list
+          </button>
+        </div>
+        {data.mic?.problem && <p className="text-xs text-warn">{data.mic.problem}</p>}
+      </section>
+      <section aria-label="Wake word" className="space-y-2">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          Wake word <Badge tone={data.wake === "off" ? "warn" : "ok"}>{state}</Badge>
+        </h3>
+        {data.problem && <p className="text-xs text-warn">{data.problem}. The double clap and the mic button still work.</p>}
+        <p className="text-sm text-ink-dim">
+          {data.last_wake ? `Last wake: ${data.last_wake.name}, ${stamp(data.last_wake.at, zone)}.` : "No wake since the voice started."}
+        </p>
+        {(data.names ?? []).length > 0 && (
+          <>
+            <p className="text-[11px] text-ink-dim">Higher hears a name more easily, and more often by mistake.</p>
+            <ul className="divide-y divide-white/5">
+              {(data.names ?? []).map((n) => (
+                <Sensitivity key={`${n.name}:${n.sensitivity}`} row={n} save={(sensitivity) => void send({ name: n.name, sensitivity })} />
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+      {said && <p role="status" className="text-sm">{said}</p>}
+    </div>
+  );
+}

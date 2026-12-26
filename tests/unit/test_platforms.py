@@ -17,6 +17,7 @@ SYSTEMS = ("windows", "mac", "linux")
 FOLDER = Path(platforms.__file__).parent
 MODULES = (
     "machine", "desktop", "startup", "app_install", "window", "calls", "lock", "shutdown",
+    "capabilities",
 )  # fmt: skip
 OWN = {"desktop"}  # each window adapter has its own helpers; all meet the Desktop port
 
@@ -60,6 +61,7 @@ def test_every_system_offers_the_same_functions(module: str) -> None:
         "calls": {"library"},
         "lock": {"try_lock", "unlock"},
         "shutdown": {"watch"},
+        "capabilities": {"capabilities"},
     }[module]  # fmt: skip
     assert needed <= common
     for name in needed:

@@ -15,12 +15,12 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import time
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from aos.voice_app import activity as mark
-from aos.voice_app import standby
+from aos.voice_app import local_wake, standby
 from aos.voice_app.activity import short
 from aos.voice_app.audio import EchoGate
 from aos.voice_app.live import (
@@ -45,6 +45,7 @@ from aos.voice_app.memory import OWNER, RecapSources, recap
 from aos.voice_app.persona import TOOLS, greeting_turn, instruction
 from aos.voice_app.tool_calls import ToolRunner
 from aos.voice_app.tools import ServiceDown
+from aos.voice_app.turns import Quiet, Reconnect, Switch, Turn
 from aos.voice_app.wake import Wake, rms
 
 if TYPE_CHECKING:
@@ -60,34 +61,6 @@ TURN_GRACE_S = 10.0
 ACK_S = 1.0
 """After stand_by: only audio already on its way in this time (the "Okay, sir.") plays."""
 STAND_BY_CAP_S = 3.0
-
-
-class Reconnect(Exception):
-    """The server asked us to move (go-away) or the watchdog found a dead session."""
-
-
-class Quiet(Exception):
-    """The server asked us to move while the owner had gone quiet: close, do not reconnect."""
-
-
-class Switch(Exception):
-    """The owner said another member's wake name mid-conversation."""
-
-    def __init__(self, wake: Wake) -> None:
-        super().__init__(wake.member)
-        self.wake = wake
-
-
-@dataclass
-class Turn:
-    """What has been heard and said in the turn so far, shown when it completes."""
-
-    heard: list[str] = field(default_factory=list)
-    said: list[str] = field(default_factory=list)
-    woke: bool = False
-    """The owner's words this turn started with a wake name (handled once per turn)."""
-    started: float | None = None
-    """When words were first heard this turn."""
 
 
 class Conversation:
@@ -106,7 +79,11 @@ class Conversation:
         self.unanswered = wake.command or ""
         """The last thing the owner said that has no reply yet: resent after a dead session,
         and the text of the fallback turn."""
-        self.pending_text = wake.command or greeting_turn()
+        self.capture = wake.capture
+        """A local wake's audio: what he said with the name, sent once the session is up."""
+        self.pending_text = wake.command or ("" if wake.capture else greeting_turn())
+        self.named = wake.capture is not None
+        """This turn began with a local wake, so the name in its transcript is handled."""
         held = engine.take_held()
         self.held_jobs = [job for _text, job in held if job]
         """Follow-ups held during do not disturb: told first, settled once sent."""
@@ -227,6 +204,7 @@ class Conversation:
                 async with self.parts.connector.connect(setup) as session:
                     self.parts.activity.note(mark.CONNECTED, f"Connected ({setup.model})")
                     failures, backoff = 0, FIRST_BACKOFF_S
+                    self._count_connected()
                     if not await self._speaker_up():
                         return
                     if await self.pump(session, setup):
@@ -238,6 +216,7 @@ class Conversation:
                 return
             except Reconnect as why:
                 self.parts.activity.note(mark.RECONNECT, f"Reconnecting ({why})")
+                self._count_reconnect()
                 setup = await self._next(setup)
                 continue
             except Exception as failure:  # websocket drops, refusals, timeouts
@@ -251,11 +230,20 @@ class Conversation:
                     return
                 code = close_code(failure)
                 self.parts.activity.note(mark.RECONNECT, f"Reconnecting in {backoff:.0f}s ({code})")
+                self._count_reconnect()
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, MAX_BACKOFF_S)
                 setup = await self._next(setup)
             finally:
                 self.session = None
+
+    def _count_connected(self) -> None:
+        if self.capture and not self.capture.sent and self.parts.local:
+            self.parts.local.counters.connected(self.capture)
+
+    def _count_reconnect(self) -> None:
+        if self.parts.local:
+            self.parts.local.counters.reconnected()
 
     async def _next(self, setup: Setup) -> Setup:
         """Resume with the handle; without one the new session gets a fresh recap, this talk
@@ -286,6 +274,8 @@ class Conversation:
             for job in self.held_jobs:
                 self.parts.memory.settle(job)
             self.held_jobs = []
+        if await local_wake.replay(self, session):
+            return True
         receiver = asyncio.create_task(self.receive(session))
         sender = asyncio.create_task(self.send(session))
         try:
@@ -343,6 +333,8 @@ class Conversation:
         loud = level >= self.parts.settings.vad_threshold and not speaker.playing
         if loud and self.sound_is_owner:
             self.last_activity = time.monotonic()  # the owner speaking, not the voice's echo
+        if self.named and self.capture:
+            self.capture.keep(chunk)  # "<name> team <member>": they get the whole request
         await session.send_audio(chunk)
 
     def _track_playback(self) -> None:
@@ -442,7 +434,7 @@ class Conversation:
         if self.turn.woke:
             return
         wake = self.engine.wake_of("".join(self.turn.heard))
-        if wake is None:
+        if wake is None or (self.named and not local_wake.switches(self, wake)):
             return
         self.turn.woke = True
         self.last_activity = time.monotonic()  # he called it by name: surely talking to it
@@ -450,6 +442,9 @@ class Conversation:
         self.parts.activity.note(mark.WAKE, f"Wake word: {self.engine.display(member)}")
         self.parts.view.show(State.WAKE, self.engine.display(member))
         if member != self.member:
+            if self.named and self.capture:  # their talk gets his own voice, not half a line
+                self.capture.sent, self.capture.command = False, True
+                raise Switch(Wake(member, "", capture=self.capture))
             raise Switch(Wake(member, wake.command))
         if not wake.command:
             await self.send_text(greeting_turn())
@@ -470,6 +465,7 @@ class Conversation:
             self.parts.view.transcript(self.name, said)
             self.parts.activity.note(mark.VOICE, f"{self.name}: {short(said)}")
         self.turn = Turn()
+        self.named = self.named and not heard
 
     # ------------------------------------------------------------------ fallback
 
@@ -478,6 +474,7 @@ class Conversation:
         if self.standing_by_at is not None:
             return  # standing by: nothing more is said
         self.parts.activity.note(mark.WARN, "Live unavailable; answering through the team")
+        self.unanswered = self.unanswered or await local_wake.request_in(self)
         if not self.unanswered:
             await self.engine.say_fallback(self.member, "Sorry, I lost the connection.")
             return

@@ -96,7 +96,7 @@ sets it, an ambiguous workspace-specific request gets a one-line question instea
 
 ## The team and job engine
 
-- **Roster.** Six members, fixed order (`domain/team/members.py`): the CEO (`chief`), Mona the Personal
+- **Roster.** Six members, fixed order (`domain/team/members.py`): the Chief of Staff (`chief`), Mona the Personal
   Assistant, the CTO, the QA Manager, the Social Media & Content Manager and the Video Editor. Each has its
   own brief, persona, tool belt and allowed workspaces. See [employees.md](employees.md).
 - **Jobs.** A job is a row in `team_job`: a JSON document (brief, steps, result, deadline, attempt) plus
@@ -133,7 +133,7 @@ sets it, an ambiguous workspace-specific request gets a one-line question instea
 - **Automations** (`automation`, `automation_run`, `app/scheduling/automations.py`): owner-defined schedules
   that each create a normal team job for one employee in one workspace, with the automation's instructions as
   the brief. Permissions, approvals, routing, budgets and logging apply as for any job. Each fire is recorded
-  with its job and outcome. They do not fire while OFF (optionally caught up once on ON). The CEO and Mona can
+  with its job and outcome. They do not fire while OFF (optionally caught up once on ON). The Chief of Staff and Mona can
   create one from a request with `automation.create`; the Automations page lists, edits, runs and shows
   history. A "Daily summary" and a "Weekly report" are seeded switched off.
 - **Catch-up:** at start the scheduler reports what came due while the PC was off and re-raises what is still

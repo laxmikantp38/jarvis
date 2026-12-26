@@ -31,6 +31,10 @@ nvidia-riva-client==2.28.0
 pillow==13.0.0
 imageio-ffmpeg==0.8.1
 sounddevice==0.5.6
+# Local wake word
+sherpa-onnx==2.0.4
+sherpa-onnx-core==2.0.4
+sentencepiece==0.2.3
 httpx==0.28.1
 
 # Desktop app window (optional: the service runs without it)

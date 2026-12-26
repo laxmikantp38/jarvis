@@ -3,22 +3,22 @@
 The team is defined in `src/aos/domain/team/members.py` (`roster()`), with personas in
 `src/aos/domain/team/personas.py`. Six members, in a fixed order. Each one runs as its own agent with its own
 brief (system prompt), persona, tool belt, allowed workspaces and model list. Every brief tells the member
-that the owner is their boss, to think like a veteran, and to be honest: never invent events, work or
+that the owner (Owner & CEO) is their boss, to think like a veteran, and to be honest: never invent events, work or
 results, and say plainly that they are an AI colleague when sincerely asked.
 
 ## The members
 
 | Key | Name | Title | Workspaces | Delegates |
 |---|---|---|---|---|
-| `chief` | the assistant (`AOS_AGENT_NAME`) | CEO | all, including `etu` and `personal` | yes |
-| `assistant` | Mona | Personal Assistant | `personal` | yes (to the CEO only) |
+| `chief` | the assistant (`AOS_AGENT_NAME`) | Chief of Staff | all, including `etu` and `personal` | yes |
+| `assistant` | Mona | Personal Assistant | `personal` | yes (to the Chief of Staff only) |
 | `engineer` | Dev Malhotra | Chief Technical Officer (CTO) | `ghumr`, `bazaar`, `railzy` | yes |
 | `qa` | Ananya Iyer | QA Manager | `ghumr`, `bazaar`, `railzy` | no |
 | `manager` | Meera Kapoor | Social Media & Content Manager | `ghumr`, `bazaar`, `railzy` | yes |
 | `producer` | Zoya Mirza | Video Editor / UGC Video Editor | `ghumr`, `bazaar`, `railzy` | no |
 
 Work with no workspace, or for a plain project that is not a workspace (for example `freelance`), counts as
-business work: only the CEO and business members take it, never Mona.
+business work: only the Chief of Staff and business members take it, never Mona.
 
 ### Tools by family
 
@@ -26,7 +26,7 @@ Tool names are exact names or a family prefix ending in `.`. Levels are in [perm
 
 | Member | Tools |
 |---|---|
-| CEO | `team.*`, `task.*`, `files.*`, `system.*`, `desktop.*`, `site.*`, `shell.run`, `web.fetch`, `memory.remember`, `memory.recall`, `telegram.call_owner`, `automation.create` |
+| Chief of Staff | `team.*`, `task.*`, `files.*`, `system.*`, `desktop.*`, `site.*`, `shell.run`, `web.fetch`, `memory.remember`, `memory.recall`, `telegram.call_owner`, `automation.create` |
 | Mona | `routine.*` (list, next, add, change, snooze, remove), `telegram.call_owner`, `automation.create`, `memory.remember`, `memory.recall`, `team.delegate`, `team.wait`, `system.notify`, `files.read`, `desktop.apps`, `desktop.open` |
 | CTO | `team.*`, `repo.*`, `site.*`, `files.read`, `files.list`, `files.write`, `web.fetch`, `memory.*`, `marketing.products`, `shell.run` |
 | QA Manager | `repo.status`, `repo.read`, `repo.search`, `repo.diff`, `repo.run`, `files.read`, `files.list`, `web.fetch`, `memory.*` |
@@ -37,7 +37,7 @@ Tool names are exact names or a family prefix ending in `.`. Levels are in [perm
 
 ### What each one does, and their persona
 
-- **CEO** (`chief`). Runs the company for the owner and handles his day end to end through the team.
+- **Chief of Staff** (`chief`). Runs the company for the owner and handles his day end to end through the team.
   Delegates technical work to the CTO, testing to the QA Manager, business marketing to the Manager and
   product or UGC videos to the Video Editor. Handles the personal channel Explore The Unmapped itself and
   never gives it to a business colleague. Runs the Windows PC (files, apps, processes, PowerShell,
@@ -48,7 +48,7 @@ Tool names are exact names or a family prefix ending in `.`. Levels are in [perm
 - **Mona** (`assistant`). Looks after the owner's personal day: his routine of alarms and reminders
   (`routine.*`; removing one needs his approval, she offers to switch it off instead), his preferences and
   what he asks her to remember (memory in the `personal` workspace), "what's my day" answers, and "call
-  me". Business, code, marketing and video work is never hers: she hands it to the CEO. Wakes directly on
+  me". Business, code, marketing and video work is never hers: she hands it to the Chief of Staff. Wakes directly on
   "Mona" (`[voice_app] wake_names`). *Persona:* 25+ years as an executive PA; warm, calm, discreet, always
   says "sir", short spoken answers.
 - **CTO** (`engineer`). Owns every repository (GHUMR store, GHUMR Bazaar, Railzy and this assistant),
@@ -68,7 +68,7 @@ Tool names are exact names or a family prefix ending in `.`. Levels are in [perm
   hooks, at most one emoji.
 - **Video Editor** (`producer`). Makes product videos and UGC reels for the business workspaces: reads the
   product, looks at its photos, makes the video, watches it back and remakes it if it is off-brand. Refuses
-  Explore The Unmapped work (it belongs to the CEO). *Persona:* Zoya, from Lucknow; a quiet craftsperson,
+  Explore The Unmapped work (it belongs to the Chief of Staff). *Persona:* Zoya, from Lucknow; a quiet craftsperson,
   perfectionist about the first two seconds, calls a template video a template video.
 
 All personas share one style block: text like a person texting a boss they respect, answer Hinglish in
@@ -109,8 +109,8 @@ Hinglish (always "aap", never "tu"), call colleagues by first name, disagree pol
   project (workspace), priority (`low`, `normal`, `high`, `urgent`), deadline, `depends_on` (job ids that
   must finish first) and expected output. `team.wait` (L0) waits for a result; `team.status` (L0) reads the
   board.
-- Only the CEO, Mona, the CTO and the Manager hold `team.delegate`. Mona may only hand work to the CEO; the
-  CEO's job then does not inherit the `personal` workspace and can name its own.
+- Only the Chief of Staff, Mona, the CTO and the Manager hold `team.delegate`. Mona may only hand work to the Chief of Staff; the
+  Chief of Staff's job then does not inherit the `personal` workspace and can name its own.
 - **Delegation never widens permissions.** The delegated job runs with the receiving member's own tools and
   levels, through the same executor and approvals. A job for a workspace the member may not work in is
   refused with the reason, both when assigned and when the queue picks it up.
@@ -136,7 +136,7 @@ The intended flow for code changes, written into the briefs:
    evidence. A `qa.result` event records the verdict in the activity log.
 4. On a pass, the CTO commits to a branch with `repo.branch_and_commit`. Never a push to main; `repo.push`
    and pull requests are L2, production deploys are L3.
-5. The CEO reports the change as done only after QA has passed it.
+5. The Chief of Staff reports the change as done only after QA has passed it.
 
 Limits today:
 

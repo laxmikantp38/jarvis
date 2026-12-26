@@ -82,7 +82,7 @@ def test_her_persona_says_sir_names_the_ceo_and_stays_short() -> None:
     persona = persona_of(ASSISTANT)
     assert len(persona) <= PERSONA_MAX
     assert "25+ years" in persona and "'sir'" in persona and "Hinglish" in persona
-    assert "the CEO" in persona and CHIEF_NAME not in persona and CHIEF_NAME not in MONA.brief
+    assert "the Chief of Staff" in persona and CHIEF_NAME not in persona and CHIEF_NAME not in MONA.brief
     for name in ("Dev", "Ananya", "Meera", "Zoya"):
         assert name in persona
     assert TEXTURE in MONA.brief and "'aap'" in TEXTURE

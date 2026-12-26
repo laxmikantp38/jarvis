@@ -47,6 +47,18 @@ def register_system_api(app: FastAPI, runtime: Runtime) -> None:
         """Whether the owner is at this PC (desk / break / away), to seat him in the office."""
         return JSONResponse((await run_in_threadpool(presence)).as_json(), headers=NO_STORE)
 
+    @app.get("/api/system/role")
+    async def role() -> JSONResponse:
+        """Whether this is the main computer: active, standby or checking."""
+        return JSONResponse(runtime.role.as_json(), headers=NO_STORE)
+
+    @app.post("/api/system/role/take-over", dependencies=guard)
+    async def take_over() -> JSONResponse:
+        """Make this the main computer; the other one steps down by itself."""
+        ok, message = await run_in_threadpool(runtime.role.take_over)
+        body = {"ok": ok, "message": message, **runtime.role.as_json()}
+        return JSONResponse(body, headers=NO_STORE)
+
     @app.get("/api/system/power")
     async def power() -> JSONResponse:
         """The header switch: on, pausing (still finishing a step) or off."""

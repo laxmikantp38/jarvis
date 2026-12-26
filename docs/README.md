@@ -8,7 +8,7 @@ was built and checked). The state described is the state on **2026-12-06**.
 
 ## Naming used in these docs
 
-- **The assistant** is the CEO of the virtual company (member key `chief`). Its display name is
+- **The assistant** is the Chief of Staff of the virtual company (member key `chief`). Its display name is
   configuration only: `AOS_AGENT_NAME` in the git-ignored `.env` (see `.env.example`). The name is never
   written in source, UI text or these docs. Where a doc shows a name in a command or a file name, it is
   written as `<name>`.

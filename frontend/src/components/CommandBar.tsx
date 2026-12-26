@@ -144,7 +144,7 @@ export function CommandBar() {
   const [listening, setListening] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [spoken, setSpoken] = useState<boolean>(() => readSpoken() ?? false);
-  /** Each member's own voice id (from the server); the CEO and anyone missing use the saved voice. */
+  /** Each member's own voice id (from the server); the Chief of Staff and anyone missing use the saved voice. */
   const voices = useRef<Record<string, string>>({});
   /** Until when replies are read aloud because the owner spoke the command hands-free. */
   const voiceReplies = useRef(0);

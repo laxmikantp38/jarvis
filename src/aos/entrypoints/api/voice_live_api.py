@@ -4,18 +4,21 @@ GET  /api/voice/live -> {state, muted, member, mic_ok, enabled, power, level, te
 POST /api/voice/live {muted: bool} -> the same, after the change
 
 Muting closes the mic stream. Live changes arrive on the event stream as `voice.state`.
+
+GET  /api/voice/setup[?rescan=true] -> microphones, the wake engine, its names, the last wake
+POST /api/voice/setup {input_device?: str, name?: str, sensitivity?: 0..1} -> the same
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeGuard
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi import Request as HttpRequest
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from aos.entrypoints.api.guard import json_body, local_only
+from aos.entrypoints.api.guard import json_body, local_host, local_only
 
 if TYPE_CHECKING:
     from aos.entrypoints.service.wiring import Runtime
@@ -38,3 +41,32 @@ def register_voice_live_api(app: FastAPI, runtime: Runtime) -> None:
             raise HTTPException(400, "send muted: true or false")
         body = await run_in_threadpool(runtime.voice_live.set_muted, muted)
         return JSONResponse(body, headers=NO_STORE)
+
+    @app.get("/api/voice/setup", dependencies=[Depends(local_host(runtime))])
+    async def voice_setup(rescan: bool = False) -> JSONResponse:
+        body = await run_in_threadpool(runtime.voice_live.setup, rescan)
+        return JSONResponse(body, headers=NO_STORE)
+
+    @app.post("/api/voice/setup", dependencies=guard)
+    async def set_voice_setup(http: HttpRequest) -> JSONResponse:
+        sent = await json_body(http)
+        device, name = sent.get("input_device"), sent.get("name")
+        level = sent.get("sensitivity")
+        if device is not None and not isinstance(device, str):
+            raise HTTPException(400, "input_device must be a device name, or empty")
+        pick = None
+        if name is not None or level is not None:
+            if not isinstance(name, str) or not _fraction(level):
+                raise HTTPException(400, "send name with sensitivity from 0 to 1")
+            pick = (name, float(level))
+        if device is None and pick is None:
+            raise HTTPException(400, "nothing to change")
+        if not await run_in_threadpool(runtime.voice_live.choose, device, pick):
+            raise HTTPException(409, "The voice is not running, or that name is not listened for.")
+        body = await run_in_threadpool(runtime.voice_live.setup, False)
+        return JSONResponse(body, headers=NO_STORE)
+
+
+def _fraction(value: object) -> TypeGuard[float]:
+    number = isinstance(value, int | float) and not isinstance(value, bool)
+    return number and 0.0 <= value <= 1.0  # type: ignore[operator]

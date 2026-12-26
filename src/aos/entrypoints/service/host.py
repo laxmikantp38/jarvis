@@ -29,6 +29,7 @@ from aos.domain.scheduling.trigger import NotificationClass
 from aos.domain.work.social import default_accounts
 from aos.entrypoints.api.app import create_app
 from aos.entrypoints.api.server import LocalInterface
+from aos.entrypoints.service.role_wiring import RoleFollower
 from aos.entrypoints.service.wiring import Runtime, build
 from aos.platforms import part
 from aos.ports.channel import InboundMessage, OutboundMessage
@@ -67,6 +68,8 @@ class ServiceHost:
         self._usage_pruned = ""
         self._events_pruned = ""
 
+    _follower: RoleFollower | None = None
+
     def run(self) -> int:
         configure(
             level=self._settings.logging.level,
@@ -76,7 +79,8 @@ class ServiceHost:
         )
         # AD-17: nothing that fires or polls starts before the lock is held.
         with FileInstanceLock(paths.lock_file(self._settings.environment)):
-            self._runtime = build(self._settings)
+            self._runtime = build(self._settings, service=True)
+            self._follower = RoleFollower(self._runtime, self._report_missed)
             if self._runtime.quit is not None:  # started again: an old quit no longer applies
                 self._runtime.quit.clear()
                 self._runtime.quit.bind(self._stop.set)
@@ -89,6 +93,7 @@ class ServiceHost:
             self._start_interface()
             self._start_voice()
             self._start_watching()
+            self._runtime.role.start()
             try:
                 self._serve()
                 try:
@@ -97,9 +102,12 @@ class ServiceHost:
                     log.warning("could not log the stop", exc_info=True)
                 # Before the channels go down, so the goodbye can still be sent. This is what
                 # removes the run marker: without it the next start reports a crash.
-                self._require_runtime().lifecycle.on_clean_stop()
+                self._require_runtime().lifecycle.on_clean_stop(
+                    send=self._require_runtime().role.active
+                )
                 self._clean.set()
             finally:
+                self._require_runtime().role.stop()
                 self._require_runtime().watchdog.stop()
                 self._stop_voice()
                 self._require_runtime().bus.close()
@@ -149,9 +157,6 @@ class ServiceHost:
 
         added = runtime.social_accounts.add_missing(default_accounts())
         sync_connected(runtime.social_accounts, runtime.projects, runtime.studio.publishers)
-        social = getattr(runtime, "social_health", None)
-        if social is not None:  # a read-only Meta check, off the startup path
-            social.check_in_background()
         if added:
             log.info("seeded %d social accounts", added)
 
@@ -165,9 +170,7 @@ class ServiceHost:
             print(f"  Set up your routine: {', '.join(seeded)}.\n", flush=True)
             log.info("seeded triggers: %s", seeded)
 
-        now = utc_now()
-        runtime.scheduler.prepare(now)
-        self._report_missed(runtime.scheduler.catch_up(now))
+        runtime.scheduler.prepare(utc_now())  # catching up waits for the role (RoleFollower)
         self._print_next_due()
 
     def _report_missed(self, missed: list[MissedOccurrence]) -> None:
@@ -289,12 +292,7 @@ class ServiceHost:
             channel.stop()
 
     def _start_watching(self) -> None:
-        """Tell the owner it started (and if it is back from a crash), then watch it."""
-        runtime = self._require_runtime()
-        recovered = runtime.lifecycle.on_start()
-        if recovered:
-            print(f"  {recovered}" + chr(10), flush=True)
-        runtime.watchdog.start()
+        self._require_runtime().watchdog.start()
 
     def _on_inbound(self, message: InboundMessage) -> None:
         """Every channel converges here; none gets a private route in (AD-6)."""
@@ -338,9 +336,12 @@ class ServiceHost:
         # Work first, then wait (the loop's first piece runs at once), so a check that is
         # already due never sits idle for a full tick. The loop has its own thread so the
         # watchdog can see it stall and start it again if it dies.
+        follower = self._follower
+        assert follower is not None  # noqa: S101 - built with the runtime
+        follower.follow()  # before the first tick: catching up comes first
         runtime.loop.start(lambda: self._work(runtime))
         while not self._stop.wait(1.0):
-            pass
+            follower.follow()
         runtime.watchdog.stop()  # first: it must not restart a loop that is being stopped
         runtime.loop.stop()
         runtime.loop.join(5.0)
@@ -348,22 +349,27 @@ class ServiceHost:
     def _work(self, runtime: Runtime) -> None:
         now = utc_now()
         state = runtime.system.state.state
+        # On standby nothing fires or goes out: it waits, unmarked, for promotion.
+        active = self._follower is None or self._follower.active
         paused = state.paused
-        runtime.scheduler.tick(now)  # holds back its own firings during a pause
-        if not paused:
+        held = paused or not active
+        if active:
+            runtime.scheduler.tick(now)  # holds back its own firings during a pause
+        if not held:
             runtime.footage_watch.run_if_due(now)
-        try:
-            runtime.autopilot.run_if_due(now)
-        except Exception:  # a failed morning run must not stop the scheduler
-            log.exception("marketing autopilot failed")
+        if active:
+            try:
+                runtime.autopilot.run_if_due(now)
+            except Exception:  # a failed morning run must not stop the scheduler
+                log.exception("marketing autopilot failed")
         lead = getattr(runtime, "lead", None)
-        if lead is not None and not paused:  # the day's reels: a cheap check, a job only if short
+        if lead is not None and not held:  # the day's reels: a cheap check, a job only if short
             try:
                 lead.catchup.run_if_due(now)
             except Exception:  # never stops the scheduler
                 log.exception("reels catch-up failed")
         posts = getattr(runtime, "posts", None)
-        if posts is not None and not paused:  # scheduled posts, once a minute; held while off
+        if posts is not None and not held:  # scheduled posts, once a minute; held while off
             posts.schedule.tick(now)
             try:  # an approval he granted whose job is gone is still carried out
                 posts.sweep.tick(now)
@@ -373,20 +379,20 @@ class ServiceHost:
             if chiku is not None:  # Chiku bridge jobs -> studio assets -> approval card
                 chiku.tick(now)
         automations = getattr(runtime, "automations", None)
-        if automations is not None:  # holds its own fires while switched off
+        if automations is not None and active:  # holds its own fires while switched off
             try:
                 automations.tick(now)
             except Exception:  # one bad automation must not stop the scheduler
                 log.exception("automations failed")
         growth = getattr(runtime, "growth", None)
-        if growth is not None:  # Kabir's morning and Monday reports; one cheap check per tick
+        if growth is not None and active:  # Kabir's morning and Monday reports; one cheap check per tick
             try:
                 growth.run_if_due(now)
             except Exception:  # a failed report must not stop the scheduler
                 log.exception("growth reports failed")
         if not (paused and state.pause_alarms):  # a pause that holds alarms silences them too
             runtime.waking.tick()
-        if not paused:  # switched off, nothing held for later goes out; turning on releases it
+        if not held:  # switched off, nothing held for later goes out; turning on releases it
             runtime.notifier.release_due()
             runtime.escalation.tick(now)  # paused while off; carries on from its step on ON
         self._backup_if_due()

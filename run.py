@@ -13,6 +13,7 @@ existing data.
     python run.py --register-startup  print the command to start on boot
     python run.py --install-autostart start hidden at every login, restart if it dies
     python run.py --remove-autostart  undo that
+    python run.py voice-test          tune the wake word (service stopped or muted)
     python run.py app                 the dashboard in its own window (app --install: icons)
 
 Standard library only: this must run before any dependency exists.
@@ -22,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -282,6 +284,14 @@ def _schema_revision(environment: str) -> str | None:
     return str(row[0]) if row else None
 
 
+def ensure_wake_model() -> bool:
+    """The local wake word model, fetched once when the voice uses it; offline only warns."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from aos.voice_app.kws_model import setup_model
+
+    return setup_model(CONFIG, say)
+
+
 def setup(environment: str) -> None:
     check_python()
     steps = [
@@ -289,6 +299,7 @@ def setup(environment: str) -> None:
         ensure_dependencies(),
         ensure_frontend(),
         ensure_config(),
+        ensure_wake_model(),
         ensure_directories(environment),
         ensure_migrations(environment),
         report_config_drift(),
@@ -310,7 +321,32 @@ def report(environment: str) -> int:
     for label, ok in checks:
         print(f"  {'ok     ' if ok else 'MISSING'}  {label}")
     print()
+    say("what works on this computer:")
+    for label, works in this_computer().items():
+        print(f"  {'yes' if works else 'no '}      {label}")
+    print()
     return 0 if all(ok for _, ok in checks) else 1
+
+
+def this_computer() -> dict[str, bool]:
+    """What works here. Asked of the project's Python when there is one, so installed libraries
+    are seen. Detection only."""
+    if in_venv() or not venv_python().exists():
+        found: dict[str, bool] = this_os("capabilities").capabilities()
+        return found
+    code = (
+        "import json; from aos.platforms import part; "
+        "print(json.dumps(part('capabilities').capabilities()))"
+    )
+    env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+    done = subprocess.run(  # noqa: S603
+        [str(venv_python()), "-c", code], env=env, capture_output=True, text=True, check=False
+    )
+    try:
+        answered: dict[str, bool] = json.loads(done.stdout)
+    except ValueError:
+        return {}
+    return answered
 
 
 def this_os(name: str) -> ModuleType:
@@ -394,7 +430,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "operator_command",
         nargs=argparse.REMAINDER,
-        help="eval|say|telegram-login|growth-report|app",
+        help="eval|say|telegram-login|growth-report|voice-test|app",
     )
     return parser
 
@@ -449,7 +485,8 @@ def main() -> int:
     for flag, command in flags.items():
         if getattr(args, flag):
             return start(environment, CLI, [command])
-    if args.operator_command[:1] in (["eval"], ["say"], ["telegram-login"], ["growth-report"]):
+    words = ("eval", "say", "telegram-login", "growth-report", "voice-test")
+    if args.operator_command and args.operator_command[0] in words:
         return start(environment, CLI, args.operator_command)
     return start(environment, SERVICE, [])
 

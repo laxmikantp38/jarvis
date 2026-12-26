@@ -94,7 +94,7 @@ export function OwnerMenu() {
         <OwnerPhoto owner={owner} />
         <span className="leading-tight">
           <span className="block text-sm font-semibold">{owner}</span>
-          <span className="block text-xs text-ink-dim">Owner</span>
+          <span className="block text-xs text-ink-dim">Owner &amp; CEO</span>
         </span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={`text-ink-dim ${open ? "rotate-180" : ""}`} aria-hidden><path d="M6 9l6 6 6-6" /></svg>
       </button>

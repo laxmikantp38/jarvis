@@ -1,4 +1,4 @@
-"""The automation family of the catalogue: `automation.create`, for the CEO and the assistant.
+"""The automation family of the catalogue: `automation.create`, for the Chief of Staff and the assistant.
 
 Kept apart from the tool so the catalogue reads it without loading the automation service.
 """

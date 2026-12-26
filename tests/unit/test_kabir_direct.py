@@ -1,4 +1,4 @@
-"""Kabir talks to the owner like the CEO does and hands work to the team like the CEO does.
+"""Kabir talks to the owner like the Chief of Staff does and hands work to the team like the Chief of Staff does.
 
 The team and the intake are the real ones (real dispatcher, fake agents that record what they
 were asked), as in the other conversation tests. No model, no network, no Telegram.

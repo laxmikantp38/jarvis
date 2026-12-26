@@ -1,5 +1,5 @@
 /**
- * Hands-free addressing, as plain text rules: "<name> ..." goes to the CEO, "<name> team <member> ..." to
+ * Hands-free addressing, as plain text rules: "<name> ..." goes to the Chief of Staff, "<name> team <member> ..." to
  * that member. The name comes from config; nothing here knows what it is. Matching ignores case and
  * forgives one wrong letter on words of four letters or more, plus a few generic sound-alike spellings.
  */
@@ -11,7 +11,7 @@ export interface WakeMember {
 }
 
 export interface Wake {
-  /** The member key ("chief" for the CEO), or null when "team" named nobody we know. */
+  /** The member key ("chief" for the Chief of Staff), or null when "team" named nobody we know. */
   member: string | null;
   /** What was said after the wake word (and the member), as heard. Empty when nothing followed. */
   command: string;
@@ -106,12 +106,15 @@ function namesOf(m: WakeMember): { own: string[]; title: string[] } {
   return { own, title };
 }
 
+/** What he used to call a member; still understood. */
+const OLD_NAMES: Record<string, string> = { ceo: "chief" };
+
 /**
  * Which member a heard word names, with the same tolerance as the wake word: key or first name exactly, then a
- * title word exactly, then the same with one wrong letter. Ties go to the earlier member (the CEO first).
+ * title word exactly, then the same with one wrong letter. Ties go to the earlier member (the Chief of Staff first).
  */
 export function findMember(word: string, members: readonly WakeMember[], aliases: Record<string, string> = {}): string | null {
-  const said = aliases[word] ?? word;
+  const said = OLD_NAMES[word] ?? aliases[word] ?? word;
   const named = members.map((m) => ({ key: m.key, ...namesOf(m) }));
   const passes: ((n: (typeof named)[number]) => boolean)[] = [
     (n) => n.own.includes(said),

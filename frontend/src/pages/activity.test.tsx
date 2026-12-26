@@ -98,7 +98,7 @@ it("sends the filters to the API and shows when nothing matches", async () => {
   await waitFor(() => expect(urls.some((u) => u.includes("q=jhumki"))).toBe(true));
 });
 
-it("opens the drawer with the tree: command, CEO job, Dev job with model and tools, QA, outcome", async () => {
+it("opens the drawer with the tree: command, Chief of Staff job, Dev job with model and tools, QA, outcome", async () => {
   open();
   fireEvent.click(await main().findByRole("button", { name: "ask Dev to fix the jhumki page" }));
   const drawer = await screen.findByRole("dialog", { name: "Lifecycle" });

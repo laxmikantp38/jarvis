@@ -11,7 +11,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from aos.entrypoints.api import chiku_status
+from aos.entrypoints.api import chiku_api, chiku_status
 from aos.entrypoints.api.chiku_api import register_chiku_api
 from aos.entrypoints.api.chiku_status import WIRE_SELF
 from tests.unit.chiku_support import NOW, World, job, make_world
@@ -28,6 +28,8 @@ def world(tmp_path: Path) -> World:
 
 
 def client(world: World, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    # The approval was asked at the world's fixed time: read at the same time, not today's.
+    monkeypatch.setattr(chiku_api, "utc_now", lambda: NOW)
     monkeypatch.setattr(chiku_status, "bridge_probe", lambda: {
         "running": True, "url": "http://127.0.0.1:8765", "detail": "answering on loopback"})
     monkeypatch.setattr(chiku_status, "tailscale_probe", lambda: {

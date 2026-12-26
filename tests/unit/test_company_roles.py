@@ -1,4 +1,4 @@
-"""The company roles: CEO, CTO, QA Manager, Social Media & Content Manager, Video Editor."""
+"""The company roles: Chief of Staff (the owner is the CEO), CTO, QA Manager, Social Media & Content Manager, Video Editor."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ BY = {m.key: m for m in TEAM}
 
 def test_the_titles_and_keys() -> None:
     assert [m.key for m in TEAM] == ["chief", "assistant", "engineer", "qa", "manager", "producer", "growth"]
-    assert BY["chief"].title == "CEO"
+    assert BY["chief"].title == "Chief of Staff"
     assert BY["assistant"].title == "Personal Assistant"
     assert BY["engineer"].title == "Chief Technical Officer (CTO)"
     assert BY["qa"].title == "QA Manager"
