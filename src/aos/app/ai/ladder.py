@@ -27,6 +27,7 @@ from typing import Protocol
 from aos.app.ai.health import ModelHealthTracker
 from aos.app.ai.registry import AiRegistry
 from aos.app.ai.usage import UsageRecorder
+from aos.common import service_wait
 from aos.domain.ai.registry import DEFAULT_TIMEOUT_S, VISION_LIST, Kind, ModelEntry, Provider, Rung
 from aos.domain.ai.usage import Outcome
 from aos.ports.model import Completion, ModelTimeout, ModelUnavailable
@@ -265,16 +266,7 @@ class ModelLadder:
                 previous = model.ref
                 continue
             try:
-                done = run_within(
-                    partial(
-                        self._adapter(rung.provider, model, key).converse,
-                        messages,
-                        system,
-                        tools,
-                        timeout_s=model.timeout,
-                    ),
-                    model.timeout,
-                )
+                done = self._call(rung, key, messages, system, tools)
             except ModelUnavailable as failure:
                 log.warning("%s failed on %s: %s", self._member, model.model_id, failure)
                 late = isinstance(failure, ModelTimeout)
@@ -300,6 +292,29 @@ class ModelLadder:
                 self._health.answered(model.ref)
             return dataclasses.replace(done, answered_by=label, fell_back_from="; ".join(said))
         raise _exhausted(tried, list(dict.fromkeys(blocked.values())))
+
+    def _call(
+        self,
+        rung: Rung,
+        key: str,
+        messages: list[dict[str, object]],
+        system: str,
+        tools: list[dict[str, object]] | None,
+    ) -> Completion:
+        """One rung's answer. A cooling rung tried because every rung cools is a service wait."""
+        model = rung.model
+        call = partial(
+            self._adapter(rung.provider, model, key).converse,
+            messages,
+            system,
+            tools,
+            timeout_s=model.timeout,
+        )
+        if self._health is None or not self._health.cooling(model.ref):
+            return run_within(call, model.timeout)
+        label = model.label or model.model_id
+        with service_wait.waits_on(f"{label} is cooling down; trying it again"):
+            return run_within(call, model.timeout)
 
     def _blocked(self, rungs: list[Rung], keys: dict[str, str]) -> dict[str, str]:
         """Ref -> why the budget gate stops it, for each rung that has a key."""

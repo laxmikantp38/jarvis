@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import re
 import subprocess
+import tempfile
+from collections.abc import Iterable
 from pathlib import Path
+
+from PIL import Image
 
 from aos.ports.media import MediaError
 
@@ -61,6 +66,60 @@ def duration(media: Path) -> float:
     return int(hours) * 3600 + int(minutes) * 60 + float(secs)
 
 
+MEAN_VOLUME = re.compile(r"mean_volume:\s*(-?[\d.]+|-inf) dB")
+
+
+def mean_volume(media: Path) -> float | None:
+    """The file's mean loudness in dB (ffmpeg volumedetect); None when it has no audio at all."""
+    if "Audio:" not in banner(media):
+        return None
+    result = call([binary(), "-hide_banner", "-i", str(media), "-vn", "-af", "volumedetect", "-f", "null", "-"])
+    found = MEAN_VOLUME.search(result.stderr)
+    if found is None:
+        return None
+    return float("-inf") if found.group(1) == "-inf" else float(found.group(1))
+
+
 def banner(media: Path) -> str:
     """What ffmpeg prints about a file: streams, sizes, codecs."""
     return call([binary(), "-hide_banner", "-i", str(media)]).stderr
+
+
+def encode(frames: Iterable[Image.Image], size: tuple[int, int], fps: int, out: Path) -> int:
+    """Raw RGB frames piped straight into an H.264 file with no sound; returns the frame count.
+
+    ffmpeg's own messages go to a file rather than a pipe, so a chatty encoder can never fill
+    a pipe nobody is reading and stall the frames being written.
+    """
+    command = [
+        binary(), "-hide_banner", "-loglevel", "error", "-y",
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{size[0]}x{size[1]}", "-r", str(fps),
+        "-i", "-", "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "19",
+        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out),
+    ]  # fmt: skip
+    count = 0
+    with tempfile.TemporaryFile() as errors:
+        # A list of arguments, no shell; the binary path comes from imageio-ffmpeg.
+        process = subprocess.Popen(command, stdin=subprocess.PIPE, stderr=errors)  # noqa: S603
+        assert process.stdin is not None  # noqa: S101 - asked for just above
+        try:
+            for frame in frames:
+                process.stdin.write(frame.convert("RGB").tobytes())
+                count += 1
+        except (BrokenPipeError, OSError):
+            pass  # ffmpeg stopped; its own message says why
+        finally:
+            with contextlib.suppress(OSError):
+                process.stdin.close()
+        try:
+            code = process.wait(timeout=TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired as failure:
+            process.kill()
+            msg = f"ffmpeg took longer than {TIMEOUT_SECONDS}s"
+            raise MediaError(msg) from failure
+        if code != 0:
+            errors.seek(0)
+            tail = errors.read().decode("utf-8", "replace").strip().splitlines()[-8:]
+            msg = f"ffmpeg failed: {chr(10).join(tail) or f'exit {code}'}"
+            raise MediaError(msg)
+    return count

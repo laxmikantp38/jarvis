@@ -27,6 +27,7 @@ from aos.app.intake.footage_commands import footage_reply
 from aos.app.intake.judgement_commands import JudgementCommands
 from aos.app.intake.model_command import ModelCommand
 from aos.app.intake.money_commands import MoneyCommands
+from aos.app.intake.post_commands import PostCommands, answer, is_post_command
 from aos.app.intake.routing import Routing
 from aos.app.intake.task_commands import complete_reply, open_tasks_reply
 from aos.app.intake.team_views import jobs_list, next_up, team_status
@@ -41,7 +42,7 @@ from aos.app.review.weekly import WeeklyReview
 from aos.app.scheduling.waking import Waking
 from aos.app.system.actions import SystemActions
 from aos.app.system.power import OFF_LINE
-from aos.app.team.conversation import spoken, talking_to
+from aos.app.team.conversation import TEAM, spoken, talking_to
 from aos.app.team.team import Team, TeamError
 from aos.app.work.capture import TaskCapture
 from aos.domain.team.members import Member
@@ -128,6 +129,7 @@ class Intake(Routing):
     meetings: Meetings | None = None
     models: ModelCommand | None = None
     feedback: FeedbackCommands | None = None
+    posts: PostCommands | None = None  # a post card's buttons: post <id> <verb>, slot <id> ..
     changes: dict[str, tuple[datetime, str]] = field(default_factory=dict)
     """channel -> (when, approval id) that is waiting on one line of feedback.
 
@@ -137,7 +139,7 @@ class Intake(Routing):
     def handle(self, message: InboundMessage, reply: Reply) -> None:
         """One inbound message; remembers whether it was spoken for the stored conversation."""
         token = spoken.set(message.voice)
-        picked = talking_to.set("" if message.member == "chief" else message.member)
+        picked = talking_to.set(self._thread_of(message))
         try:
             if not self._rated(message, reply):
                 self._handle(message, reply)
@@ -193,7 +195,7 @@ class Intake(Routing):
             reply(slash.send_changes(self.execution, self.team, feedback, raw, message.channel))
             return
 
-        for matches, respond in self._commands(message.channel):
+        for matches, respond in self._commands(message.channel, team=message.member == TEAM):
             if matches(text):
                 reply(respond(raw))
                 return
@@ -208,7 +210,7 @@ class Intake(Routing):
         # does it; only if there is neither team nor agent does the apology apply.
         reply(self._delegate(raw, message.channel))
 
-    def _commands(self, channel: str) -> list[tuple[Matcher, Responder]]:
+    def _commands(self, channel: str, *, team: bool = False) -> list[tuple[Matcher, Responder]]:
         """Order matters only where prefixes could overlap.
 
         The channel is closed over rather than stored, because an approval's
@@ -216,6 +218,11 @@ class Intake(Routing):
         no per-message state.
         """
         return [
+            # "Meera, ..." in the team chat or on Telegram: hers alone, whatever the words.
+            (
+                lambda text: self._names_someone(text, channel, team=team),
+                lambda raw: self._to_named(raw, channel, team=team),
+            ),
             (_exactly("next", "what's next", "whats next"), lambda _: self._next_up()),
             (_starting("now", "what now", "what should i do"), self.deciding.what_now),
             (_exactly("plan", "today", "schedule"), self.deciding.plan),
@@ -262,6 +269,7 @@ class Intake(Routing):
             (_exactly("shape", "day shape"), self.commute.today_shape),
             (_exactly("tools", "what can you do"), self.execution.tools),
             (_exactly("waiting", "pending", "approvals"), self.execution.waiting),
+            (is_post_command, lambda raw: answer(self, raw, channel)),
             (_starting("approve", "yes"), lambda raw: self._decide(raw, channel, granted=True)),
             (
                 _starting("deny", "refuse", "no"),

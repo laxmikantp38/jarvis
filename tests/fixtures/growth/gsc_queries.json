@@ -1,0 +1,50 @@
+{
+ "rows": [
+  {
+   "keys": [
+    "ghumr"
+   ],
+   "clicks": 60,
+   "impressions": 300,
+   "ctr": 0.2,
+   "position": 1.2
+  },
+  {
+   "keys": [
+    "anarkali set online"
+   ],
+   "clicks": 12,
+   "impressions": 900,
+   "ctr": 0.0133,
+   "position": 11.4
+  },
+  {
+   "keys": [
+    "cotton kurta set for women"
+   ],
+   "clicks": 5,
+   "impressions": 400,
+   "ctr": 0.0125,
+   "position": 9.1
+  },
+  {
+   "keys": [
+    "blue anarkali suit"
+   ],
+   "clicks": 2,
+   "impressions": 60,
+   "ctr": 0.033,
+   "position": 16.8
+  },
+  {
+   "keys": [
+    "ethnic wear brand"
+   ],
+   "clicks": 1,
+   "impressions": 500,
+   "ctr": 0.002,
+   "position": 3.4
+  }
+ ],
+ "responseAggregationType": "byProperty"
+}

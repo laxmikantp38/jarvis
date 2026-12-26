@@ -11,12 +11,16 @@ from dataclasses import dataclass, field
 
 from aos.adapters.system.keyring_secrets import KeyringSecretStore
 from aos.adapters.system.settings import Settings
-from aos.domain.team.members import roster
+from aos.common.paths import state_dir
+from aos.domain.team.members import roster_of
+from aos.ports.audio import AudioPort
 from aos.voice_app import activity as mark
 from aos.voice_app.activity import Activity
-from aos.voice_app.audio import AudioUnavailable, Microphone, Speaker, play_wav
+from aos.voice_app.audio import AudioUnavailable, Microphone, Speaker
+from aos.voice_app.call_engine import CallEngine, CallHooks, NoGate, Silent
 from aos.voice_app.engine import Engine, Parts
 from aos.voice_app.live import GeminiConnector
+from aos.voice_app.memory import VoiceMemory
 from aos.voice_app.tools import ServiceApi, Tools
 from aos.voice_app.transcribe import GroqTranscriber, whisper_language
 from aos.voice_app.view import StateView
@@ -24,6 +28,7 @@ from aos.voice_app.wake import Person
 
 log = logging.getLogger(__name__)
 
+MEMORY_FILE = "voice_memory.json"
 GEMINI_KEY = "gemini_api_key"
 GROQ_KEY = "groq_api_key"
 HINGLISH = "Haan, nahi, kya, kaise, karo, batao, bolo, theek hai, acha, yaar."
@@ -76,8 +81,13 @@ class App:
 
 def people_of(settings: Settings) -> tuple[list[Person], dict[str, str]]:
     """Who can be named after the wake word, and each one's persona text (the fallback)."""
-    team = roster(settings.agent_name)
+    team = roster_of(settings)
     return [Person(m.key, m.name, m.title) for m in team], {m.key: m.brief for m in team}
+
+
+def memory_of(settings: Settings) -> VoiceMemory:
+    """The voice's turns and follow-ups, shared by the desktop voice and the phone calls."""
+    return VoiceMemory.at(state_dir(settings.environment) / MEMORY_FILE)
 
 
 def wake_prompt(name: str, people: list[Person], wake_names: dict[str, str]) -> str:
@@ -113,13 +123,48 @@ def build(settings: Settings, activity: Activity, view: StateView) -> App:
         ),
         connector=GeminiConnector(gemini),
         tools=Tools(ServiceApi(settings.voice_app.api_base)),
-        speaker=speaker,
+        audio=speaker,
         activity=activity,
         view=view,
-        play_wav=play_wav,
         personas=lambda key: briefs.get(key, ""),
+        zone=settings.timezone,
+        memory=memory_of(settings),
     )
     app.engine = Engine(parts)
     app.mic = Microphone(app.engine.feed)
     view.follow_level(lambda: speaker.level)
     return app
+
+
+def build_call(  # noqa: PLR0913 - one call's facts
+    settings: Settings,
+    gemini: str,
+    audio: AudioPort,
+    hooks: CallHooks,
+    *,
+    member: str = "",
+    opening: str = "",
+    limit_s: float = 0.0,
+) -> CallEngine:
+    """The conversation for one answered Telegram call, around the call's own audio.
+
+    With a `member` the call is theirs (their persona, voice and tools) and opens with exactly
+    `opening`; without one it is the CEO's, as ever."""
+    people, briefs = people_of(settings)
+    parts = Parts(
+        settings=settings.voice_app,
+        name=settings.agent_name,
+        owner=settings.owner_name,
+        people=people,
+        transcriber=NoGate(),
+        connector=GeminiConnector(gemini),
+        tools=Tools(ServiceApi(settings.voice_app.api_base)),
+        audio=audio,
+        activity=Activity(console=False),
+        view=Silent(),
+        personas=lambda key: briefs.get(key, ""),
+        zone=settings.timezone,
+        memory=memory_of(settings),
+    )
+    extra = {"limit_s": limit_s} if limit_s else {}
+    return CallEngine(parts, hooks, member=member, opening=opening, **extra)

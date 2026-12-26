@@ -10,9 +10,9 @@ export interface Lane {
 export const LANES: Lane[] = [
   { id: "backlog", title: "Backlog", statuses: ["created"] },
   { id: "todo", title: "To Do", statuses: ["assigned"] },
-  { id: "progress", title: "In Progress", statuses: ["in_progress", "planning"] },
+  { id: "progress", title: "In Progress", statuses: ["in_progress", "planning", "awaiting_service"] },
   { id: "review", title: "Under Review", statuses: ["under_review", "waiting_approval", "waiting_input"] },
-  { id: "done", title: "Completed", statuses: ["completed"] },
+  { id: "done", title: "Completed", statuses: ["completed", "verified"] },
 ];
 export const HELD_STATUSES = ["paused", "failed", "cancelled"];
 
@@ -24,7 +24,9 @@ export const STATUS_WORD: Record<string, string> = {
   waiting_input: "Needs input",
   waiting_approval: "Needs approval",
   under_review: "Under review",
+  awaiting_service: "Awaiting external service",
   completed: "Completed",
+  verified: "Verified",
   failed: "Failed",
   cancelled: "Cancelled",
   paused: "Paused",
@@ -33,8 +35,8 @@ export const STATUS_WORD: Record<string, string> = {
 
 export const STATUS_TONE: Record<string, string> = {
   created: "dim", assigned: "cyan", planning: "violet", in_progress: "violet",
-  waiting_input: "warn", waiting_approval: "warn", under_review: "warn",
-  completed: "ok", failed: "bad", cancelled: "dim", paused: "warn", missing: "bad",
+  waiting_input: "warn", waiting_approval: "warn", under_review: "warn", awaiting_service: "warn",
+  completed: "ok", verified: "ok", failed: "bad", cancelled: "dim", paused: "warn", missing: "bad",
 };
 
 export const PRIORITY_TONE: Record<string, string> = { urgent: "bad", high: "warn", normal: "cyan", low: "dim" };
@@ -73,13 +75,22 @@ export function groupBoard(jobs: BoardJob[]): Grouped {
 
 /** Steps taken out of the step budget; completed work is whole, unstarted work is empty. */
 export function progressOf(job: BoardJob): number {
-  if (job.status === "completed") return 100;
+  if (job.status === "completed" || job.status === "verified") return 100;
   if (!job.steps || !job.step_budget) return 0;
   return Math.min(95, Math.round((job.steps / job.step_budget) * 100));
 }
 
 // One implementation each, shared with the workspace pages.
 export { colourOf as workspaceColour, verbsFor } from "./workspaces";
+
+/** Statuses a job can be moved to another employee from: queued, paused or failed, never running. */
+export const REASSIGNABLE = new Set(["created", "assigned", "paused", "failed"]);
+export const canReassign = (job: { status: string }): boolean => REASSIGNABLE.has(job.status);
+
+/** What the QA check said, as a short word for a card, or "" when none ran. */
+export function verificationWord(job: { verification?: string }): string {
+  return { verified: "QA passed", failed_qa: "QA failed", unchecked: "Not QA-checked" }[job.verification ?? ""] ?? "";
+}
 export type { Verb } from "./workspaces";
 
 export interface Load {

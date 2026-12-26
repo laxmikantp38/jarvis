@@ -8,6 +8,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+QUIT_FLAG = "quit-requested"
+"""The file a quit leaves in the state folder: the startup loop sees it and does not restart."""
+
 
 def project_root() -> Path:
     """Repository root, found by walking up to the directory holding pyproject.toml."""
@@ -46,6 +49,11 @@ def lock_file(environment: str) -> Path:
 def state_dir(environment: str) -> Path:
     """Runtime state that is not the database — heartbeat, last-run markers."""
     return data_dir(environment) / "state"
+
+
+def quit_flag(environment: str) -> Path:
+    """Present from a quit until the app is opened again (see `aos.desktop.keeper`)."""
+    return state_dir(environment) / QUIT_FLAG
 
 
 def backup_dir(environment: str) -> Path:

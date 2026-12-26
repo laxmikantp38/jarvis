@@ -10,6 +10,7 @@ rarely change and the agents ask about the same few repeatedly.
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import logging
 import re
@@ -34,6 +35,8 @@ SITEMAP_TTL_SECONDS = 6 * 3600
 PRODUCT_TTL_SECONDS = 24 * 3600
 _LOC = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>", re.IGNORECASE)
 _MAX_CHILD_SITEMAPS = 20
+_URL_BLOCK = re.compile(r"<url>(.*?)</url>", re.IGNORECASE | re.DOTALL)
+_IMAGE_LOC = re.compile(r"<image:loc>\s*([^<\s]+)\s*</image:loc>", re.IGNORECASE)
 
 
 class StoreCatalogue:
@@ -54,6 +57,23 @@ class StoreCatalogue:
             raise WebError(f"no product URLs in the sitemap of {origin}")
         self._write(self._sitemap_file(origin), urls)
         return urls
+
+    def product_images(self, site: str) -> dict[str, str]:
+        """The first picture the sitemap lists for each product page; may be empty."""
+        origin = site_origin(site)
+        path = self._sitemap_file(origin).with_suffix(".images.json")
+        cached = self._read(path, SITEMAP_TTL_SECONDS)
+        if isinstance(cached, dict):
+            return {str(k): str(v) for k, v in cached.items()}
+        images: dict[str, str] = {}
+        for text in self._sitemap_texts(origin):
+            for block in _URL_BLOCK.findall(text):
+                page, picture = _LOC.search(block), _IMAGE_LOC.search(block)
+                if page and picture and "/product/" in page.group(1):
+                    images.setdefault(page.group(1), html.unescape(picture.group(1)))
+        if images:
+            self._write(path, images)
+        return images
 
     def product(self, url: str) -> Product:
         cached = self._read(self._product_file(url), PRODUCT_TTL_SECONDS)
@@ -86,15 +106,16 @@ class StoreCatalogue:
         scored.sort()
         return [url for _, _, url in scored[: max(limit, 0)]]
 
-    def _crawl_sitemap(self, origin: str) -> list[str]:
+    def _sitemap_texts(self, origin: str) -> list[str]:
         root = self._fetcher.text(f"{origin}/sitemap.xml")
-        locations = _LOC.findall(root)
-        if "<sitemapindex" in root.lower():
-            # An index points at child sitemaps; follow them one level down.
-            children = [loc for loc in locations if loc.endswith(".xml")]
-            locations = []
-            for child in children[:_MAX_CHILD_SITEMAPS]:
-                locations.extend(_LOC.findall(self._fetcher.text(child)))
+        if "<sitemapindex" not in root.lower():
+            return [root]
+        # An index points at child sitemaps; follow them one level down.
+        children = [loc for loc in _LOC.findall(root) if loc.endswith(".xml")]
+        return [self._fetcher.text(child) for child in children[:_MAX_CHILD_SITEMAPS]]
+
+    def _crawl_sitemap(self, origin: str) -> list[str]:
+        locations = [loc for text in self._sitemap_texts(origin) for loc in _LOC.findall(text)]
         host = urllib.parse.urlsplit(origin).netloc
         seen: set[str] = set()
         urls: list[str] = []
@@ -154,4 +175,5 @@ def _product_from(data: dict[str, object]) -> Product:
         price=str(data.get("price", "")),
         images=tuple(str(image) for image in images) if isinstance(images, list) else (),
         category=str(data.get("category", "")),
+        category_url=str(data.get("category_url", "")),
     )

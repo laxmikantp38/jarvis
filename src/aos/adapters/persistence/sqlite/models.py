@@ -215,6 +215,8 @@ class ApprovalRow(Base):
     outcome: Mapped[str] = mapped_column(String(16), default="pending")
     decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     decided_by: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    chosen: Mapped[str] = mapped_column(Text, default="", server_default="")
+    """JSON of the inputs he fixed when deciding (0036); empty for every older row."""
 
 
 class ActionRow(Base):

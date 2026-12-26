@@ -12,6 +12,7 @@ def test_each_state_has_its_own_colour() -> None:
         State.THINKING: "#ff6b00",
         State.SPEAKING: "#20d98a",
         State.MUTED: "#ff3366",
+        State.DND: "#ff9500",
         State.ERROR: "#ff3355",
         State.OFF: "#3a4a5a",
     }
@@ -29,6 +30,7 @@ def test_status_lines_use_the_configured_name() -> None:
     assert status_text(State.LISTENING, "Marvis") == "Listening for 'Marvis'"
     assert status_text(State.LISTENING, "Marvis", "Zoya") == "Talking to Zoya"
     assert status_text(State.MUTED, "Marvis") == "Muted"
+    assert status_text(State.DND, "Marvis") == "Do not disturb — say 'Marvis, I'm back'"
     assert status_text(State.OFF, "Marvis") == "Marvis is off"
     assert status_text(State.ERROR, "Marvis", detail="no microphone found") == (
         "no microphone found"

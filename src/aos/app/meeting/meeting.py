@@ -41,7 +41,12 @@ SCAN = 200
 EVERYONE = ("engineer", "qa", "manager", "producer")
 """The four employees, in the office's order; the default attendees."""
 
-RUNNING = {JobStatus.PLANNING, JobStatus.IN_PROGRESS, JobStatus.UNDER_REVIEW}
+RUNNING = {
+    JobStatus.PLANNING,
+    JobStatus.IN_PROGRESS,
+    JobStatus.AWAITING_SERVICE,
+    JobStatus.UNDER_REVIEW,
+}
 WAITING = {JobStatus.WAITING_APPROVAL, JobStatus.WAITING_INPUT}
 
 
@@ -213,7 +218,7 @@ class Meetings:
         running = next((j for j in open_jobs if j.status in RUNNING), None)
         waiting = [j for j in open_jobs if j.status in WAITING]
         failed = next((j for j in mine if j.status is JobStatus.FAILED), None)
-        finished = next((j for j in mine if j.status is JobStatus.COMPLETED), None)
+        finished = next((j for j in mine if j.status.succeeded), None)
         parts: list[str] = []
         if running is not None:
             parts.append(

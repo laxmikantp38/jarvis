@@ -14,6 +14,7 @@ import signal
 import threading
 from dataclasses import dataclass
 from datetime import timedelta
+from pathlib import Path
 
 from aos.adapters.system.file_instance_lock import FileInstanceLock
 from aos.adapters.system.settings import Settings
@@ -78,6 +79,9 @@ class ServiceHost:
         # AD-17: nothing that fires or polls starts before the lock is held.
         with FileInstanceLock(paths.lock_file(self._settings.environment)):
             self._runtime = build(self._settings)
+            if self._runtime.quit is not None:  # started again: an old quit no longer applies
+                self._runtime.quit.clear()
+                self._runtime.quit.bind(self._stop.set)
             self._install_signal_handlers()
             self._announce()
             self._report_downtime()
@@ -147,6 +151,9 @@ class ServiceHost:
 
         added = runtime.social_accounts.add_missing(default_accounts())
         sync_connected(runtime.social_accounts, runtime.projects, runtime.studio.publishers)
+        social = getattr(runtime, "social_health", None)
+        if social is not None:  # a read-only Meta check, off the startup path
+            social.check_in_background()
         if added:
             log.info("seeded %d social accounts", added)
 
@@ -351,12 +358,34 @@ class ServiceHost:
             runtime.autopilot.run_if_due(now)
         except Exception:  # a failed morning run must not stop the scheduler
             log.exception("marketing autopilot failed")
+        lead = getattr(runtime, "lead", None)
+        if lead is not None and not paused:  # the day's reels: a cheap check, a job only if short
+            try:
+                lead.catchup.run_if_due(now)
+            except Exception:  # never stops the scheduler
+                log.exception("reels catch-up failed")
+        posts = getattr(runtime, "posts", None)
+        if posts is not None and not paused:  # scheduled posts, once a minute; held while off
+            posts.schedule.tick(now)
+            try:  # an approval he granted whose job is gone is still carried out
+                posts.sweep.tick(now)
+            except Exception:  # never stops the scheduler
+                log.exception("granted publish sweep failed")
+            chiku = getattr(posts, "chiku", None)
+            if chiku is not None:  # Chiku bridge jobs -> studio assets -> approval card
+                chiku.tick(now)
         automations = getattr(runtime, "automations", None)
         if automations is not None:  # holds its own fires while switched off
             try:
                 automations.tick(now)
             except Exception:  # one bad automation must not stop the scheduler
                 log.exception("automations failed")
+        growth = getattr(runtime, "growth", None)
+        if growth is not None:  # Kabir's morning and Monday reports; one cheap check per tick
+            try:
+                growth.run_if_due(now)
+            except Exception:  # a failed report must not stop the scheduler
+                log.exception("growth reports failed")
         if not (paused and state.pause_alarms):  # a pause that holds alarms silences them too
             runtime.waking.tick()
         if not paused:  # switched off, nothing held for later goes out; turning on releases it
@@ -376,11 +405,17 @@ class ServiceHost:
             retain_days=BACKUP_RETAIN_DAYS,
             now=utc_now,
         )
-        if (service.directory / f"aos-{utc_now():%Y-%m-%d}.db").exists():
+        made = (service.directory / f"aos-{utc_now():%Y-%m-%d}.db").exists()
+        copy = self._settings.backup.copy_to.strip()
+        if made and (not copy or (Path(copy) / f"aos-{utc_now():%Y-%m-%d}.db").exists()):
             return
         try:
-            service.create()
-            service.prune()
+            if not made:
+                service.create()
+                service.prune()
+            if copy:
+                extras = (paths.config_file(),)
+                service.copy_off_disk(Path(copy), self._settings.backup.copy_keep_days, extras)
         except Exception:  # a failed backup is logged, and retried next tick
             log.exception("daily backup failed")
 

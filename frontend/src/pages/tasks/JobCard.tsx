@@ -1,6 +1,6 @@
 import { stamp } from "../../components/kit";
 import { Face } from "../../components/Face";
-import { dueText, progressOf, workspaceColour } from "../../lib/tasks";
+import { dueText, progressOf, verificationWord, workspaceColour } from "../../lib/tasks";
 import type { BoardJob } from "../../lib/workTypes";
 import { JobControls } from "./JobControls";
 import type { Report } from "./JobControls";
@@ -53,11 +53,16 @@ export function JobCard({ job, zone, open, report, after }: {
       >
         <div className="flex items-start justify-between gap-2">
           <p className="line-clamp-2 text-[15px] font-bold leading-snug">{job.title}</p>
-          {job.status === "completed" && <span aria-hidden className="text-lg font-bold text-[#12A56A]">&#10003;</span>}
+          {(job.status === "completed" || job.status === "verified") && <span aria-hidden className="text-lg font-bold text-[#12A56A]">&#10003;</span>}
         </div>
         {job.project && <p className="mt-0.5 text-sm font-semibold" style={{ color: colour }}>({job.project_name || job.project})</p>}
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {job.status !== "completed" && <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${chip.css}`}><span aria-hidden className="h-2 w-2 rounded-full bg-current" />{chip.word}</span>}
+          {verificationWord(job) && (
+            <span title={job.verification_note || undefined} className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${job.verification === "verified" ? "bg-[#20D98A]/20 text-[#0E8A57]" : job.verification === "failed_qa" ? "bg-[#FF4D5E]/15 text-[#D12B3D]" : "bg-navy-900/10 text-navy-700"}`}>
+              {verificationWord(job)}
+            </span>
+          )}
           {job.attempt > 1 && <span className="rounded-md bg-navy-900/10 px-2 py-0.5 text-[11px] font-semibold text-navy-700">attempt {job.attempt}</span>}
           {due && <span className={`text-[11px] ${job.overdue ? "font-bold text-[#D12B3D]" : "text-navy-700"}`}>{due}</span>}
         </div>
@@ -72,7 +77,7 @@ export function JobCard({ job, zone, open, report, after }: {
         <div className="mt-2 flex items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-1.5 text-xs text-navy-700">
             <Face who={{ key: job.member, name: job.member_name, initials: job.initials, colour: job.colour }} size="sm" />
-            <span className="truncate">{job.member_name}</span>
+            <span className="truncate">{job.member_name}{job.requested_by_name ? ` · from ${job.requested_by_name.split(" ")[0]}` : ""}</span>
           </span>
           <JobControls job={job} report={report} after={after} light />
         </div>

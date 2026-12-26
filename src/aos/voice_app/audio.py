@@ -111,7 +111,10 @@ class Microphone:
 
 
 class Speaker:
-    """A 24 kHz output stream fed from a buffer; `clear()` stops the voice at once."""
+    """The desktop's `AudioPort` out side: a 24 kHz output stream fed from a buffer.
+
+    `clear()` stops the voice at once; `play_wav()` plays a whole fallback reply on its own stream.
+    """
 
     def __init__(self) -> None:
         self._buffer = bytearray()
@@ -179,6 +182,9 @@ class Speaker:
 
     def since_end_s(self) -> float:
         return time.monotonic() - self._ended_at if self._ended_at else 1e9
+
+    def play_wav(self, data: bytes) -> None:
+        play_wav(data)
 
     def close(self) -> None:
         self.clear()

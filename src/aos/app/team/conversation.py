@@ -10,7 +10,7 @@ from __future__ import annotations
 import contextvars
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
@@ -37,6 +37,9 @@ PAGE_MAX = 200
 BACKOFF = timedelta(minutes=30)
 PER_MESSAGE_CHARS = 2000
 CHIEF = "chief"
+TEAM = "team"
+"""Every member's thread shown as one chat; never a thread of its own."""
+SAME_MESSAGE = timedelta(seconds=5)
 
 spoken: contextvars.ContextVar[bool] = contextvars.ContextVar("spoken", default=False)
 """True while a message that arrived as speech is being handled."""
@@ -77,6 +80,23 @@ def _clean_payload(payload: dict[str, Any] | None) -> dict[str, Any] | None:
         else v
         for k, v in payload.items()
     }
+
+
+def _once(messages: list[Message]) -> list[Message]:
+    """One message he sent to several people at once is stored in each thread: shown once."""
+    kept: list[Message] = []
+    for m in messages:
+        twin = next((k for k in reversed(kept[-6:]) if k.speaker == OWNER), None)
+        if (
+            m.speaker == OWNER
+            and twin is not None
+            and twin.member != m.member
+            and twin.text == m.text
+            and abs(m.at - twin.at) <= SAME_MESSAGE
+        ):
+            continue
+        kept.append(m)
+    return kept
 
 
 @dataclass
@@ -231,6 +251,24 @@ class Conversation:
         found, more = self.repo.page(member, before, max(1, min(limit, PAGE_MAX)))
         cursor = found[0].id if found else (before or self.repo.top_id(member) + 1)
         return found, more, cursor
+
+    def team_history(
+        self, members: Sequence[str], before: int | None = None, limit: int = 50
+    ) -> tuple[list[Message], bool, int]:
+        """Every member's thread as one chat, by time, paged by message id like one thread."""
+        size = max(1, min(limit, PAGE_MAX))
+        found: list[Message] = []
+        more = False
+        for member in members:
+            page, older = self.repo.page(member, before, size)
+            found.extend(page)
+            more = more or older
+        found.sort(key=lambda m: m.id)
+        if len(found) > size:
+            found, more = found[-size:], True
+        top = max((self.repo.top_id(m) for m in members), default=0)
+        cursor = found[0].id if found else (before or top + 1)
+        return _once(found), more, cursor
 
     def context(self, job_member: str, job_id: str, origin: str = "") -> str:
         """The thread to put before a job's request, or empty when the job is not a conversation.

@@ -28,7 +28,7 @@ def verdict_of(job: Job) -> str:
 
 def qa_result(job: Job) -> dict[str, object] | None:
     """The event's data when `job` is a QA job that has just completed or failed, else None."""
-    if job.member != QA_MEMBER or job.status not in {JobStatus.COMPLETED, JobStatus.FAILED}:
+    if job.member != QA_MEMBER or not (job.status.succeeded or job.status is JobStatus.FAILED):
         return None
     summary = " ".join(redact(job.result).split())[:SUMMARY_LIMIT]
     data: dict[str, object] = {

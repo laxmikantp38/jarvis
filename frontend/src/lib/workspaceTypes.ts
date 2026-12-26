@@ -18,6 +18,9 @@ export interface SocialAccount {
   url: string;
   connected: boolean;
   credential: string;
+  /** YouTube only: the connected channel (never a token). */
+  channel_title?: string;
+  channel_id?: string;
 }
 
 export interface WorkCounts {
@@ -102,7 +105,8 @@ export interface PlatformAnalytics {
   handle: string;
   connected: boolean;
   published: number;
-  stats: { posts_counted: number; metrics: Record<string, number> } | null;
+  /** Stored numbers; `unavailable` names each metric the platform would not give, with the reason. */
+  stats: { posts_counted: number; metrics: Record<string, number>; unavailable?: Record<string, string> } | null;
   note: string;
 }
 
@@ -224,6 +228,10 @@ export interface CalendarItem {
   workspace: string;
   workspace_name: string;
   status: string;
+  /** A social post: its publication id, whether it is a TEST record, and whether it can still move. */
+  publication?: string;
+  test?: boolean;
+  can_reschedule?: boolean;
 }
 
 export interface CalendarDoc {

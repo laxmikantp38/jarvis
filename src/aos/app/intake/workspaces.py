@@ -89,10 +89,18 @@ def read(text: str, projects: list[Project]) -> Reading:
     return Reading()
 
 
+_SAID_GHUMR = re.compile(r"\bg(?:h)?(?:oo|ou|u)m(?:a|e)?r\b")
+_DEVANAGARI_GHUMR = ("घूमर", "घुमर", "घुमार", "घूमार", "गूमर")
+
+
 def _normalise(text: str) -> str:
     """Make `GHUMR Bazaar` and `bazaar.ghumr.in` mean Bazaar alone, not GHUMR as well."""
     text = re.sub(r"https?://", "", text)
     text = re.sub(r"\bwww\.", "", text)
+    # Spoken and typed spellings of GHUMR (voice transcripts write it as it sounds).
+    text = _SAID_GHUMR.sub("ghumr", text)
+    for spelt in _DEVANAGARI_GHUMR:
+        text = text.replace(spelt, "ghumr")
     text = text.replace("bazaar.ghumr.in", "bazaar").replace("ghumr bazaar", "bazaar")
     return text.replace("ghumr.in", "ghumr")
 

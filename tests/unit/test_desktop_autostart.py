@@ -165,3 +165,36 @@ def test_an_install_removes_the_browser_window_opener(tmp_path: Path, launch: La
     opener.write_text("stub")
     assert opener in remove_legacy("win32", launch, places)
     assert not opener.exists()
+
+
+def test_the_keeper_restarts_the_service_until_a_quit_or_another_copy(tmp_path: Path) -> None:
+    from aos.desktop.keeper import keeper_script
+
+    root = tmp_path / "repo"
+    python = root / ".venv" / "Scripts" / "python.exe"
+    script = keeper_script(python, root)
+    lines = script.split("\r\n")
+    assert f'shell.Run("""{python}"" ""{root / "run.py"}"" --env live", 0, True)' in script
+    flag = root / "data" / "live" / "state" / "quit-requested"
+    assert f'flag = "{flag}"' in lines
+    loop = lines[lines.index("Do") : lines.index("Loop") + 1]
+    assert "  If files.FileExists(flag) Or code = 2 Then Exit Do" in loop
+    assert "  WScript.Sleep 30000" in loop
+    assert "  If files.FileExists(flag) Then Exit Do" in loop
+    # at login: a flag from before this boot is cleared, one from this session keeps it off
+    assert "  If files.GetFile(flag).DateLastModified < BootTime() Then" in lines
+    assert lines.index("    WScript.Quit") < lines.index("Do")
+    assert "LastBootUpTime" in script
+
+
+def test_install_autostart_writes_the_keeper(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.unit.test_bootstrap import _load_bootstrap
+
+    boot = _load_bootstrap()
+    monkeypatch.setattr(boot.os, "name", "nt")
+    monkeypatch.setattr(boot, "_startup_folder", lambda: tmp_path / "Startup")
+    assert boot.install_autostart() == 0
+    written = (tmp_path / "Startup" / "PersonalAgentOS.vbs").read_bytes()
+    assert b"quit-requested" in written and b"\r\nLoop\r\n" in written

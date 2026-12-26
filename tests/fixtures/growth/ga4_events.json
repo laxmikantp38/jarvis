@@ -1,0 +1,199 @@
+{
+ "dimensionHeaders": [
+  {
+   "name": "date"
+  },
+  {
+   "name": "eventName"
+  }
+ ],
+ "metricHeaders": [
+  {
+   "name": "eventCount",
+   "type": "TYPE_INTEGER"
+  }
+ ],
+ "rows": [
+  {
+   "dimensionValues": [
+    {
+     "value": "20261201"
+    },
+    {
+     "value": "view_item"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "90"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "20261201"
+    },
+    {
+     "value": "add_to_cart"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "20"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "20261201"
+    },
+    {
+     "value": "begin_checkout"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "9"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "20261201"
+    },
+    {
+     "value": "purchase"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "3"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "20261202"
+    },
+    {
+     "value": "view_item"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "110"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "20261202"
+    },
+    {
+     "value": "add_to_cart"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "25"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "20261202"
+    },
+    {
+     "value": "begin_checkout"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "10"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "20261202"
+    },
+    {
+     "value": "purchase"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "4"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "20261203"
+    },
+    {
+     "value": "view_item"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "100"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "20261203"
+    },
+    {
+     "value": "add_to_cart"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "22"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "20261203"
+    },
+    {
+     "value": "begin_checkout"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "8"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "20261203"
+    },
+    {
+     "value": "purchase"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "2"
+    }
+   ]
+  }
+ ],
+ "rowCount": 12
+}

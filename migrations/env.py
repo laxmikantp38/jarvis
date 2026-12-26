@@ -17,6 +17,9 @@ from aos.adapters.persistence.sqlite import (  # noqa: F401 - each registers its
     budget_repository,
     escalation_repository,
     feedback_models,
+    member_state_repository,
+    qa_repository,
+    social_insight_repository,
 )
 from aos.adapters.persistence.sqlite.models import Base
 from aos.adapters.system.settings import load_settings

@@ -21,11 +21,16 @@ def tool_roots(settings: Settings) -> tuple[Path, ...]:
     return tuple(dict.fromkeys([paths.project_root().resolve(), *extra]))
 
 
+def screenshots_dir(settings: Settings) -> Path:
+    """Where system.screenshot saves."""
+    return paths.data_dir(settings.environment) / "screens"
+
+
 def base_tools(settings: Settings, capture: TaskCapture) -> dict[str, Tool]:
     roots = tool_roots(settings)
     home = roots[0]
     repos = {k: Path(v) for k, v in settings.access.repos.items() if Path(v).is_dir()}
-    shots = paths.data_dir(settings.environment) / "screens"
+    shots = screenshots_dir(settings)
     found: list[Tool] = [
         ReadFile(roots),
         ListFiles(roots),

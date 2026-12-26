@@ -75,7 +75,9 @@ class Status:
 
     def invoke(self, inputs: dict[str, str]) -> ToolResult:
         lines = []
+        states = self.team.states()
         for member in self.team.members:
             now = self.team.presence.presence(member.key)
-            lines.append(f"{member.name} ({member.title}): {now.state.value} {now.doing}".strip())
+            state = states.get(member.key, now.state).value
+            lines.append(f"{member.name} ({member.title}): {state} {now.doing}".strip())
         return ToolResult(ok=True, outputs={"team": "\n".join(lines)})

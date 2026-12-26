@@ -1,0 +1,373 @@
+{
+ "ok": true,
+ "generated_at": "2026-12-14T08:00:00+05:30",
+ "period": {
+  "from": "2026-12-07T00:00:00+05:30",
+  "to": "2026-12-14T00:00:00+05:30",
+  "to_exclusive": true,
+  "timezone": "Asia/Kolkata",
+  "days": 7
+ },
+ "source": "ghumr-db",
+ "data": {
+  "status": "PUBLISHED",
+  "total": 10,
+  "count": 10,
+  "next_cursor": null,
+  "products": [
+   {
+    "slug": "item-0",
+    "title": "Jaipur Block Print Kurta",
+    "category": "Kurta",
+    "status": "PUBLISHED",
+    "mrp": "1999.00",
+    "retail_price_ex_tax": {
+     "min": "900.00",
+     "max": "1100.00"
+    },
+    "supplier_cost": {
+     "min": "500.00",
+     "max": "600.00"
+    },
+    "margin_ex_tax": {
+     "min": "400.00",
+     "max": "520.00"
+    },
+    "availability": {
+     "in_stock_variants": 3,
+     "total_variants": 4,
+     "stock_qty": null,
+     "sellable_variants_min": 3,
+     "sellable_variants_max": 3,
+     "oldest_mapping_synced_at": "2026-12-14T06:00:00+05:30"
+    },
+    "image_count": 4,
+    "description_length": 300,
+    "published_at": null,
+    "created_at": "2026-11-01T10:00:00+05:30",
+    "period": {
+     "units_sold": 2,
+     "sales_ex_tax": "1800.00"
+    }
+   },
+   {
+    "slug": "item-1",
+    "title": "Indigo Cotton Anarkali",
+    "category": "Kurta",
+    "status": "PUBLISHED",
+    "mrp": "1999.00",
+    "retail_price_ex_tax": {
+     "min": "900.00",
+     "max": "1100.00"
+    },
+    "supplier_cost": {
+     "min": "500.00",
+     "max": "600.00"
+    },
+    "margin_ex_tax": {
+     "min": "450.00",
+     "max": "600.00"
+    },
+    "availability": {
+     "in_stock_variants": 2,
+     "total_variants": 3,
+     "stock_qty": null,
+     "sellable_variants_min": 2,
+     "sellable_variants_max": 2,
+     "oldest_mapping_synced_at": "2026-12-14T06:00:00+05:30"
+    },
+    "image_count": 4,
+    "description_length": 300,
+    "published_at": null,
+    "created_at": "2026-11-01T10:00:00+05:30",
+    "period": {
+     "units_sold": 1,
+     "sales_ex_tax": "1500.00"
+    }
+   },
+   {
+    "slug": "item-2",
+    "title": "Chanderi Dupatta Set",
+    "category": "Kurta",
+    "status": "PUBLISHED",
+    "mrp": "1999.00",
+    "retail_price_ex_tax": {
+     "min": "900.00",
+     "max": "1100.00"
+    },
+    "supplier_cost": {
+     "min": "500.00",
+     "max": "600.00"
+    },
+    "margin_ex_tax": {
+     "min": "300.00",
+     "max": "380.00"
+    },
+    "availability": {
+     "in_stock_variants": 1,
+     "total_variants": 2,
+     "stock_qty": null,
+     "sellable_variants_min": 1,
+     "sellable_variants_max": 1,
+     "oldest_mapping_synced_at": "2026-12-14T06:00:00+05:30"
+    },
+    "image_count": 4,
+    "description_length": 300,
+    "published_at": null,
+    "created_at": "2026-11-01T10:00:00+05:30",
+    "period": {
+     "units_sold": 1,
+     "sales_ex_tax": "900.00"
+    }
+   },
+   {
+    "slug": "item-3",
+    "title": "Linen Co-ord Set",
+    "category": "Kurta",
+    "status": "PUBLISHED",
+    "mrp": "1999.00",
+    "retail_price_ex_tax": {
+     "min": "900.00",
+     "max": "1100.00"
+    },
+    "supplier_cost": {
+     "min": "500.00",
+     "max": "600.00"
+    },
+    "margin_ex_tax": {
+     "min": "350.00",
+     "max": "450.00"
+    },
+    "availability": {
+     "in_stock_variants": 0,
+     "total_variants": 3,
+     "stock_qty": null,
+     "sellable_variants_min": 0,
+     "sellable_variants_max": 0,
+     "oldest_mapping_synced_at": null
+    },
+    "image_count": 4,
+    "description_length": 300,
+    "published_at": null,
+    "created_at": "2026-11-01T10:00:00+05:30",
+    "period": {
+     "units_sold": 0,
+     "sales_ex_tax": null
+    }
+   },
+   {
+    "slug": "item-4",
+    "title": "Kalamkari Saree",
+    "category": "Kurta",
+    "status": "PUBLISHED",
+    "mrp": "1999.00",
+    "retail_price_ex_tax": {
+     "min": "900.00",
+     "max": "1100.00"
+    },
+    "supplier_cost": {
+     "min": "500.00",
+     "max": "600.00"
+    },
+    "margin_ex_tax": {
+     "min": "600.00",
+     "max": "900.00"
+    },
+    "availability": {
+     "in_stock_variants": 0,
+     "total_variants": 2,
+     "stock_qty": null,
+     "sellable_variants_min": 0,
+     "sellable_variants_max": 0,
+     "oldest_mapping_synced_at": null
+    },
+    "image_count": 4,
+    "description_length": 300,
+    "published_at": null,
+    "created_at": "2026-11-01T10:00:00+05:30",
+    "period": {
+     "units_sold": 0,
+     "sales_ex_tax": null
+    }
+   },
+   {
+    "slug": "item-5",
+    "title": "Bandhani Lehenga",
+    "category": "Kurta",
+    "status": "PUBLISHED",
+    "mrp": "1999.00",
+    "retail_price_ex_tax": {
+     "min": "900.00",
+     "max": "1100.00"
+    },
+    "supplier_cost": {
+     "min": "500.00",
+     "max": "600.00"
+    },
+    "margin_ex_tax": {
+     "min": "700.00",
+     "max": "1200.00"
+    },
+    "availability": {
+     "in_stock_variants": 4,
+     "total_variants": 4,
+     "stock_qty": null,
+     "sellable_variants_min": 2,
+     "sellable_variants_max": 4,
+     "oldest_mapping_synced_at": "2026-12-14T06:00:00+05:30"
+    },
+    "image_count": 4,
+    "description_length": 300,
+    "published_at": null,
+    "created_at": "2026-11-01T10:00:00+05:30",
+    "period": {
+     "units_sold": 0,
+     "sales_ex_tax": null
+    }
+   },
+   {
+    "slug": "item-6",
+    "title": "Cotton Tee Plain",
+    "category": "Kurta",
+    "status": "PUBLISHED",
+    "mrp": "1999.00",
+    "retail_price_ex_tax": {
+     "min": "900.00",
+     "max": "1100.00"
+    },
+    "supplier_cost": {
+     "min": "500.00",
+     "max": "600.00"
+    },
+    "margin_ex_tax": {
+     "min": "150.00",
+     "max": "200.00"
+    },
+    "availability": {
+     "in_stock_variants": 0,
+     "total_variants": 5,
+     "stock_qty": null,
+     "sellable_variants_min": 0,
+     "sellable_variants_max": 0,
+     "oldest_mapping_synced_at": null
+    },
+    "image_count": 4,
+    "description_length": 300,
+    "published_at": null,
+    "created_at": "2026-11-01T10:00:00+05:30",
+    "period": {
+     "units_sold": 0,
+     "sales_ex_tax": null
+    }
+   },
+   {
+    "slug": "item-7",
+    "title": "Embroidered Hoodie",
+    "category": "Kurta",
+    "status": "PUBLISHED",
+    "mrp": "1999.00",
+    "retail_price_ex_tax": {
+     "min": "900.00",
+     "max": "1100.00"
+    },
+    "supplier_cost": {
+     "min": "500.00",
+     "max": "600.00"
+    },
+    "margin_ex_tax": {
+     "min": "250.00",
+     "max": "300.00"
+    },
+    "availability": {
+     "in_stock_variants": 0,
+     "total_variants": 4,
+     "stock_qty": null,
+     "sellable_variants_min": 0,
+     "sellable_variants_max": 0,
+     "oldest_mapping_synced_at": null
+    },
+    "image_count": 4,
+    "description_length": 300,
+    "published_at": null,
+    "created_at": "2026-11-01T10:00:00+05:30",
+    "period": {
+     "units_sold": 0,
+     "sales_ex_tax": null
+    }
+   },
+   {
+    "slug": "item-8",
+    "title": "Mulmul Kurta",
+    "category": "Kurta",
+    "status": "PUBLISHED",
+    "mrp": "1999.00",
+    "retail_price_ex_tax": {
+     "min": "900.00",
+     "max": "1100.00"
+    },
+    "supplier_cost": {
+     "min": "500.00",
+     "max": "600.00"
+    },
+    "margin_ex_tax": {
+     "min": "380.00",
+     "max": "500.00"
+    },
+    "availability": {
+     "in_stock_variants": 2,
+     "total_variants": 3,
+     "stock_qty": null,
+     "sellable_variants_min": 0,
+     "sellable_variants_max": 2,
+     "oldest_mapping_synced_at": "2026-12-14T06:00:00+05:30"
+    },
+    "image_count": 4,
+    "description_length": 300,
+    "published_at": null,
+    "created_at": "2026-11-01T10:00:00+05:30",
+    "period": {
+     "units_sold": 0,
+     "sales_ex_tax": null
+    }
+   },
+   {
+    "slug": "item-9",
+    "title": "Ikat Dupatta",
+    "category": "Kurta",
+    "status": "PUBLISHED",
+    "mrp": "1999.00",
+    "retail_price_ex_tax": {
+     "min": "900.00",
+     "max": "1100.00"
+    },
+    "supplier_cost": {
+     "min": "500.00",
+     "max": "600.00"
+    },
+    "margin_ex_tax": {
+     "min": "200.00",
+     "max": "200.00"
+    },
+    "availability": {
+     "in_stock_variants": 0,
+     "total_variants": 1,
+     "stock_qty": null,
+     "sellable_variants_min": 0,
+     "sellable_variants_max": 0,
+     "oldest_mapping_synced_at": null
+    },
+    "image_count": 4,
+    "description_length": 300,
+    "published_at": null,
+    "created_at": "2026-11-01T10:00:00+05:30",
+    "period": {
+     "units_sold": 0,
+     "sales_ex_tax": null
+    }
+   }
+  ]
+ },
+ "warnings": [
+  "Orders belong to the period they were created in (IST), as on the admin dashboard."
+ ]
+}

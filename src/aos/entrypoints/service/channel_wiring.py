@@ -87,6 +87,7 @@ def _bot(settings: Settings, media: Media | None) -> Channel | None:
         media.voice.transcribe_file if media else None,
         media.voice.voice_note if media else None,
         paths.data_dir(settings.environment) / "media" / "voice",
+        owner_id=settings.telegram.owner_user_id,
     )
     return RateLimitedChannel(telegram, settings.telegram.max_per_minute, time.monotonic, run_later)
 

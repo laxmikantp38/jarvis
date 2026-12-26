@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { W, box } from "../../pages/office/geometry";
 
@@ -13,36 +12,23 @@ export type ScreenKind = "editor" | "terminal" | "tests" | "social" | "video";
 
 export const SCREEN_KINDS: Record<string, ScreenKind[]> = {
   engineer: ["terminal", "editor", "editor"],
-  qa: ["editor", "tests", "terminal"],
+  qa: ["tests", "editor"],
   manager: ["social"],
   producer: ["video"],
 };
 
-/** The screen that carries the lock-screen clock while its owner is free. */
-const MAIN: Record<string, number> = { engineer: 1, qa: 1, manager: 0, producer: 0 };
-
 /** The data-screen names the rest of the office (and its tests) already use. */
 const TAG: Record<ScreenKind, string> = { editor: "code", terminal: "terminal", tests: "tests", social: "planner", video: "timeline" };
 
-const cq = (n: number) => `${(n / W) * 100}cqw`;
+/** Screen text was sized for the old art's smaller monitors; the new ones are about twice as large on the scene. */
+const TEXT = 2.1;
+const cq = (n: number) => `${((n * TEXT) / W) * 100}cqw`;
 const TOKENS = ["#c792ea", "#82aaff", "#c3e88d", "#ffcb6b", "#89ddff", "#f78c6c", "#eeffff"];
 const LINES = Array.from({ length: 18 }, (_, i) => ({
   indent: [0, 1, 2, 2, 1, 2, 3, 2, 1, 0, 1, 2, 2, 1, 0, 1, 2, 1][i],
   parts: [8 + ((i * 7) % 14), 6 + ((i * 5) % 18), 4 + ((i * 11) % 12)].slice(0, 1 + (i % 3)),
   c: i,
 }));
-
-function useClock(on: boolean): string {
-  const fmt = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const [t, setT] = useState(fmt);
-  useEffect(() => {
-    if (!on) return;
-    setT(fmt());
-    const id = window.setInterval(() => setT(fmt()), 20_000);
-    return () => window.clearInterval(id);
-  }, [on]);
-  return t;
-}
 
 function Frame({ r, kind, children, style }: { r: Rect; kind: string; children: ReactNode; style?: CSSProperties }) {
   return (
@@ -149,31 +135,18 @@ function Video({ live }: { live: boolean }) {
   );
 }
 
-function Lock({ time }: { time: string }) {
-  return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center" style={{ background: "radial-gradient(ellipse at 50% 40%, rgba(40,80,140,0.85), rgba(6,14,30,0.92))" }}>
-      <span className="font-display font-bold text-white/90" style={{ fontSize: cq(7) }}>{time}</span>
-      <span className="mt-[4%] block h-[3%] w-[30%] rounded-full bg-white/30" />
-    </div>
-  );
-}
-
 /**
  * One person's monitors. `live` while their job runs and they are typing; `paused` while they think or
- * write (the screen holds still); `free` shows the lock screen on the main monitor and dims the rest.
+ * write (the screen holds still); `free` leaves the painted screens alone.
  */
 export function Screens({ memberKey, rects, task, live, free }: { memberKey: string; rects: Rect[]; task: string; live: boolean; free: boolean }) {
   const kinds = SCREEN_KINDS[memberKey] ?? [];
-  const time = useClock(free);
   return (
     <>
       {rects.map((r, i) => {
         const kind = kinds[i] ?? "editor";
-        if (free) {
-          return i === (MAIN[memberKey] ?? 0) && kind !== "social" && kind !== "video" ? (
-            <Frame key={i} r={r} kind="lock"><Lock time={time} /></Frame>
-          ) : null;
-        }
+        // Free: the painted screens show through untouched.
+        if (free) return null;
         const tag = live ? TAG[kind] : "paused";
         return (
           <Frame key={i} r={r} kind={tag}>

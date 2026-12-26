@@ -1,0 +1,83 @@
+{
+ "ok": true,
+ "generated_at": "2026-12-14T08:00:00+05:30",
+ "period": {
+  "from": "2026-12-07T00:00:00+05:30",
+  "to": "2026-12-14T00:00:00+05:30",
+  "to_exclusive": true,
+  "timezone": "Asia/Kolkata",
+  "days": 7
+ },
+ "source": "ghumr-db",
+ "data": {
+  "test_orders": {
+   "placed": 3,
+   "unpaid": 1,
+   "value": "2112.00",
+   "owner_test": 3,
+   "staff_test": 0
+  },
+  "orders": {
+   "made": 14,
+   "placed": 5,
+   "counted": 5,
+   "completed": 4,
+   "by_status": []
+  },
+  "revenue": {
+   "completed": "6372.00",
+   "aov": "1274.40",
+   "aov_completed": "1593.00",
+   "completed_ex_tax": "6072.00",
+   "completed_discounts": "0.00",
+   "completed_shipping": "79.00",
+   "completed_tax": "300.00"
+  },
+  "cancellations": {
+   "orders": 6,
+   "value": "9100.00"
+  },
+  "refunds": {
+   "orders": 1,
+   "value": "1347.00"
+  },
+  "payment_failures": {
+   "failed_payment_attempts": 7,
+   "orders_payment_failed": 4,
+   "orders_waiting_for_payment": 1,
+   "orders_abandoned_unpaid": 5
+  },
+  "funnel": {
+   "checkout_started": 14,
+   "payment_started": 9,
+   "placed": 5,
+   "payment_started_pct": 64.29,
+   "placed_pct": 35.71
+  },
+  "customers": {
+   "buying_customers": 4,
+   "new": 3,
+   "returning": 1,
+   "orders_without_customer": 0
+  },
+  "traffic": {
+   "attributed_pct": 20.0,
+   "by_kind": [
+    {
+     "kind": "unknown",
+     "orders": 4,
+     "revenue": "5100.00"
+    },
+    {
+     "kind": "direct",
+     "orders": 1,
+     "revenue": "1272.00"
+    }
+   ],
+   "by_source": []
+  }
+ },
+ "warnings": [
+  "Orders belong to the period they were created in (IST), as on the admin dashboard."
+ ]
+}

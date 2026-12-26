@@ -57,6 +57,8 @@ class Fake:
         self.posts.append((path, body, headers))
         if path == "/api/command":
             return 200, self.command_answer
+        if path == "/api/system/quit":
+            return 200, {"ok": True, "message": "Shutting down."}
         return 404, {}
 
 
@@ -152,6 +154,16 @@ def test_status_approvals_and_power_are_facts(server: tuple[Fake, str]) -> None:
     assert "post reel" in waiting["items"]
     assert "never by voice" in waiting["note"]
     assert tools.system_power() == {"status": "done", "power": "off"}
+
+
+def test_quit_posts_a_confirmed_quit_through_the_origin_guard(server: tuple[Fake, str]) -> None:
+    fake, base = server
+    result = Tools(ServiceApi(base)).quit_app()
+    path, body, headers = fake.posts[0]
+    assert (path, body) == ("/api/system/quit", {"confirm": True, "source": "voice"})
+    assert headers["Origin"] == base
+    assert result["status"] == "done" and "say nothing more" in result["note"]
+    assert Tools(ServiceApi("http://127.0.0.1:9", timeout=0.5)).quit_app()["status"] == "failed"
 
 
 def test_a_stopped_service_says_the_team_is_unreachable() -> None:

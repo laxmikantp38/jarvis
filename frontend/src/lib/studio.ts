@@ -16,7 +16,8 @@ export interface StudioAsset {
   errors: Record<string, string>;
   notes: string[];
   provider: string;
-  /** How a video was made: "template" (edited stills), "nvidia-cosmos" (AI footage) or empty. */
+  /** How a video was made: "motion-edit" or "template" (edited photos), "nvidia-cosmos" or
+   * "higgsfield-seedance" (AI footage), or empty. */
   generator: string;
 }
 
@@ -40,13 +41,13 @@ export interface StudioDoc {
   videos: StudioAsset[];
   images: StudioAsset[];
   brands: BrandKit[];
-  makers: { animates: boolean };
+  makers: { animates: boolean; higgsfield?: string };
 }
 
 export interface CatalogueDoc {
   brand: string;
   total: number;
-  products: { url: string; title: string }[];
+  products: { url: string; title: string; image?: string }[];
 }
 
 export interface ProductDoc {
@@ -56,7 +57,19 @@ export interface ProductDoc {
   category: string;
   description: string;
   images: string[];
+  /** The style the product suggests: lookbook for garments, flatlay for everything else. */
+  style?: string;
 }
+
+/** Which engine a video would be made with, and what it would cost him. */
+export interface EngineDoc {
+  engine: "free" | "nvidia" | "higgsfield";
+  label: string;
+  usd: number;
+}
+
+export type Style = "" | "lookbook" | "flatlay";
+export const STYLE_LABEL: Record<string, string> = { lookbook: "Lookbook (model, full look to close-ups)", flatlay: "Flat-lay (item on a surface, pan and push-in)" };
 
 export interface Scene {
   id: number;
@@ -74,17 +87,27 @@ export interface Wizard {
   scenes: Scene[];
   voiceover: string;
   endCard: string;
+  /** Empty until he picks one: then the product's own suggestion is used. */
+  style: Style;
+  /** The voice id the script is spoken in: empty for the saved voice, NO_VOICE to leave it unspoken. */
+  voice: string;
+  voiceLabel: string;
+  /** A track name from the music library, NO_MUSIC, or empty for a random track. */
+  music: string;
 }
 
 export const STEPS = ["Product", "Concept & Storyboard", "Script", "Review & Send"] as const;
 export const MAX_SCENES = 8;
 export const MAX_TOTAL_SECONDS = 90;
 export const FORMAT = "9:16 vertical (Reels and Shorts)";
+export const NO_VOICE = "none";
+export const NO_MUSIC = "none";
 
 export const blankScene = (id: number): Scene => ({ id, caption: "", seconds: "3", prompt: "" });
 
 export const emptyWizard = (project = ""): Wizard => ({
-  project, productUrl: "", productTitle: "", title: "", concept: "", scenes: [blankScene(1)], voiceover: "", endCard: "",
+  project, productUrl: "", productTitle: "", title: "", concept: "", scenes: [blankScene(1)], voiceover: "", endCard: "", style: "",
+  voice: "", voiceLabel: "", music: "",
 });
 
 export const totalSeconds = (scenes: Scene[]): number =>
@@ -128,8 +151,22 @@ export function payloadOf(w: Wizard): Record<string, unknown> {
     scenes: w.scenes.map((s) => ({ caption: s.caption.trim(), seconds: Number(s.seconds), prompt: s.prompt.trim() })),
     voiceover: w.voiceover.trim(),
     end_card: w.endCard.trim(),
+    ...(w.style ? { style: w.style } : {}),
+    ...(w.voice && w.voiceover.trim() ? { voice: w.voice } : {}),
+    ...(w.music ? { music: w.music } : {}),
   };
 }
+
+/** A track's name without its file extension. */
+export const trackLabel = (name: string): string => name.replace(/\.[a-z0-9]+$/i, "");
+
+export const voiceText = (w: Wizard): string =>
+  !w.voiceover.trim() || w.voice === NO_VOICE ? "No voiceover" : w.voice ? w.voiceLabel || w.voice : "Default voice";
+
+export const musicText = (music: string): string =>
+  music === NO_MUSIC ? "No music" : music ? trackLabel(music) : "Random from the library";
+
+export const musicUrl = (name: string): string => `/api/studio/music/${encodeURIComponent(name)}`;
 
 export const STATUS_TONE: Record<string, string> = {
   draft: "dim", queued: "warn", published: "ok", partial: "warn", failed: "bad", rejected: "dim",
@@ -141,5 +178,7 @@ export const canAct = (status: string): boolean => !["published", "rejected"].in
 export const studioUrl = (project: string): string => `/api/studio?project=${encodeURIComponent(project)}`;
 export const catalogueUrl = (brand: string, q: string, offset: number): string =>
   `/api/studio/products?brand=${encodeURIComponent(brand)}&q=${encodeURIComponent(q)}&offset=${offset}`;
+export const engineUrl = (brand: string, url: string, style: string): string =>
+  `/api/studio/engine?brand=${encodeURIComponent(brand)}&url=${encodeURIComponent(url)}&style=${encodeURIComponent(style)}`;
 export const productUrl = (brand: string, url: string): string =>
   `/api/studio/product?brand=${encodeURIComponent(brand)}&url=${encodeURIComponent(url)}`;

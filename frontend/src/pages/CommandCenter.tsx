@@ -13,7 +13,6 @@ import type { ReportDoc } from "../lib/reports";
 import { useResource } from "../lib/resource";
 import { useSpaces } from "../lib/spaces";
 import type { CalendarDoc } from "../lib/workspaceTypes";
-import { TodayPlan } from "./TodayPlan";
 import { Count } from "../components/fx/Count";
 import { BackdropFx } from "../components/fx/BackdropFx";
 import { Sweep } from "../components/fx/Sweep";
@@ -199,7 +198,6 @@ export function CommandCenter() {
         <ProviderHealth cue={modelCue} zone={zone} />
         <QueueCard cue={cue} zone={zone} />
       </div>
-      <div className="pt-20"><TodayPlan /></div>
       <Approvals waiting={k.approvals} />
       <div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
         <Card title="Recently completed">

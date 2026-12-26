@@ -1,0 +1,208 @@
+{
+ "products": [
+  {
+   "name": "accounts/1/products/en~IN~a1",
+   "offerId": "a1",
+   "productStatus": {
+    "destinationStatuses": [
+     {
+      "reportingContext": "SHOPPING_ADS",
+      "approvedCountries": [
+       "IN"
+      ]
+     },
+     {
+      "reportingContext": "FREE_LISTINGS",
+      "approvedCountries": [
+       "IN"
+      ]
+     }
+    ],
+    "itemLevelIssues": [
+     {
+      "code": "availability_updated",
+      "severity": "NOT_IMPACTED",
+      "description": "Automatic updates: Mismatched product availability",
+      "reportingContext": "SHOPPING_ADS"
+     }
+    ]
+   },
+   "productAttributes": {
+    "title": "Product a1",
+    "link": "https://ghumr.in/product/a1"
+   }
+  },
+  {
+   "name": "accounts/1/products/en~IN~b2",
+   "offerId": "b2",
+   "productStatus": {
+    "destinationStatuses": [
+     {
+      "reportingContext": "SHOPPING_ADS",
+      "approvedCountries": [
+       "IN"
+      ]
+     },
+     {
+      "reportingContext": "FREE_LISTINGS",
+      "approvedCountries": [
+       "IN"
+      ]
+     }
+    ],
+    "itemLevelIssues": [
+     {
+      "code": "availability_updated",
+      "severity": "NOT_IMPACTED",
+      "description": "Automatic updates: Mismatched product availability",
+      "reportingContext": "SHOPPING_ADS"
+     },
+     {
+      "code": "price_updated",
+      "severity": "NOT_IMPACTED",
+      "description": "Automatic updates: Mismatched product price",
+      "reportingContext": "SHOPPING_ADS"
+     }
+    ]
+   },
+   "productAttributes": {
+    "title": "Product b2",
+    "link": "https://ghumr.in/product/b2"
+   }
+  },
+  {
+   "name": "accounts/1/products/en~IN~c3",
+   "offerId": "c3",
+   "productStatus": {
+    "destinationStatuses": [
+     {
+      "reportingContext": "SHOPPING_ADS",
+      "disapprovedCountries": [
+       "IN"
+      ]
+     },
+     {
+      "reportingContext": "FREE_LISTINGS",
+      "disapprovedCountries": [
+       "IN"
+      ]
+     }
+    ],
+    "itemLevelIssues": [
+     {
+      "code": "image_unwanted_overlays",
+      "severity": "DISAPPROVED",
+      "description": "Promotional overlay on image",
+      "reportingContext": "SHOPPING_ADS"
+     }
+    ]
+   },
+   "productAttributes": {
+    "title": "Product c3",
+    "link": "https://ghumr.in/product/c3"
+   }
+  },
+  {
+   "name": "accounts/1/products/en~IN~d4",
+   "offerId": "d4",
+   "productStatus": {
+    "destinationStatuses": [
+     {
+      "reportingContext": "SHOPPING_ADS",
+      "pendingCountries": [
+       "IN"
+      ]
+     },
+     {
+      "reportingContext": "FREE_LISTINGS",
+      "pendingCountries": [
+       "IN"
+      ]
+     }
+    ],
+    "itemLevelIssues": []
+   },
+   "productAttributes": {
+    "title": "Product d4",
+    "link": "https://ghumr.in/product/d4"
+   }
+  },
+  {
+   "name": "accounts/1/products/en~IN~e5",
+   "offerId": "e5",
+   "productStatus": {
+    "destinationStatuses": [
+     {
+      "reportingContext": "FREE_LISTINGS",
+      "approvedCountries": [
+       "IN"
+      ]
+     }
+    ],
+    "itemLevelIssues": []
+   },
+   "productAttributes": {
+    "title": "Product e5",
+    "link": "https://ghumr.in/product/e5"
+   }
+  },
+  {
+   "name": "accounts/1/products/en~IN~f6",
+   "offerId": "f6",
+   "productStatus": {
+    "destinationStatuses": [
+     {
+      "reportingContext": "SHOPPING_ADS",
+      "approvedCountries": [
+       "IN"
+      ]
+     },
+     {
+      "reportingContext": "FREE_LISTINGS",
+      "approvedCountries": [
+       "IN"
+      ]
+     }
+    ],
+    "itemLevelIssues": [
+     {
+      "code": "availability_updated",
+      "severity": "NOT_IMPACTED",
+      "description": "Automatic updates: Mismatched product availability",
+      "reportingContext": "SHOPPING_ADS"
+     }
+    ]
+   },
+   "productAttributes": {
+    "title": "Product f6",
+    "link": "https://ghumr.in/product/f6"
+   }
+  },
+  {
+   "name": "accounts/1/products/en~IN~z9",
+   "offerId": "z9",
+   "productStatus": {
+    "destinationStatuses": [
+     {
+      "reportingContext": "FREE_LISTINGS",
+      "approvedCountries": [
+       "IN"
+      ]
+     }
+    ],
+    "itemLevelIssues": [
+     {
+      "code": "availability_updated",
+      "severity": "NOT_IMPACTED",
+      "description": "Automatic updates: Mismatched product availability",
+      "reportingContext": "SHOPPING_ADS"
+     }
+    ]
+   },
+   "productAttributes": {
+    "title": "Product z9",
+    "link": "https://bazaar.ghumr.in/product/z9"
+   }
+  }
+ ]
+}

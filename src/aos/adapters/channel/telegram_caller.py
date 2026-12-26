@@ -3,7 +3,8 @@
 Pyrogram (an MTProto user session) and py-tgcalls (private 1:1 calls) are optional: both are
 imported only when a call is placed or the login runs, so the service starts without them.
 It connects for a call and disconnects after it, on its own event loop, so nothing stays
-connected while idle.
+connected while idle. A live call (`talk`) bridges the answered call to a voice conversation
+(`telegram_live_call`) instead of playing a file.
 
 Credentials live in the OS keychain only: the api id, the api hash and the session string the
 one-time login (`run.py telegram-login`) creates. Nothing here writes them to a file or a log.
@@ -13,15 +14,17 @@ The target is fixed at construction: the configured username, and nobody else.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import importlib
 import logging
 import os
 import shutil
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable, Coroutine
 from pathlib import Path
 from typing import Any, Protocol
 
-from aos.ports.caller import Caller, CallOutcome, CallResult
+from aos.adapters.channel.telegram_live_call import Bridge, live_stream
+from aos.ports.caller import Caller, CallOutcome, CallResult, StartTalk
 
 log = logging.getLogger(__name__)
 
@@ -70,10 +73,17 @@ class TelegramCaller:
         self._length = length
 
     def call(self, audio: Path, *, ring_seconds: int) -> CallResult:
+        return self._run(lambda: self._call(audio, ring_seconds))
+
+    def talk(self, start: StartTalk, *, ring_seconds: int) -> CallResult:
+        """A live call: when he answers, the call's audio is bridged to `start(audio)`."""
+        return self._run(lambda: self._talk(start, ring_seconds))
+
+    def _run(self, work: Callable[[], Coroutine[Any, Any, CallResult]]) -> CallResult:
         if not self._target:
             return CallResult(CallOutcome.FAILED, "no call target is configured")
         try:
-            return asyncio.run(self._call(audio, ring_seconds))
+            return asyncio.run(work())
         except ImportError as missing:
             reason = f"calling needs kurigram (pyrogram) and py-tgcalls: {missing}"
             return CallResult(CallOutcome.FAILED, reason)
@@ -81,12 +91,12 @@ class TelegramCaller:
             log.warning("telegram call failed: %s", type(failure).__name__)
             return CallResult(CallOutcome.FAILED, _reason(failure))
 
-    async def _call(self, audio: Path, ring_seconds: int) -> CallResult:
+    @contextlib.asynccontextmanager
+    async def _line(self) -> AsyncIterator[tuple[Any, int]]:
+        """Signed in for one call, the call library started and the target resolved."""
         ensure_ffprobe()
         pyrogram = self._library("pyrogram")
         pytgcalls = self._library("pytgcalls")
-        types = self._library("pytgcalls.types")
-        seconds = min(self._length(audio), LONGEST_PLAY)
         client = pyrogram.Client(
             CLIENT_NAME,
             api_id=self._api_id,
@@ -99,21 +109,30 @@ class TelegramCaller:
         try:
             await calls.start()
             user = await client.get_users(self._target)
-            peer = user.id
-            stream = types.MediaStream(str(audio))
-            try:
-                await asyncio.wait_for(calls.play(peer, stream), timeout=ring_seconds)
-            except TimeoutError:
-                await _quietly(calls.leave_call(peer))
-                return CallResult(CallOutcome.MISSED, f"no answer in {ring_seconds} s")
-            except Exception as refused:
-                if any(word in type(refused).__name__.lower() for word in _DECLINED):
-                    return CallResult(CallOutcome.DECLINED, _reason(refused))
-                raise
-            await self._play_again(calls, peer, stream, seconds)
-            return CallResult(CallOutcome.ANSWERED)
+            yield calls, user.id
         finally:
             await _quietly(client.stop())
+
+    async def _call(self, audio: Path, ring_seconds: int) -> CallResult:
+        types = self._library("pytgcalls.types")
+        seconds = min(self._length(audio), LONGEST_PLAY)
+        async with self._line() as (calls, peer):
+            stream = types.MediaStream(str(audio))
+            missed = await _ring(calls, peer, stream, ring_seconds)
+            if missed is not None:
+                return missed
+            await self._play_again(calls, peer, stream, seconds)
+            return CallResult(CallOutcome.ANSWERED)
+
+    async def _talk(self, start: StartTalk, ring_seconds: int) -> CallResult:
+        types = self._library("pytgcalls.types")
+        raw = self._library("pytgcalls.types.raw")
+        async with self._line() as (calls, peer):
+            missed = await _ring(calls, peer, live_stream(types, raw), ring_seconds)
+            if missed is not None:
+                return missed
+            how = await Bridge(calls, types, raw, peer).run(start)
+            return CallResult(CallOutcome.ANSWERED, f"live: {how}")
 
     async def _play_again(self, calls: Any, peer: int, stream: Any, seconds: float) -> None:
         """The first play is running; wait it out, pause, play once more, hang up."""
@@ -127,6 +146,20 @@ class TelegramCaller:
                 return
             await asyncio.sleep(seconds)
         await _quietly(calls.leave_call(peer))
+
+
+async def _ring(calls: Any, peer: int, stream: Any, ring_seconds: int) -> CallResult | None:
+    """Ring until he answers (None), or the missed or declined result."""
+    try:
+        await asyncio.wait_for(calls.play(peer, stream), timeout=ring_seconds)
+    except TimeoutError:
+        await _quietly(calls.leave_call(peer))
+        return CallResult(CallOutcome.MISSED, f"no answer in {ring_seconds} s")
+    except Exception as refused:
+        if any(word in type(refused).__name__.lower() for word in _DECLINED):
+            return CallResult(CallOutcome.DECLINED, _reason(refused))
+        raise
+    return None
 
 
 async def _quietly(step: Any) -> None:

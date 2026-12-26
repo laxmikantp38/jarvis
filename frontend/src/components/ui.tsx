@@ -153,6 +153,7 @@ export function Avatar({ initials, colour }: { initials: string; colour: string 
 
 export const STATE_TONE: Record<string, string> = {
   idle: "dim", thinking: "violet", working: "cyan", "waiting on you": "warn", blocked: "bad",
+  reviewing: "violet", paused: "dim", error: "bad",
 };
 
 export function clock(iso: string, zone?: string): string {

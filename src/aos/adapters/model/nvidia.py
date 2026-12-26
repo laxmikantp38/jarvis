@@ -26,6 +26,7 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any
 
+from aos.common import service_wait
 from aos.ports.model import Completion, ContextItem, ModelTimeout, ModelUnavailable
 
 log = logging.getLogger(__name__)
@@ -142,13 +143,17 @@ class OpenAICompatibleProvider:
                     return dict(json.load(response))
             except urllib.error.HTTPError as failure:
                 detail = failure.read().decode("utf-8", "replace")[:300]
-                if failure.code in RETRY_STATUSES and wait is not None:
+                # A rate limit from a fallback host is passed straight up: the ladder has
+                # other models, and waiting 13 s here made spoken answers time out.
+                hold = failure.code != RATE_LIMITED or self._is_nvidia
+                if failure.code in RETRY_STATUSES and wait is not None and hold:
                     if time.monotonic() + wait >= deadline:
                         # Out of time to retry: report the real answer, not a timeout.
                         msg = _explain(self.label, failure.code, detail)
                         raise ModelUnavailable(msg) from failure
                     log.warning("%s answered %s; retrying in %ss", self.label, failure.code, wait)
-                    time.sleep(wait)
+                    with service_wait.waits_on(f"{self.label} answered {failure.code}; retrying"):
+                        time.sleep(wait)
                     continue
                 raise ModelUnavailable(_explain(self.label, failure.code, detail)) from failure
             except TimeoutError as failure:

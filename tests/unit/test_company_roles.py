@@ -25,13 +25,14 @@ BY = {m.key: m for m in TEAM}
 
 
 def test_the_titles_and_keys() -> None:
-    assert [m.key for m in TEAM] == ["chief", "assistant", "engineer", "qa", "manager", "producer"]
+    assert [m.key for m in TEAM] == ["chief", "assistant", "engineer", "qa", "manager", "producer", "growth"]
     assert BY["chief"].title == "CEO"
     assert BY["assistant"].title == "Personal Assistant"
     assert BY["engineer"].title == "Chief Technical Officer (CTO)"
     assert BY["qa"].title == "QA Manager"
     assert BY["manager"].title == "Social Media & Content Manager"
     assert BY["producer"].title == "Video Editor / UGC Video Editor"
+    assert BY["growth"].title == "Chief Growth Officer"
 
 
 def test_every_brief_frames_the_owner_as_boss_and_a_high_bar() -> None:

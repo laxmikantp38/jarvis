@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 
 Publish = Callable[[dict[str, Any]], None]
 Builder = Callable[[Settings, "Activity", "StateView"], "App"]
+ON_A_CALL = "On a call"
 OFF_STATE: dict[str, Any] = {
     "state": "off",
     "muted": False,
@@ -54,6 +55,8 @@ class VoiceLive:
         self._thread: threading.Thread | None = None
         self._activity: Activity | None = None
         self._muted = False
+        self._on_call = False
+        """A live Telegram call is on: the PC voice is held muted so two voices never answer."""
 
     # ------------------------------------------------------------------ lifecycle
 
@@ -111,9 +114,12 @@ class VoiceLive:
             app, view = self._app, self._view
             if view is None:
                 return dict(OFF_STATE)
+            if self._on_call:  # remembered for after the call; the PC voice stays held
+                return self.snapshot()
             alive = self._thread is not None and self._thread.is_alive()
             if not muted and (app is None or app.engine is None or not alive):
                 self._relaunch()
+                self._end_quiet()
             elif app is not None and app.engine is not None:
                 app.set_muted(muted)
             else:  # no engine (missing keys) and muting: say muted until it can start
@@ -121,6 +127,28 @@ class VoiceLive:
 
                 view.show(State.MUTED)
         return self.snapshot()
+
+    # ------------------------------------------------------------------ a live Telegram call
+
+    def hold_for_call(self) -> None:
+        """Pause the PC voice for a live call: mic closed, shown muted "On a call"."""
+        with self._lock:
+            self._on_call = True
+            app, view = self._app, self._view
+            if app is not None and app.engine is not None:
+                app.set_muted(True)
+        if view is not None:
+            view.muted_for(ON_A_CALL)
+
+    def release_after_call(self) -> None:
+        """The call is over: back to how he left it (listening, or muted if he muted it)."""
+        with self._lock:
+            if not self._on_call:
+                return
+            self._on_call = False
+            muted = self._muted
+        if self._view is not None:
+            self.set_muted(muted)
 
     # ------------------------------------------------------------------ inside
 
@@ -149,8 +177,15 @@ class VoiceLive:
         else:
             from aos.voice_app.look import State
 
-            view.show(State.LISTENING)  # clears a muted or error state left from before
+            # clears a muted or error state left from before; do not disturb survives a restart
+            view.show(State.DND if engine.quiet else State.LISTENING)
             app.open_mic()
+
+    def _end_quiet(self) -> None:
+        """Unmuting from the mic icon ends do not disturb, even on a freshly started voice."""
+        app = self._app
+        if app is not None and app.engine is not None and app.engine.quiet is not None:
+            app.engine.mute(False)
 
     def _relaunch(self) -> None:
         old, self._app = self._app, None

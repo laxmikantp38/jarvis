@@ -24,9 +24,12 @@ from aos.app.team.team import Team, current_job
 from aos.common.timeutil import utc_now
 from aos.domain.execution.approval import Outcome, Request
 from aos.domain.execution.brief import brief_of
-from aos.domain.execution.permission import Level
+from aos.domain.execution.permission import IDEA_TOOL, PLAN_TOOL, Level
+from aos.domain.team.members import GROWTH
 from aos.domain.team.job import JobStatus
 
+DISCUSSED = frozenset({PLAN_TOOL, IDEA_TOOL})
+"""Approvals Kabir discusses with the owner on a call, as himself."""
 _CLOSED = {
     Outcome.GRANTED: "approved",
     Outcome.USED: "approved",
@@ -80,11 +83,12 @@ class ItemLookup:
             return Item(closed="gone")
         job = self._team.job_waiting_on(item_id)
         who = (self._who(job.member) if job is not None else "") or "Your team"
-        summary = brief_of(request).summary.rstrip("?").strip()
+        summary = brief_of(request).summary.split("\n")[0].rstrip("?").strip()
         return Item(
             title=f"{who} needs your approval: {summary}",
             closed=_CLOSED.get(request.status(utc_now()), ""),
             ready_at=request.requested_at,
+            member=GROWTH if request.tool in DISCUSSED else "",
         )
 
     def _job(self, item_id: str) -> Item:

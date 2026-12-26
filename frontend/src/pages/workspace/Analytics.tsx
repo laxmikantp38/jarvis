@@ -5,7 +5,8 @@ import type { WorkspaceAnalytics } from "../../lib/workspaceTypes";
 
 const num = (n: number) => n.toLocaleString("en-IN");
 
-/** Real numbers only. A platform that is not connected says so and shows nothing else. */
+/** Real numbers only. A platform that is not connected says so and shows nothing else; a metric
+ *  the platform would not give is "not available" with the reason, never 0. */
 export function Platforms({ rows }: { rows: WorkspaceAnalytics["platforms"] }) {
   if (!rows.length) return <Empty>No social accounts are registered for this workspace.</Empty>;
   return (
@@ -22,7 +23,10 @@ export function Platforms({ rows }: { rows: WorkspaceAnalytics["platforms"] }) {
             {r.stats && (
               <span>
                 {Object.entries(r.stats.metrics).map(([k, v]) => `${k.replace(/_/g, " ")} ${num(v)}`).join(" · ")}
-                <span className="block text-xs text-ink-dim">from the latest {r.stats.posts_counted} published posts</span>
+                {Object.entries(r.stats.unavailable ?? {}).map(([k, why]) => (
+                  <span key={k} className="block text-xs text-warn">{k.replace(/_/g, " ")}: not available ({why})</span>
+                ))}
+                <span className="block text-xs text-ink-dim">from the latest {r.stats.posts_counted} published posts, as read by the daily run</span>
               </span>
             )}
           </td>

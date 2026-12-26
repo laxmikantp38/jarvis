@@ -168,7 +168,7 @@ class TestRequestChanges:
         markup = _buttons((APPROVAL,))
         assert markup is not None
         labels = [b.text for row in markup.inline_keyboard for b in row]
-        assert labels == [f"Approve {APPROVAL}", "Reject", "Request changes"]
+        assert labels == ["✅ Approve", "❌ Decline", "Request changes"]
         data = [b.callback_data for row in markup.inline_keyboard for b in row]
         assert data == [f"approve {APPROVAL}", f"deny {APPROVAL}", f"changes {APPROVAL}"]
 

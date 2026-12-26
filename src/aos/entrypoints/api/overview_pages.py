@@ -37,9 +37,9 @@ COMPLETED_LIMIT = 6
 UPCOMING_LIMIT = 5
 JOB_SCAN = 1000
 """How many of the newest jobs the completed counts look at."""
-RUNNING = {JobStatus.IN_PROGRESS, JobStatus.PLANNING}
-BUSY = {"working", "thinking"}
-OFFLINE = {"blocked"}
+RUNNING = {JobStatus.IN_PROGRESS, JobStatus.PLANNING, JobStatus.AWAITING_SERVICE}
+BUSY = {"working", "thinking", "reviewing"}
+OFFLINE = {"blocked", "paused"}
 IMMUTABLE = {"Cache-Control": "public, max-age=31536000, immutable"}
 NO_STORE = {"Cache-Control": "no-store"}
 APP_ROUTES = frozenset(
@@ -149,7 +149,7 @@ def _project_cards(runtime: Runtime, selected: str) -> list[dict[str, Any]]:
                 "name": project.name,
                 "open": len(mine),
                 "in_progress": sum(1 for j in mine if j.status in RUNNING),
-                "completed": sum(1 for j in done if j.status is JobStatus.COMPLETED),
+                "completed": sum(1 for j in done if j.status.succeeded),
                 "recent": [e.as_json() for e in recent[:PROJECT_EVENTS]],
             }
         )
@@ -159,7 +159,7 @@ def _project_cards(runtime: Runtime, selected: str) -> list[dict[str, Any]]:
 def _completed(runtime: Runtime, jobs: list[Job]) -> list[dict[str, Any]]:
     team = getattr(runtime, "team", None)
     done = sorted(
-        (j for j in jobs if j.status is JobStatus.COMPLETED),
+        (j for j in jobs if j.status.succeeded),
         key=lambda j: j.finished_at or j.created_at,
         reverse=True,
     )[:COMPLETED_LIMIT]
@@ -186,7 +186,7 @@ def _completed_today(runtime: Runtime, jobs: list[Job], now: datetime) -> int:
     return sum(
         1
         for j in jobs
-        if j.status is JobStatus.COMPLETED
+        if j.status.succeeded
         and j.finished_at is not None
         and j.finished_at.astimezone(runtime.zone).date() == today
     )

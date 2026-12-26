@@ -20,18 +20,29 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from aos.voice_app.romanize import romanize
+
 SAMPLE_RATE = 16_000
 BLOCK_SAMPLES = 1024
 """Mic chunk size: 64 ms at 16 kHz."""
-MIN_SEGMENT_S = 0.4
+MIN_SEGMENT_S = 0.3
+"""Shortest utterance worth a transcript: a short name ("Mona") is about this long."""
 MAX_SEGMENT_S = 6.0
 START_S = 0.06
 """Voiced audio in a row before a segment starts, so a click does not start one."""
 END_SILENCE_S = 0.6
-PRE_ROLL_S = 0.3
+PRE_ROLL_S = 0.5
 """Audio kept from before the start, so the first syllable of the name is not cut."""
+TAIL_S = 0.3
+"""Quiet audio kept after the last voiced chunk: a soft ending ("-vis", "-na") is still sent."""
+CALIBRATE_S = 0.25
+"""The first audio only measures the room: the floor starts at its quietest chunk."""
 FLOOR_RATIO = 2.5
-"""Speech is this many times louder than the room's noise floor (and above the threshold)."""
+"""Speech starts this many times louder than the room's noise floor (and above the threshold)."""
+HOLD_RATIO = 1.6
+"""Once started, speech goes on while this many times louder than the floor (hysteresis)."""
+HOLD_THRESHOLD = 0.6
+"""...and above this fraction of the threshold, so a soft syllable does not end the segment."""
 FLOOR_FOLLOW = 0.05
 FLOOR_SLOW = 0.2
 """While the level reads as speech, the floor follows at this fraction of the normal pace."""
@@ -46,6 +57,8 @@ APOSTROPHES = "'" + RIGHT_QUOTE
 _LETTER = r"(?:[^\W_]|[\u0300-\u036f\u0900-\u0963\u0966-\u097f])"
 """A letter or digit, including Devanagari vowel signs, which Python's word class misses."""
 _WORD = re.compile(rf"{_LETTER}+(?:[{APOSTROPHES}]{_LETTER}+)?")
+LEAD_WORDS = 3
+"""How far into an utterance the name may start and still be a wake."""
 _LEADING = re.compile(r"^[\s,.:;!?\-\u2013\u2014]+")
 MIN_ALIAS = 3
 MIN_TITLE_WORD = 2
@@ -68,11 +81,16 @@ def seconds_of(audio: bytes | bytearray) -> float:
 class Segmenter:
     """Feeds on mic chunks; returns a finished speech segment (bytes) when one ends.
 
-    Durations are counted in audio seconds, so any chunk size works.
+    Durations are counted in audio seconds, so any chunk size works. A segment starts on the
+    loud bar (`is_speech`) and keeps going on the lower one (`is_voice`), so the soft parts of a
+    word count as speech rather than as the silence that ends it.
     """
 
     threshold: float = 500.0
     floor: float = 100.0
+    dropped_s: float | None = None
+    """Length of the last utterance dropped as too short (for the debug log); caller clears it."""
+    _heard_s: float = 0.0
     _voiced_s: float = 0.0
     _silent_s: float = 0.0
     _lead_s: float = 0.0
@@ -85,8 +103,13 @@ class Segmenter:
     def is_speech(self, level: float) -> bool:
         return level >= max(self.threshold, self.floor * FLOOR_RATIO)
 
+    def is_voice(self, level: float) -> bool:
+        return level >= max(self.threshold * HOLD_THRESHOLD, self.floor * HOLD_RATIO)
+
     def feed(self, frame: bytes) -> bytes | None:
         level = rms(frame)
+        if self._calibrating(frame, level):
+            return None
         speech = self.is_speech(level)
         if not self._active:
             # Learn the room's loudness all the time: quickly while quiet, slowly while loud, so a
@@ -101,7 +124,7 @@ class Segmenter:
         if not self._active:
             self._maybe_start(frame, speech)
             return None
-        return self._extend(frame, speech)
+        return self._extend(frame, self.is_voice(level))
 
     def reset(self) -> None:
         self._active = self._skipping = False
@@ -109,15 +132,31 @@ class Segmenter:
         self._segment = bytearray()
         self._pre.clear()
 
+    def _calibrating(self, frame: bytes, level: float) -> bool:
+        """The first moments set the floor to the room's quietest chunk, not a guess.
+
+        Starting from a guess below a noisy mic's hiss made the hiss itself a six-second
+        "utterance" after every unmute and every conversation, and hid the wake said meanwhile.
+        """
+        if self._heard_s >= CALIBRATE_S:
+            return False
+        self.floor = level if self._heard_s == 0.0 else min(self.floor, level)
+        self._heard_s += seconds_of(frame)
+        self._remember(frame)
+        return True
+
+    def _remember(self, frame: bytes) -> None:
+        self._pre.append(frame)
+        while len(self._pre) > 1 and sum(map(seconds_of, self._pre)) > PRE_ROLL_S + 0.07:
+            self._pre.popleft()
+
     def _count_silence(self, frame: bytes, speech: bool) -> float:
         self._silent_s = 0.0 if speech else self._silent_s + seconds_of(frame)
         return self._silent_s
 
     def _maybe_start(self, frame: bytes, speech: bool) -> None:
         self._voiced_s = self._voiced_s + seconds_of(frame) if speech else 0.0
-        self._pre.append(frame)
-        while len(self._pre) > 1 and sum(map(seconds_of, self._pre)) > PRE_ROLL_S + 0.07:
-            self._pre.popleft()
+        self._remember(frame)
         if self._voiced_s >= START_S:
             self._active = True
             self._silent_s = 0.0
@@ -125,9 +164,9 @@ class Segmenter:
             self._lead_s = seconds_of(self._segment) - self._voiced_s
             self._pre.clear()
 
-    def _extend(self, frame: bytes, speech: bool) -> bytes | None:
+    def _extend(self, frame: bytes, voiced: bool) -> bytes | None:
         self._segment.extend(frame)
-        silent = self._count_silence(frame, speech)
+        silent = self._count_silence(frame, voiced)
         if seconds_of(self._segment) >= MAX_SEGMENT_S:
             done = bytes(self._segment)
             self.reset()
@@ -136,10 +175,14 @@ class Segmenter:
         if silent < END_SILENCE_S:
             return None
         trailing = int(silent * SAMPLE_RATE) * 2
-        done = bytes(self._segment[: max(0, len(self._segment) - trailing)])
-        spoken = seconds_of(done) - self._lead_s
+        spoken = seconds_of(self._segment) - silent - self._lead_s
+        kept = int(TAIL_S * SAMPLE_RATE) * 2
+        done = bytes(self._segment[: max(0, len(self._segment) - trailing + kept)])
         self.reset()
-        return done if spoken >= MIN_SEGMENT_S else None
+        if spoken >= MIN_SEGMENT_S:
+            return done
+        self.dropped_s = spoken
+        return None
 
 
 # --------------------------------------------------------------------------- wake parsing
@@ -190,7 +233,8 @@ def levenshtein(a: str, b: str) -> int:
 
 
 def _sound_alikes(word: str) -> list[str]:
-    """One generic sound-alike change: a vowel swapped, an "r" before a consonant dropped, v/w."""
+    """One generic sound-alike change: a vowel swapped, an "r" before a consonant dropped, v/w,
+    j/ch/z."""
     out: list[str] = []
     for i, c in enumerate(word):
         if c in VOWELS:
@@ -199,6 +243,8 @@ def _sound_alikes(word: str) -> list[str]:
             out.append(word[:i] + word[i + 1 :])
         if c in "vw":
             out.append(word[:i] + ("w" if c == "v" else "v") + word[i + 1 :])
+        if c == "j":
+            out.extend(word[:i] + s + word[i + 1 :] for s in ("ch", "z"))
     if word.endswith("s"):
         out.extend((word[:-1] + "z", word + "s", word[:-1] + "ce"))
     if word.endswith("z"):
@@ -256,13 +302,15 @@ def _wake_end(words: list[_Token], name: str, extra: tuple[str, ...]) -> int:
     target = "".join(parts)
     if not target:
         return -1
-    aliases = aliases_for(target) | {re.sub(r"\s+", "", a.lower()) for a in extra}
-    starts = (0, 1) if words and words[0].word in FILLERS else (0,)
+    aliases = aliases_for(target) | {romanize(re.sub(r"\s+", "", a.lower())) for a in extra}
+    # The name may follow a greeting the recogniser spelt oddly ("Hyes, <name>", "Hora <name>"):
+    # it counts within the first words, not only at the very start.
+    starts = range(min(len(words), LEAD_WORDS))
     for start in starts:
         for count in range(1, len(parts) + 2):
             if start + count > len(words):
                 break
-            heard = "".join(t.word for t in words[start : start + count])
+            heard = "".join(romanize(t.word) for t in words[start : start + count])
             if sounds(heard, target, aliases):
                 return start + count
     return -1
@@ -326,7 +374,7 @@ def parse_wake(
         return Wake(member, _rest(transcript, words, used))
     if at < len(words) and words[at].word in TEAM_WORDS:
         who = words[at + 1].word if at + 1 < len(words) else ""
-        key = find_member(who, people) if who else None
+        key = find_member(romanize(who), people) if who else None
         if key is None:
             return Wake(None, _rest(transcript, words, min(len(words), at + 2)))
         used = at + 2

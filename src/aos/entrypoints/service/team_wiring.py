@@ -18,7 +18,6 @@ takes priority over the keychain):
 from __future__ import annotations
 
 import logging
-import os
 from collections.abc import Callable, Iterable
 from datetime import datetime
 from pathlib import Path
@@ -28,9 +27,10 @@ from aos.adapters.media.compositor import PostCompositor, compose_on
 from aos.adapters.model.claude import ClaudeProvider
 from aos.adapters.model.nvidia import NvidiaProvider
 from aos.adapters.model.vision import image_block
+from aos.adapters.social import transport
+from aos.adapters.social.dry_run import DryRunPublisher
 from aos.adapters.social.meta import FacebookPage, Instagram, MetaGraph
-from aos.adapters.social.youtube import YouTubeShorts
-from aos.adapters.system.keyring_secrets import KeyringSecretStore
+from aos.adapters.social.youtube import YouTubeChannel
 from aos.adapters.system.settings import BrandSettings, Settings
 from aos.adapters.web.fetch import UrlFetcher
 from aos.adapters.web.store_catalogue import StoreCatalogue
@@ -38,13 +38,15 @@ from aos.app.ai.registry import AiRegistry
 from aos.app.ai.usage import UsageRecorder
 from aos.app.events.bus import EventBus
 from aos.app.execution.executor import Executor
+from aos.app.marketing.daily_run import is_lead_job
+from aos.app.marketing.results import PostResults
 from aos.app.marketing.studio import Brand, Makers, Studio
 from aos.app.team.conversation import Conversation
 from aos.app.team.team import Notify, Team, Wiring
 from aos.common import paths
-from aos.common.logging_setup import register_secret
 from aos.common.timeutil import utc_now
-from aos.domain.team.members import find, roster
+from aos.domain.team.job import Job
+from aos.domain.team.members import find, roster_of
 from aos.entrypoints.service.ai_wiring import (
     answer_verifier,
     build_health,
@@ -53,10 +55,12 @@ from aos.entrypoints.service.ai_wiring import (
     member_budget,
     talk_for_members,
 )
+from aos.entrypoints.service.keychain import secret
 from aos.entrypoints.service.media_wiring import Media
 from aos.ports.media import BrandKit, SocialPublisher
 from aos.ports.model import Completion, ModelUnavailable
 from aos.ports.persistence.conversation import ConversationRepository
+from aos.ports.persistence.member_state import MemberStateRepository
 from aos.ports.persistence.studio import AssetRepository, JobRepository, PlanRepository
 
 log = logging.getLogger(__name__)
@@ -64,14 +68,6 @@ log = logging.getLogger(__name__)
 ANTHROPIC_KEY = "anthropic_api_key"
 NVIDIA_KEY = "nvidia_api_key"
 ELEVENLABS_KEY = "elevenlabs_api_key"
-
-
-def secret(name: str) -> str:
-    """An environment variable of the same name in capitals wins over the keychain."""
-    if value := os.environ.get(name.upper(), "").strip():
-        register_secret(value)
-        return value
-    return KeyringSecretStore().get(name) or ""
 
 
 class LazyModel:
@@ -169,6 +165,7 @@ def brand_kit(brand: BrandSettings) -> BrandKit:
         logo=local(brand.logo),
         end_card=local(brand.end_card),
         tagline=brand.tagline,
+        accent=brand.accent,
     )
 
 
@@ -179,24 +176,69 @@ def _makers(media: Media) -> Makers:
         editor=media.template,
         animator=media.cosmos,
         vision=media.vision,
+        motion=media.motion,
+        paid=media.higgsfield,
     )
 
 
+TOKEN_ALARMS: list[Callable[[str, str], None]] = []
+"""(brand, Meta's message) on any code 190; the social health watch adds itself here."""
+YOUTUBE_ALARMS: list[Callable[[str, str], None]] = []
+"""(brand, message) when Google answers invalid_grant; the YouTube health watch is here."""
+
+
 def _publishers(brands: list[BrandSettings]) -> dict[tuple[str, str], SocialPublisher]:
+    """Who posts for each brand. In test mode (the default) a test publisher stands in for
+    every account, so nothing is sent; it is built only where a live one could be, so
+    "connected" still means the token and ids are really there."""
     found: dict[tuple[str, str], SocialPublisher] = {}
+    # The lowest-level stop: with no brand in live mode no call that could post, comment or
+    # upload leaves this process, whatever code asks (see adapters/social/transport.py).
+    transport.allow_public_writes(any(b.publish_mode == "live" for b in brands))
     for brand in brands:
+        test = brand.publish_mode != "live"
         token = secret(f"meta_token_{brand.key}")
         if token and brand.facebook_page_id:
             graph = MetaGraph(brand.facebook_page_id, token, brand.instagram_user_id)
-            found[(brand.key, "facebook")] = FacebookPage(graph)
+            graph.on_token_error = _token_alarm(brand.key)
+            found[(brand.key, "facebook")] = (
+                DryRunPublisher("facebook") if test else FacebookPage(graph)
+            )
             if brand.instagram_user_id:
-                found[(brand.key, "instagram")] = Instagram(graph)
+                found[(brand.key, "instagram")] = (
+                    DryRunPublisher("instagram") if test else Instagram(graph)
+                )
         refresh = secret(f"youtube_refresh_token_{brand.key}")
         client, client_secret = secret("youtube_client_id"), secret("youtube_client_secret")
         if brand.youtube and refresh and client and client_secret:
-            found[(brand.key, "youtube")] = YouTubeShorts(client, client_secret, refresh)
+            live = YouTubeChannel(
+                client, client_secret, refresh, on_revoked=_alarm(YOUTUBE_ALARMS, brand.key)
+            )
+            found[(brand.key, "youtube")] = DryRunPublisher("youtube") if test else live
     log.info("social accounts connected: %s", sorted(found) or "none")
     return found
+
+
+def _token_alarm(brand: str) -> Callable[[str], None]:
+    return _alarm(TOKEN_ALARMS, brand)
+
+
+def _alarm(alarms: list[Callable[[str, str], None]], brand: str) -> Callable[[str], None]:
+    def alarm(message: str) -> None:
+        for raise_alarm in alarms:
+            raise_alarm(brand, message)
+
+    return alarm
+
+
+def publish_mode(settings: Settings) -> Callable[[str], str]:
+    """brand -> "test" or "live", read from config; an unknown brand is test."""
+
+    def mode(brand: str) -> str:
+        found = settings.marketing.brand(brand)
+        return found.publish_mode if found else "test"
+
+    return mode
 
 
 def build_studio(
@@ -222,6 +264,8 @@ def build_studio(
         root=root,
         now=now,
         publishers=_publishers(settings.marketing.brands),
+        publish_mode=publish_mode(settings),
+        results=PostResults(paths.state_dir(settings.environment) / "post-results.json"),
     )
 
 
@@ -265,6 +309,7 @@ def build_team(  # noqa: PLR0913, PLR0917 - the composition root's one assembly
     paused: Callable[[], bool] = lambda: False,
     conversations: ConversationRepository | None = None,
     recover: bool = True,
+    member_states: MemberStateRepository | None = None,
 ) -> Team:
     def preview(tool: str, inputs: dict[str, str]) -> str | None:
         if not tool.startswith("marketing.") or "asset_id" not in inputs:
@@ -272,7 +317,7 @@ def build_team(  # noqa: PLR0913, PLR0917 - the composition root's one assembly
         asset = studio.assets.get(inputs["asset_id"])
         return str(studio.file_of(asset)) if asset else None
 
-    members = roster(settings.agent_name)
+    members = roster_of(settings)
     health = build_health(settings, recorder)
     conversation = (
         Conversation(
@@ -308,6 +353,7 @@ def build_team(  # noqa: PLR0913, PLR0917 - the composition root's one assembly
             context=team_context(settings, studio, settings.zone),
             budget=member_budget(settings, ai),
             max_steps=settings.model.max_steps,
+            step_budget_for=lead_step_budget(settings),
             result_cap=settings.model.result_cap_chars,
             verify_claims=settings.team.verify_claims,
             route_by_complexity=settings.team.route_by_complexity,
@@ -327,5 +373,20 @@ def build_team(  # noqa: PLR0913, PLR0917 - the composition root's one assembly
             workspace_name=workspace_name,
             paused=paused,
             conversation=conversation,
+            member_states=member_states,
+            max_handoff_depth=settings.team.max_handoff_depth,
+            max_handoffs_per_hour=settings.team.max_handoffs_per_hour,
+            enforce_qa_for_code=settings.team.enforce_qa_for_code,
         ),
     )
+
+
+def lead_step_budget(settings: Settings) -> Callable[[Job], int]:
+    """The lead's daily and catch-up jobs get `[marketing] lead_steps`; every other job 0 (default)."""
+    marketing = settings.marketing
+    lead = "growth" if marketing.lead == "growth" else "manager"
+
+    def steps(job: Job) -> int:
+        return marketing.lead_steps if is_lead_job(job.title, job.member, lead) else 0
+
+    return steps

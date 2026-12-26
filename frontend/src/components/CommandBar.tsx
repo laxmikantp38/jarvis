@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchTalk, sendCommand } from "../lib/api";
-import { isUnread, useThreads } from "../lib/talkLive";
-import { OPEN_CHAT, markSeen, setTarget, useTarget } from "../lib/talkTarget";
+import { useThreads } from "../lib/talkLive";
+import { OPEN_CHAT, TEAM, setTarget, useTarget } from "../lib/talkTarget";
+import { useChatView } from "./teamView";
 import { artOf } from "../lib/office";
 import { useResource } from "../lib/resource";
 import type { TeamData } from "../lib/workTypes";
@@ -106,9 +107,6 @@ export function CommandBar() {
   const member = useTarget();
   const team = useResource<TeamData>("/api/team", null, 120_000);
   const people = (team.data?.members ?? []).map((m) => ({ ...m, photo: m.photo || artOf("team", m.key) }));
-  const picked = people.find((m) => m.key === member);
-  const pickedCard = overview?.team?.find((m) => m.key === member);
-  const talkingTo = member === "chief" ? name || "me" : (people.find((m) => m.key === member)?.name ?? member);
   const { threads, reread } = useThreads();
   const [text, setText] = useState("");
   const [open, setOpenState] = useState<boolean>(readOpen);
@@ -204,13 +202,9 @@ export function CommandBar() {
     return () => window.removeEventListener(OPEN_CHAT, show);
   }, [setOpen]);
 
-  // What is on screen counts as read.
+  // What is on screen counts as read; in the team chat every member's thread is on screen.
   const watching = open && size !== "min";
-  const mine = threads[member];
-  useEffect(() => {
-    if (watching && mine) markSeen(member, mine.last);
-  }, [watching, member, mine]);
-  const dots = Object.fromEntries(people.map((m) => [m.key, isUnread(threads[m.key], m.key, watching && m.key === member)]));
+  const view = useChatView({ member, people, cards: overview?.team, threads, watching, name });
 
   // New lines scroll into view while the owner is at the bottom; their own message always does.
   const toBottom = useCallback(() => {
@@ -246,8 +240,8 @@ export function CommandBar() {
   // Read the assistant's new replies aloud, one after another; what was already there is never read back.
   useEffect(() => {
     const replies = [
-      ...lines.filter((l) => l.speaker !== "you").map((l) => ({ key: `t|${l.at}|${l.text}`, text: l.text })),
-      ...answered.filter((m) => m.speaker === "assistant").map((m) => ({ key: `a|${m.id}`, text: m.text })),
+      ...lines.filter((l) => l.speaker !== "you").map((l) => ({ key: `t|${l.at}|${l.text}`, text: l.text, who: l.speaker })),
+      ...answered.filter((m) => m.speaker === "assistant").map((m) => ({ key: `a|${m.id}`, text: m.text, who: "chief" })),
     ];
     const before = heard.current;
     heard.current = new Set(replies.map((r) => r.key));
@@ -255,13 +249,15 @@ export function CommandBar() {
     if (linesReady) sawLines.current = true;
     const forced = Date.now() < voiceReplies.current;
     if (!spoken && !forced) return;
-    const voice = voices.current[memberNow.current] ?? "";
+    // In the team chat each reply is read in its own member's voice.
+    const voiceOf = (who: string) => voices.current[memberNow.current === TEAM ? who : memberNow.current] ?? "";
     // A thread opened for a hands-free command may arrive with its reply already in it: that reply is new.
     const asked = forced ? lines.map((l) => l.speaker === "you" && l.text.trim() === voiceText.current).lastIndexOf(true) : -1;
     const answer = new Set(asked < 0 ? [] : lines.slice(asked + 1).filter((l) => l.speaker !== "you").map((l) => `t|${l.at}|${l.text}`));
     const fresh = replies.filter((r) => !before.has(r.key) && !(priming && r.key.startsWith("t|") && !answer.has(r.key)));
     for (const reply of fresh) {
       const mine = epoch.current;
+      const voice = voiceOf(reply.who);
       playing.current = playing.current.then(async () => {
         try {
           const audio = await speakAudio(voice ? { text: reply.text.slice(0, MAX_SPOKEN), voice } : { text: reply.text.slice(0, MAX_SPOKEN) });
@@ -501,14 +497,14 @@ export function CommandBar() {
           aria-label="Conversation"
         >
           <PanelHeader
-            who={picked}
-            title={pickedCard?.title ?? ""}
-            state={pickedCard?.state ?? ""}
+            who={view.picked}
+            title={view.title}
+            state={view.state}
             size={size}
             onSize={resize}
             extra={<ModelPicker member={member} zone={overview?.zone} />}
           />
-          <MemberPicker members={people} picked={member} unread={dots} onPick={setTarget} />
+          <MemberPicker members={view.choices} picked={member} unread={view.dots} onPick={setTarget} />
           <div
             ref={scroller}
             onScroll={(e) => {
@@ -519,7 +515,7 @@ export function CommandBar() {
           >
             <ConversationTools shown={lines.length} onReset={() => void load()} member={member} />
             {lines.length === 0 && pending.length === 0 && answered.length === 0 && <p className="text-sm text-ink-dim">Nothing said yet.</p>}
-            <ChatLines key={member} lines={lines} onSend={(t) => void send(t)} speaker={picked} />
+            <ChatLines key={member} lines={lines} onSend={(t) => void send(t)} speaker={view.picked} speakers={view.speakers} />
             {answered.map((m) => (
               <p
                 key={`a${m.id}`}
@@ -533,7 +529,7 @@ export function CommandBar() {
                 {m.text}
               </p>
             ))}
-            {mine?.busy && <Typing name={talkingTo} />}
+            {view.typing && <Typing name={view.typing} />}
           </div>
         </aside>
       )}
@@ -574,7 +570,7 @@ export function CommandBar() {
             <input
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder={`Message ${talkingTo}…`}
+              placeholder={view.placeholder}
               aria-label="Command"
               className="min-w-0 flex-1 bg-transparent py-2 text-[14px] text-ink outline-none placeholder:text-ink-dim"
             />

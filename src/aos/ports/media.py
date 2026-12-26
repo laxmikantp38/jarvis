@@ -9,8 +9,9 @@ missing credential means a provider is simply not in the chain, never a crash.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 
 class MediaError(RuntimeError):
@@ -24,6 +25,14 @@ class SpeechUnavailable(MediaError):
         super().__init__(message)
         self.lasting = lasting
         """True for a refused key or an exhausted quota: skip this engine for a while."""
+
+
+class OutOfCredit(MediaError):
+    """A paid provider said the balance is empty. Never retried; the free edit is made instead."""
+
+
+class ClipRefused(MediaError):
+    """A paid provider ended one clip without a video (failed, nsfw, cancelled); nothing billed."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +50,8 @@ class BrandKit:
     logo: Path | None = None
     end_card: Path | None = None
     tagline: str = ""
+    accent: str = ""
+    """Optional hex for festive detail - the gold of a poster's rules and dark-tone type."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +63,8 @@ class Product:
     images: tuple[str, ...] = ()
     """Public https URLs, best first."""
     category: str = ""
+    category_url: str = ""
+    """The store's own page for the product's category, from its breadcrumb; empty if none."""
 
     @property
     def slug(self) -> str:
@@ -70,7 +83,11 @@ class PostDesign:
     layout: str = "portrait"
     """portrait 1080x1350, square 1080x1080, story 1080x1920."""
     style: str = "editorial"
-    """editorial | bold | minimal - the renderer interprets it."""
+    """editorial | bold | minimal | poster - the renderer interprets it."""
+    tone: str = ""
+    """light | dark, for the looks that have both (poster). Empty means light."""
+    points: tuple[str, ...] = ()
+    """Up to three short value points a poster shows in a row, e.g. 'Curated Ethnic Wear'."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +100,10 @@ class Scene:
     """A local still for this beat; the renderer picks one when absent."""
     prompt: str = ""
     """For a generative video model: what moves and how the camera behaves."""
+    headline: str = ""
+    """Poster-style line (1-3 words) for the motion edit; the caption stands in when empty."""
+    tagline: str = ""
+    """A short line (up to 6 words) under the headline."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +114,14 @@ class VideoBrief:
     voiceover: str = ""
     """Spoken script, if a voice provider is available. Empty means silent."""
     end_card_text: str = ""
+    style: str = ""
+    """lookbook or flatlay; empty means chosen from the product."""
+    voice: str = ""
+    """The voice the voiceover is spoken in; empty means the saved default."""
+    music: str = ""
+    """A track name from the music folder, 'none' for no music, empty for a random one."""
+    headlines: tuple[PosterLine, ...] = ()
+    """Poster-style words per beat for the motion edit (a scene's own headline works too)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,6 +162,61 @@ class VideoGenerator(Protocol):
 
     def animate(self, image: str, prompt: str, out: Path, seconds: int = 5) -> Rendered:
         """`image` is a public https URL or a local path of the starting still."""
+        ...
+
+
+class PaidVideoGenerator(VideoGenerator, Protocol):
+    """AI footage that costs money: priced first, generated only after his approval."""
+
+    @property
+    def key_hint(self) -> str:
+        """Which key is stored, as a short fingerprint that reveals nothing; empty when none."""
+        ...
+
+    def prompts(self, style: str) -> tuple[tuple[str, int], ...]:
+        """(prompt, seconds) for each clip of a lookbook or a flat-lay, in order."""
+        ...
+
+    def estimate(self, image: str, prompt: str, seconds: int) -> float:
+        """What one clip would cost, in US dollars."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class PosterLine:
+    """The words of one poster-style beat: a big headline and a small tagline under it."""
+
+    headline: str
+    tagline: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class MotionBrief:
+    """What the motion edit needs beyond the photos: the style, a few words, the closing line."""
+
+    style: str
+    """lookbook (a model in the garment) or flatlay (the item on a styled surface)."""
+    captions: tuple[str, ...] = ()
+    """Plain lines for a few beats; each is shown as a headline when `headlines` is empty."""
+    end_card_text: str = ""
+    voiceover: str = ""
+    voice: str = ""
+    """The voice the voiceover is spoken in; empty means the saved default."""
+    music: str = ""
+    """A track name from the music folder, 'none' for no music, empty for a random one."""
+    headlines: tuple[PosterLine, ...] = ()
+    """Poster-style words per beat, in order; they win over `captions`."""
+
+
+class MotionEditor(Protocol):
+    """Moving edits of the product's own photos: crops, camera moves, cuts. No AI."""
+
+    def edit(
+        self, stills: tuple[Path, ...], brief: MotionBrief, kit: BrandKit, out: Path
+    ) -> Rendered: ...
+
+    def clip(self, still: Path, style: str, seconds: float, out: Path) -> Path:
+        """One silent moving shot of one photo, standing in for a clip that could not be made."""
         ...
 
 
@@ -227,6 +311,31 @@ class Published:
     post_id: str = ""
     url: str = ""
     error: str = ""
+    uncertain: bool = False
+    """Failed in a way that may still have posted (a timeout on the publishing call)."""
+    test: bool = False
+    """Made by a test publisher: nothing was sent anywhere."""
+
+
+FORMATS = ("image", "carousel", "reel", "video", "text", "story")
+
+
+@dataclass(frozen=True, slots=True)
+class Post:
+    """One post as a platform is asked to make it.
+
+    `format` is one of FORMATS. A carousel has 2-10 image files; a text post may have none.
+    `link` goes on a Facebook text post; a story keeps it for the record only, since the API
+    cannot add a link sticker.
+    """
+
+    format: str
+    files: tuple[Path, ...]
+    caption: str
+    title: str = ""
+    link: str = ""
+    options: tuple[tuple[str, str], ...] = ()
+    """Platform-specific choices as text pairs (YouTube: privacy, category, tags...)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,3 +356,26 @@ class SocialPublisher(Protocol):
     def publish_video(self, path: Path, caption: str, title: str = "") -> Published: ...
 
     def insights(self, post_id: str) -> Insight: ...
+
+
+@runtime_checkable
+class PostPublisher(Protocol):
+    """A publisher that takes every format and can check a post against the platform."""
+
+    @property
+    def platform(self) -> str: ...
+
+    @property
+    def formats(self) -> frozenset[str]:
+        """Which of FORMATS this platform can post."""
+        ...
+
+    def publish(self, post: Post) -> Published: ...
+
+    def verify(self, post_id: str) -> Published:
+        """The post fetched back: ok with its link, or not found (uncertain when unreadable)."""
+        ...
+
+    def find(self, caption: str, since: datetime) -> Published | None:
+        """A post with this caption made since then, for a publish whose outcome was lost."""
+        ...

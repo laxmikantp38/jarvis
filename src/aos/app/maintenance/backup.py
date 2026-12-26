@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import shutil
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -87,6 +88,26 @@ class BackupService:
         if removed:
             log.info("pruned %d expired backups", len(removed))
         return removed
+
+    def copy_off_disk(self, copy_to: Path, keep_days: int, extras: tuple[Path, ...] = ()) -> Path:
+        """Today's backup (and small extras such as config.toml) into a second folder.
+
+        The main backups live on the same disk as the database; this copy is the one that
+        survives a dead disk when the folder is cloud-synced.
+        """
+        today = self.directory / f"aos-{self.now():%Y-%m-%d}.db"
+        copy_to.mkdir(parents=True, exist_ok=True)
+        target = copy_to / today.name
+        if not target.exists():
+            partial = target.with_name(target.name + ".part")
+            shutil.copy2(today, partial)
+            partial.replace(target)
+            log.info("backup copied to %s", target)
+        for extra in extras:
+            if extra.is_file():
+                shutil.copy2(extra, copy_to / extra.name)
+        BackupService(self.database, copy_to, keep_days, self.now).prune()
+        return target
 
     def latest(self) -> Path | None:
         backups = sorted(self.directory.glob("aos-*.db"))

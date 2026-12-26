@@ -12,29 +12,88 @@ key=value fields. The voice says them in the owner's language and never reads th
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 TIMEOUT_S = 8.0
+COMMAND_TIMEOUT_S = 60.0
+"""Handing a request to a member runs a model; fallbacks can take tens of seconds."""
 CHANNEL = "voice-app"
 POLL_S = 2.0
 ASK_LIMIT_S = 120.0
 SLOW_S = 8.0
 REPLY_CHARS = 1200
+UPDATE_ITEMS = 6
+MIN_WORD = 3
+HOUR_MIN = 60
+TWO_DAYS_H = 48
+RESULT_CHARS = 260
+WORKSPACE_NAMES = {"ghumr": "GHUMR", "bazaar": "GHUMR Bazaar", "railzy": "Railzy"}
 OPEN_STATES = frozenset(
     {"created", "assigned", "planning", "in_progress", "waiting_input", "under_review", "paused"}
 )
 
 Result = dict[str, Any]
 
+PERSONAL = "personal"
+"""The workspace for his own life: routine, people, preferences, what he asks to keep."""
+MEMORY_KINDS = frozenset({"fact", "preference", "note", "task", "decision"})
+MEMORY_CHARS = 1000
+RECALL_LIMIT = 8
+
+REMINDERS = "assistant"
+# Her reply confirms a saved item only when it says so, names a time, and asks nothing back.
+_SAVED = re.compile(r"\b(saved|set|added|scheduled|created)\b", re.IGNORECASE)
+_A_TIME = re.compile(r"\b\d{1,2}([:.]\d{2})?\s*(am|pm)\b|\b\d{1,2}[:.]\d{2}\b", re.IGNORECASE)
+_NOT_SAVED = re.compile(r"\b(not|cannot|failed|unable|already passed)\b|n't\b|\?", re.IGNORECASE)
+
+
+def reminder_request(text: str, when: str) -> str:
+    """The instruction to the assistant: one reminder, saved exactly, confirmed with its time."""
+    return (
+        f"Create this reminder exactly: {text.strip()} at {when.strip()} (owner's local time, "
+        "IST). Use routine.add with deliver=call if he asked to be called or woken, else "
+        "deliver=voice. Reply in English with the exact saved time and date."
+    )
+
+
+def reminder_saved(result: Result) -> Result:
+    """Done only when her reply confirms a saved item; anything else is unverified."""
+    if result.get("status") != "done":
+        return result
+    reply = str(result.get("reply", ""))
+    if _SAVED.search(reply) and _A_TIME.search(reply) and not _NOT_SAVED.search(reply):
+        return result
+    return unverified(
+        job=result.get("job", ""),
+        reply=reply,
+        note="her reply does not confirm a saved reminder: do not say it is set",
+    )
+
 
 class ServiceDown(RuntimeError):
     """The service did not answer; the team cannot be reached."""
+
+
+class ServiceSlow(ServiceDown):
+    """The service is up but did not answer in time: the request is most likely still running."""
+
+
+class Refused(ServiceDown):
+    """The service is up and answered no (a 4xx): the message says why."""
+
+
+STILL_WORKING = (
+    "the team is still working on it; the answer will land in the chat thread, "
+    "say you will update him when it arrives - do not say anything failed or is down"
+)
 
 
 def done(**facts: Any) -> Result:
@@ -54,7 +113,9 @@ class ServiceApi:
         self.base = base.rstrip("/")
         self._timeout = timeout
 
-    def _open(self, path: str, body: dict[str, Any] | None = None) -> bytes:
+    def _open(
+        self, path: str, body: dict[str, Any] | None = None, timeout: float | None = None
+    ) -> bytes:
         headers = {"Accept": "application/json", "User-Agent": "aos-voice/1.0"}
         data = None
         if body is not None:
@@ -64,19 +125,24 @@ class ServiceApi:
             self.base + path, data=data, headers=headers, method="POST" if data else "GET"
         )
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as response:  # noqa: S310
+            with urllib.request.urlopen(request, timeout=timeout or self._timeout) as response:  # noqa: S310
                 return bytes(response.read())
         except urllib.error.HTTPError as refusal:
             detail = refusal.read().decode("utf-8", "replace")[:200]
-            raise ServiceDown(f"HTTP {refusal.code}: {detail}") from refusal
-        except (urllib.error.URLError, TimeoutError, OSError) as failure:
+            kind = Refused if 400 <= refusal.code < 500 else ServiceDown  # noqa: PLR2004
+            raise kind(f"HTTP {refusal.code}: {detail}") from refusal
+        except TimeoutError as failure:
+            raise ServiceSlow("the service is slow to answer") from failure
+        except (urllib.error.URLError, OSError) as failure:
+            if isinstance(getattr(failure, "reason", None), TimeoutError):
+                raise ServiceSlow("the service is slow to answer") from failure
             raise ServiceDown("the service is not running") from failure
 
     def get(self, path: str) -> Any:
         return json.loads(self._open(path).decode("utf-8"))
 
-    def post(self, path: str, body: dict[str, Any]) -> Any:
-        return json.loads(self._open(path, body).decode("utf-8"))
+    def post(self, path: str, body: dict[str, Any], timeout: float | None = None) -> Any:
+        return json.loads(self._open(path, body, timeout).decode("utf-8"))
 
     def power(self) -> str:
         return str(self.get("/api/system/power").get("state", "on"))
@@ -87,11 +153,16 @@ class ServiceApi:
     def member(self, key: str) -> dict[str, Any]:
         return dict(self.get(f"/api/team/{urllib.parse.quote(key)}"))
 
+    def board(self, project: str = "") -> dict[str, Any]:
+        query = f"?project={urllib.parse.quote(project)}" if project else ""
+        return dict(self.get(f"/api/tasks/board{query}"))
+
     def approvals(self) -> list[dict[str, Any]]:
         return list(self.get("/api/approvals").get("pending", []))
 
     def command(self, text: str) -> dict[str, Any]:
-        return dict(self.post("/api/command", {"text": text, "voice": True, "channel": CHANNEL}))
+        body = {"text": text, "voice": True, "channel": CHANNEL}
+        return dict(self.post("/api/command", body, COMMAND_TIMEOUT_S))
 
     def job(self, job_id: str) -> dict[str, Any]:
         return dict(self.get(f"/api/tasks/job/{urllib.parse.quote(job_id)}"))
@@ -112,6 +183,24 @@ class ServiceApi:
     def member_voices(self) -> dict[str, str]:
         return dict(self.get("/api/voice/profile").get("members", {}))
 
+    def quit(self) -> str:
+        """Stop the whole service (the app's Quit); the reply comes before it goes."""
+        body = {"confirm": True, "source": "voice"}
+        return str(self.post("/api/system/quit", body).get("message", ""))
+
+    def alarms(self) -> dict[str, Any]:
+        return dict(self.get("/api/alarms"))
+
+    def memories(self, workspace: str, query: str = "", limit: int = 10) -> list[dict[str, Any]]:
+        """A workspace's memory: entries matching the query, or pinned then newest."""
+        params = urllib.parse.urlencode({"q": query, "limit": limit})
+        path = f"/api/workspaces/{urllib.parse.quote(workspace)}/memory?{params}"
+        return list(self.get(path).get("entries", []))
+
+    def remember(self, workspace: str, text: str, kind: str) -> str:
+        path = f"/api/workspaces/{urllib.parse.quote(workspace)}/memory"
+        return str(self.post(path, {"text": text, "kind": kind}).get("message", ""))
+
 
 @dataclass(frozen=True, slots=True)
 class Started:
@@ -126,7 +215,7 @@ class Clock:
 
 
 class Tools:
-    """The four tools, each one plain call to the service."""
+    """The tools, each one plain call to the service (set_reminder is ask_team to the assistant)."""
 
     def __init__(self, api: ServiceApi, clock: Clock | None = None) -> None:
         self.api = api
@@ -164,6 +253,8 @@ class Tools:
             if not started.job:
                 return self.answered(started)
             return self.wait_job(member, started.job, limit_s)
+        except ServiceSlow:
+            return unverified(state="still working", note=STILL_WORKING)
         except ServiceDown:
             return failed(reason="the team is unreachable: the service is not running")
 
@@ -186,6 +277,28 @@ class Tools:
             facts[str(m.get("key"))] = f"{m.get('name')}: {m.get('state', 'idle')}, {doing}"[:160]
         return done(**facts)
 
+    def team_updates(self, member: str = "", about: str = "", workspace: str = "") -> Result:
+        """Open and recently finished work from the task board, with results: no one is asked."""
+        try:
+            board = self.api.board(workspace_key(workspace))
+        except ServiceDown:
+            return failed(reason="the service is not running")
+        jobs = [j for j in board.get("jobs", []) if _is_member(j, member)]
+        words = [w for w in re.findall(r"\w+", about.lower()) if len(w) >= MIN_WORD]
+        if words:
+            hits = [j for j in jobs if any(w in _job_text(j) for w in words)]
+            jobs = hits or jobs
+        now = time.time()
+        running = [_job_line(j, now) for j in jobs if j.get("open")][:UPDATE_ITEMS]
+        finished = [j for j in jobs if not j.get("open")]
+        finished.sort(key=lambda j: str(j.get("finished_at") or ""), reverse=True)
+        recent = [_job_line(j, now, result=True) for j in finished[:UPDATE_ITEMS]]
+        return done(
+            running="; ".join(running) or "nothing running",
+            finished=" | ".join(recent) or "nothing finished yet",
+            note="times are how long ago; answer from these facts now, do not ask anyone",
+        )
+
     def approvals_waiting(self) -> Result:
         try:
             pending = self.api.approvals()
@@ -198,8 +311,113 @@ class Tools:
             note="approving is only possible in the app, never by voice",
         )
 
+    def plan_decision(self, member: str, decision: str, note: str, confirmed: bool) -> Result:
+        """His spoken decision on a member's plan or idea; the service checks it and, for a
+        yes, insists on the read-back and his confirmation before it counts."""
+        try:
+            answer = self.api.post(
+                "/api/growth/spoken-decision",
+                {"member": member, "decision": decision, "note": note, "confirmed": confirmed},
+            )
+        except ServiceDown:
+            return failed(reason="the service is not running")
+        except (urllib.error.URLError, ValueError, OSError) as failure:
+            return failed(reason=f"could not record it: {failure}")
+        return done(**{k: v for k, v in dict(answer).items() if k != "ok"}) if answer.get("ok") else failed(
+            reason=str(answer.get("message", "refused"))
+        )
+
     def system_power(self) -> Result:
         try:
             return done(power=self.api.power())
         except ServiceDown:
             return failed(reason="the service is not running")
+
+    def quit_app(self) -> Result:
+        """Everything stops a moment after this answers; there is nothing left to say."""
+        try:
+            self.api.quit()
+        except ServiceDown as failure:
+            return failed(reason=str(failure)[:200])
+        return done(note="the service is shutting down now; say nothing more")
+
+    def remember(self, text: str, kind: str = "", workspace: str = "") -> Result:
+        """Saved in a workspace's memory (Personal unless named), as the owner's own words."""
+        body = " ".join(text.split())[:MEMORY_CHARS]
+        if not body:
+            return failed(reason="nothing to remember was given")
+        space = workspace.strip().lower() or PERSONAL
+        sort = kind.strip().lower() if kind.strip().lower() in MEMORY_KINDS else "fact"
+        try:
+            self.api.remember(space, body, sort)
+        except Refused as refusal:
+            if "already remembered" in str(refusal):
+                return done(saved=body, note="it was already remembered")
+            return failed(reason=str(refusal)[:200])
+        except ServiceDown:
+            return failed(reason="the memory is unreachable: the service is not running")
+        return done(saved=body, workspace=space)
+
+    def recall(self, query: str = "", workspace: str = "") -> Result:
+        """What was remembered: matches for the query, else the newest notes."""
+        space = workspace.strip().lower() or PERSONAL
+        note = ""
+        try:
+            found = self.api.memories(space, query.strip(), RECALL_LIMIT)
+            if not found and query.strip():
+                found = self.api.memories(space, "", RECALL_LIMIT)
+                note = "nothing matched; these are the newest notes"
+        except Refused as refusal:
+            return failed(reason=str(refusal)[:200])
+        except ServiceDown:
+            return failed(reason="the memory is unreachable: the service is not running")
+        lines = [f"{e.get('text', '')} ({str(e.get('created_at', ''))[:10]})" for e in found]
+        facts: Result = {"count": len(lines), "entries": "; ".join(lines) or "nothing remembered"}
+        return done(**facts, note=note) if note else done(**facts)
+
+
+def workspace_key(said: str) -> str:
+    """ghumr, bazaar or railzy from how he named it; empty for every workspace."""
+    text = said.strip().lower()
+    if not text or text in {"all", "every", "everything"}:
+        return ""
+    if "bazaar" in text or "bazar" in text:
+        return "bazaar"
+    if "rail" in text:
+        return "railzy"
+    return "ghumr" if re.search(r"g\w*m\w*r|घ", text) else (text if text in WORKSPACE_NAMES else "")
+
+
+def _is_member(job: dict[str, Any], said: str) -> bool:
+    if not said:
+        return True
+    text = said.strip().lower()
+    fields = (job.get("member"), job.get("member_name"))
+    return any(text == str(f).lower() or text in str(f).lower() for f in fields if f)
+
+
+def _job_text(job: dict[str, Any]) -> str:
+    return " ".join(str(job.get(k) or "") for k in ("title", "brief", "result", "project")).lower()
+
+
+def _ago(stamp: str, now: float) -> str:
+    try:
+        then = datetime.fromisoformat(stamp).timestamp()
+    except ValueError:
+        return ""
+    minutes = max(0, int((now - then) // HOUR_MIN))
+    if minutes < HOUR_MIN:
+        return f"{minutes} min ago"
+    hours = minutes // HOUR_MIN
+    return f"{hours} h ago" if hours < TWO_DAYS_H else f"{hours // 24} days ago"
+
+
+def _job_line(job: dict[str, Any], now: float, *, result: bool = False) -> str:
+    who = str(job.get("member_name") or job.get("member") or "someone").split()[0]
+    space = job.get("project_name") or "general"
+    line = f"{who} [{space}]: {job.get('title', '')} ({job.get('status', '')}"
+    when = _ago(str(job.get("finished_at") or job.get("started_at") or ""), now)
+    line += f", {when})" if when else ")"
+    if result and job.get("result"):
+        line += f" -> {str(job['result'])[:RESULT_CHARS]}"
+    return line

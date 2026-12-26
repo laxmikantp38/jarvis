@@ -62,3 +62,21 @@ _DESCRIPTION = {
 
 # What a tool gets when its registration does not say. Never L0 or L1.
 DEFAULT_LEVEL = Level.APPROVAL
+
+POST_TOOLS = frozenset({"marketing.publish", "marketing.paid_video"})
+"""A post, or a paid video's cost, waits for him on the phone with its card, so its approval
+stays open longer."""
+POST_EXPIRY = timedelta(hours=24)
+PLAN_TOOL = "growth.propose_plan"
+IDEA_TOOL = "growth.suggest_idea"
+PLAN_EXPIRY = timedelta(hours=6)
+"""The day's marketing plan waits for him longer than a command would (he may be at work)."""
+
+
+def expiry_for(tool: str, level: Level) -> timedelta:
+    """How long a request may wait: 24 h for a post at L2, the level's own window otherwise."""
+    if tool in POST_TOOLS and level is Level.APPROVAL:
+        return POST_EXPIRY
+    if tool in {PLAN_TOOL, IDEA_TOOL} and level is Level.APPROVAL:
+        return PLAN_EXPIRY
+    return level.expiry

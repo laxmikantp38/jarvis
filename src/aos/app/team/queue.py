@@ -68,6 +68,10 @@ class QueueControls:
 
         def _reassigned(self, job: Job) -> str: ...
 
+        def enabled(self, key: str) -> bool: ...
+
+        def _qa_done(self, check: Job | None) -> None: ...
+
         def _resume(
             self, job_id: str, agent: Agent, approval_id: str, granted: bool, feedback: str = ""
         ) -> None: ...
@@ -124,6 +128,8 @@ class QueueControls:
                         failed.append(self._fail_quietly(job, reason))
                         settled = False
                         continue
+                    if not self.enabled(job.member):
+                        continue  # switched off: it waits until they are on, or reassigned
                     ready, broken = self._dependencies(job)
                     if broken:
                         reason = f"dependency {broken} did not complete"
@@ -149,7 +155,7 @@ class QueueControls:
                 dep = self._latest_attempt(dep)
             if dep.status in _DEAD_ENDS:
                 return False, dep_id
-            ready = ready and dep.status is JobStatus.COMPLETED
+            ready = ready and dep.status.succeeded
         return ready, ""
 
     def _latest_attempt(self, job: Job) -> Job:
@@ -169,6 +175,10 @@ class QueueControls:
         agent = self._queued_agents.pop(job.id, None) or self._fresh_agent(
             self._member(job.member), read_only=job.read_only
         )
+        longer = getattr(self.wiring, "step_budget_for", None)
+        budget = longer(job) if longer else 0
+        if budget and budget > getattr(agent, "max_steps", 0):  # the lead's daily run is long: plan, make, verify, send
+            agent.max_steps = budget
         self._save(job.started(self.wiring.now()))
         self._running[job.member].add(job.id)
         try:
@@ -318,6 +328,9 @@ class QueueControls:
             if job.status is JobStatus.PAUSED:
                 msg = f"job {job.id} is already paused"
                 raise TeamError(msg)
+            if job.status is JobStatus.UNDER_REVIEW:
+                msg = f"job {job.id} is waiting for its QA check; pause that job instead"
+                raise TeamError(msg)
             if self._stops.get(job.id) == "cancelled":
                 msg = f"job {job.id} is already being cancelled"
                 raise TeamError(msg)
@@ -358,6 +371,7 @@ class QueueControls:
                     held.append(self._hold(item, item.cancelled(self.wiring.now()), "cancelled"))
         for done in held:
             self._report_safely(done)
+            self._qa_done(done)
         self._dispatch()
         return self.job(job.id) or job
 
@@ -451,6 +465,7 @@ class QueueControls:
             told = saved if cancelled else None
         if told is not None:
             self._report_safely(told)
+            self._qa_done(told)
 
     def _report_safely(self, job: Job) -> None:
         try:

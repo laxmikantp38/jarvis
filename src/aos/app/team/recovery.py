@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 from datetime import timedelta
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from aos.app.team.queue import QueueControls
@@ -15,9 +16,15 @@ from aos.domain.team.job import Job, JobStatus
 log = logging.getLogger(__name__)
 
 PARKED = {JobStatus.WAITING_APPROVAL, JobStatus.WAITING_INPUT}
+KEPT = {JobStatus.ASSIGNED, JobStatus.PAUSED, JobStatus.CREATED, JobStatus.UNDER_REVIEW}
+"""Not cut short by a restart: waiting in the queue, held, or held for a QA check."""
 
 
 class Recovery(QueueControls):
+    if TYPE_CHECKING:
+
+        def _reviews_after_restart(self, before: list[Job]) -> None: ...
+
     def _recover(self) -> None:
         """Queued work goes back in the queue; work that was running is failed, then retried.
 
@@ -32,12 +39,7 @@ class Recovery(QueueControls):
             log.warning("could not read the job board at startup", exc_info=True)
             return
         open_jobs = self._drop_out_of_scope(open_jobs)
-        cut = {
-            j.id
-            for j in open_jobs
-            if j.status not in {JobStatus.ASSIGNED, JobStatus.PAUSED, JobStatus.CREATED}
-            and j.status not in PARKED
-        }
+        cut = {j.id for j in open_jobs if j.status not in KEPT and j.status not in PARKED}
         resumed = 0
         self.closed_waiting = self.closed_stale = 0
         for job in open_jobs:
@@ -52,6 +54,10 @@ class Recovery(QueueControls):
             elif job.status is JobStatus.ASSIGNED:
                 resumed += 1
         self.recovered = resumed
+        try:
+            self._reviews_after_restart(open_jobs)
+        except Exception:
+            log.warning("could not settle jobs held for QA at startup", exc_info=True)
         if open_jobs:
             try:
                 self._dispatch()

@@ -31,7 +31,7 @@ from aos.common import paths
 from aos.common.logging_setup import register_secret
 from aos.domain.ai.budget import Budget, Scope
 from aos.domain.ai.registry import VERIFY_LIST, Kind, ModelEntry, Provider
-from aos.domain.team.members import roster
+from aos.domain.team.members import roster_of
 from aos.ports.notification import Notifier
 from aos.ports.persistence.ai import AiRepository
 
@@ -69,7 +69,7 @@ def build_ai_registry(
         repo=repo,
         keys=SecretKeys(read_secret),
         prober=probe,
-        members=tuple(m.key for m in roster(settings.agent_name)),
+        members=tuple(m.key for m in roster_of(settings)),
         on_key_change=on_key_change,
     )
     try:
@@ -106,7 +106,7 @@ def build_budget(
 ) -> BudgetGate:
     """The one budget gate: limits from the database, free-only from config or the owner."""
     projects = SqliteProjectRepository(sessions)
-    names = {m.key: m.name for m in roster(settings.agent_name)}
+    names = {m.key: m.name for m in roster_of(settings)}
 
     def name_of(budget: Budget) -> str:
         key = budget.key
@@ -192,7 +192,7 @@ def talk_for_members(  # noqa: PLR0913 - the collaborators, plus two keyword-onl
         m.key: ModelLadder(
             label + m.key, registry, build, fallback, recorder, borrows=m.key, health=health
         )
-        for m in roster(settings.agent_name)
+        for m in roster_of(settings)
     }
 
     def talk_for(member: str) -> Talk:

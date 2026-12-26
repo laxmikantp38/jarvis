@@ -13,9 +13,16 @@ from __future__ import annotations
 
 from aos.app.execution.automation_specs import SPECS as AUTOMATION
 from aos.app.execution.desktop_specs import DESKTOP
+from aos.app.growth.chiku_tools import SPECS as GROWTH_CHIKU
+from aos.app.growth.tools import SPECS as GROWTH
 from aos.app.execution.routine_specs import ROUTINE
+from aos.app.marketing.package_specs import SPECS as PACKAGE
+from aos.app.marketing.qa import SPECS as CONTENT_QA
+from aos.app.marketing.what_works import SPECS as WHAT_WORKS
+from aos.app.marketing.youtube_post import SPECS as YOUTUBE
 from aos.app.notification.call_owner_tool import SPECS as CALL_OWNER
 from aos.app.notification.important_tool import SPECS as ESCALATION
+from aos.app.notification.send_file_tool import SPECS as SEND_FILE
 from aos.domain.execution.permission import Level
 from aos.domain.execution.registry import Registry, ToolSpec
 
@@ -277,21 +284,6 @@ def _marketing(auto_publish: bool) -> tuple[ToolSpec, ...]:
             idempotent=True,
         ),
         _spec(
-            "marketing.make_image",
-            "make a branded social post image from a real product",
-            "creates a local draft image",
-            L1,
-            "brand",
-            "product_url",
-            "headline",
-            optional=("subline", "cta", "badge", "layout", "style"),
-            **_MINE,
-            guidance=(
-                "layout: portrait|square|story. style: editorial|bold|minimal. headline under "
-                "8 words. The post is laid out on the product's own photo."
-            ),
-        ),
-        _spec(
             "marketing.make_video",
             "make a short vertical UGC-style video from a real product",
             "creates a local draft video",
@@ -299,14 +291,34 @@ def _marketing(auto_publish: bool) -> tuple[ToolSpec, ...]:
             "brand",
             "product_url",
             "scenes",
-            optional=("title", "voiceover", "end_card", "animate"),
+            optional=(
+                "title",
+                "voiceover",
+                "end_card",
+                "animate",
+                "style",
+                "voice",
+                "music",
+                "headlines",
+            ),
             **_MINE,
             guidance=(
                 'scenes is JSON: [{"caption": "...", "seconds": 3, "prompt": "camera and '
-                'motion"}], 3-6 scenes, 10-25 s in total. Unless AI footage is available the '
-                "result is a template video made from the product's own photos, labelled as "
-                "such; never call it AI-generated. A voiceover is spoken in Hindi if it is "
-                "written in Devanagari, otherwise in English."
+                'motion"}], 3-6 scenes, 10-25 s in total. ALWAYS pass headlines, the poster '
+                'words on the reel: one "headline | tagline" line per text beat (3 beats), e.g. '
+                '"Party Pink | Playful, Festive & Chic"; headline 1-3 words, tagline max 6 '
+                "words, catchy and colour-, occasion- or mood-led, different on every reel; "
+                "never a price, discount, urgency, 'AI' or 'UGC', or a material claim the "
+                "product page does not state (a scene may carry headline and tagline instead). "
+                "style is lookbook (a model in the "
+                "garment) or flatlay (the item on a surface); leave it out to choose from the "
+                "product. Unless free AI footage is available the result is a motion edit of "
+                "the product's own photos, labelled as such; never call it AI-generated. Paid "
+                "AI footage is never made here: he is offered it on Telegram with its cost. A "
+                "voiceover is spoken in Hindi if it is written in Devanagari, otherwise in "
+                "English. voice is the voice id to speak it in (leave it out for the saved one); "
+                "music is a track name from the music library, 'none' for no music, or left "
+                "out for a random track."
             ),
         ),
         _spec(
@@ -326,16 +338,6 @@ def _marketing(auto_publish: bool) -> tuple[ToolSpec, ...]:
             "asset_id",
             optional=("question",),
             idempotent=True,
-            **_MINE,
-        ),
-        _spec(
-            "marketing.caption",
-            "set the caption (and title) on an asset",
-            "edits a local draft",
-            L1,
-            "asset_id",
-            "caption",
-            optional=("title",),
             **_MINE,
         ),
         _spec(
@@ -487,7 +489,9 @@ _TEAM = (
 
 def build_registry(*, trusted_shell: bool = False, auto_publish: bool = False) -> Registry:
     registry = Registry()
-    families = (*_FILES, *_SITES, *_REPOS, *_machine(trusted_shell), *_marketing(auto_publish))
-    for spec in (*families, *_TEAM, *ESCALATION, *CALL_OWNER, *ROUTINE, *AUTOMATION, *DESKTOP):
+    marketing = (*_marketing(auto_publish), *PACKAGE, *YOUTUBE, *CONTENT_QA, *WHAT_WORKS)
+    families = (*_FILES, *_SITES, *_REPOS, *_machine(trusted_shell), *marketing)
+    owner = (*ESCALATION, *CALL_OWNER, *SEND_FILE)
+    for spec in (*families, *_TEAM, *owner, *ROUTINE, *AUTOMATION, *DESKTOP, *GROWTH, *GROWTH_CHIKU):
         registry.register(spec)
     return registry

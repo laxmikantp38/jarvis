@@ -1,8 +1,9 @@
 """Is it running properly, and the owner's hand on the whole system.
 
-`GET /api/health` only reads. Pause, resume and the emergency stop are changes, so only this
-interface itself may send them (the same-origin guard every change goes through), and the
-emergency stop must also say it is confirmed: a stray request cannot cancel the team's work.
+`GET /api/health` only reads. Pause, resume, quit and the emergency stop are changes, so only
+this interface itself may send them (the same-origin guard every change goes through). Quit and
+the emergency stop must also say they are confirmed: a stray request cannot stop the service or
+cancel the team's work.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from starlette.concurrency import run_in_threadpool
 
 from aos.app.system.presence import presence
 from aos.entrypoints.api.floor_state import _machine
-from aos.entrypoints.api.guard import json_body, local_host, local_only
+from aos.entrypoints.api.guard import json_body, local_host, local_only, text
 
 if TYPE_CHECKING:
     from aos.entrypoints.service.wiring import Runtime
@@ -79,6 +80,21 @@ def register_system_api(app: FastAPI, runtime: Runtime) -> None:
     async def resume() -> JSONResponse:
         result = await run_in_threadpool(runtime.system.resume)
         return JSONResponse(result.as_json(), headers=NO_STORE)
+
+    @app.post("/api/system/quit", dependencies=guard)
+    async def quit_everything(http: HttpRequest) -> JSONResponse:
+        """Stop the whole service until the app is opened again; must say it is confirmed."""
+        body = await json_body(http)
+        if body.get("confirm") is not True:
+            raise HTTPException(400, "Quitting must be confirmed.")
+        switch = getattr(runtime, "quit", None)
+        if switch is None:
+            raise HTTPException(503, "Quitting is not available in this run.")
+        source = text(body, "source") or "app"
+        await run_in_threadpool(lambda: switch.request(source))
+        name = runtime.settings.agent_name
+        message = f"{name} is shutting down. Open {name} again to start it."
+        return JSONResponse({"ok": True, "message": message}, headers=NO_STORE)
 
     @app.post("/api/system/stop", dependencies=guard)
     async def stop(http: HttpRequest) -> JSONResponse:

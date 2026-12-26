@@ -14,9 +14,10 @@ from aos.domain.team.job import Job, JobStatus
 
 log = logging.getLogger(__name__)
 
-_RAN = {JobStatus.IN_PROGRESS, JobStatus.WAITING_APPROVAL}
+_RAN = {JobStatus.IN_PROGRESS, JobStatus.WAITING_APPROVAL, JobStatus.AWAITING_SERVICE}
 _ENDINGS = {
     JobStatus.COMPLETED: "task.completed",
+    JobStatus.VERIFIED: "task.completed",
     JobStatus.FAILED: "task.failed",
     JobStatus.CANCELLED: "task.cancelled",
 }
@@ -29,6 +30,8 @@ def _data(job: Job, *, outcome: bool = False) -> dict[str, object]:
         "priority": job.priority.value,
         "attempt": job.attempt,
     }
+    if job.verification:
+        data["verification"] = job.verification.value
     if job.parent:
         data["parent"] = job.parent
     if job.retry_of:
@@ -49,15 +52,16 @@ def announce_change(bus: EventBus, before: Job | None, after: Job) -> None:
     if new is old or old is None:
         return
     if old in _RAN and new not in _RAN and new not in _ENDINGS:
-        _agent_ended(bus, after, who)  # stopped or cut short: the run is over, unfinished
+        # Stopped or cut short: the run is over, unfinished; or done and held for QA.
+        _agent_ended(bus, after, who, ok=new is JobStatus.UNDER_REVIEW)
     if new is JobStatus.ASSIGNED:
         kind = "task.resumed" if old is JobStatus.PAUSED else "task.assigned"
         bus.emit(kind, data=_data(after), **who)
     elif new is JobStatus.IN_PROGRESS and old in {JobStatus.ASSIGNED, JobStatus.CREATED}:
         bus.emit("task.started", data=_data(after), **who)
         bus.emit("agent.started", data=_data(after), **who)
-    elif new in {JobStatus.IN_PROGRESS, JobStatus.WAITING_APPROVAL} and old in _RAN:
-        # Parked on, or carried on after, an approval: a progress note, no new event type.
+    elif (new in _RAN or new is JobStatus.UNDER_REVIEW) and old in _RAN:
+        # Parked on an approval or a provider, carried on after, or held for QA: a note.
         bus.emit("task.progress_updated", data={**_data(after), "kind": "status"}, **who)
     elif new is JobStatus.PAUSED:
         bus.emit("task.paused", data=_data(after), **who)
@@ -85,6 +89,6 @@ def _created(bus: EventBus, job: Job, who: dict[str, str]) -> None:
         bus.emit("task.retried", data=_data(job), **who)
 
 
-def _agent_ended(bus: EventBus, job: Job, who: dict[str, str]) -> None:
-    data = {**_data(job, outcome=True), "ok": job.status is JobStatus.COMPLETED}
+def _agent_ended(bus: EventBus, job: Job, who: dict[str, str], *, ok: bool = False) -> None:
+    data = {**_data(job, outcome=True), "ok": ok or job.status.succeeded}
     bus.emit("agent.completed", data=data, **who)

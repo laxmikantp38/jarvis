@@ -46,8 +46,12 @@ def _usage(runtime: Runtime) -> dict[str, Any]:
 
 def _members(team: Team, now: datetime) -> list[dict[str, Any]]:
     found = []
+    shown = getattr(team, "states", None)
+    states = shown() if callable(shown) else {}
+    enabled = getattr(team, "enabled", None)
     for member in team.members:
         here = team.presence.presence(member.key)
+        state = states.get(member.key, here.state)
         found.append(
             {
                 "key": member.key,
@@ -56,7 +60,8 @@ def _members(team: Team, now: datetime) -> list[dict[str, Any]]:
                 "seat": member.seat.value,
                 "colour": member.colour,
                 "initials": member.initials,
-                "state": here.state.value,
+                "state": state.value,
+                "enabled": enabled(member.key) if callable(enabled) else True,
                 "doing": here.doing[:140],
                 "for": _ago(here.since, now) if here.since else "",
                 "today": here.jobs_today,

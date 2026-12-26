@@ -85,6 +85,13 @@ def test_config_has_audio_voice_tools_transcription_and_resumption() -> None:
     assert voice == "Leda"
     assert [f.name for f in config.tools[0].function_declarations] == [
         "ask_team",
+        "set_reminder",
+        "remember",
+        "recall",
+        "team_updates",
+        "stand_by",
+        "quit_app",
+        "plan_decision",
         "team_status",
         "approvals_waiting",
         "system_power",

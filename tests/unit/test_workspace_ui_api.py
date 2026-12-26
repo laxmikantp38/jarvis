@@ -19,6 +19,8 @@ from aos.app.work.projects import default_projects
 from aos.domain.content.footage import FootageReserve
 from aos.domain.content.item import ContentItem, Copy, Format, Performance, Platform, Stage
 from aos.domain.marketing.asset import Asset, AssetKind, AssetStatus, Plan, PlanItem
+from aos.domain.marketing.insight import FIRST, SocialInsight
+from aos.domain.marketing.publication import LIVE, Publication, PublicationStatus
 from aos.domain.scheduling.recurrence import EVERY_DAY, Recurrence
 from aos.domain.scheduling.trigger import Trigger
 from aos.domain.team.job import Job
@@ -88,6 +90,34 @@ class Collection:
 
     def recent(self, limit: int = 20, brand: str = "") -> list:  # type: ignore[type-arg]
         return [r for r in self.rows if not brand or r.brand == brand][:limit]
+
+    def get(self, key: str) -> object:
+        return next((r for r in self.rows if r.id == key), None)
+
+
+def stored_numbers(
+    runtime: SimpleNamespace, metrics: dict[str, int | None], reason: str = ""
+) -> None:
+    """One live Instagram post of a1 with one stored reading, as the daily run leaves it."""
+    post = Publication(
+        "p1",
+        "a1",
+        "v1",
+        "instagram",
+        LIVE,
+        NOW,
+        NOW,
+        status=PublicationStatus.PUBLISHED,
+        platform_post_id="ig1",
+        published_at=NOW,
+    )
+    reading = SocialInsight("p1", FIRST, NOW, metrics, reason)
+    runtime.studio.results = SimpleNamespace(
+        insights=SimpleNamespace(
+            publications=SimpleNamespace(recent=lambda limit=50: [post]),
+            readings=lambda ids: {"p1": [reading]} if "p1" in ids else {},
+        )
+    )
 
 
 class Reels:
@@ -372,7 +402,7 @@ class TestAnalytics:
             status=AssetStatus.PUBLISHED,
             published={"instagram": "https://i/x"},
         )
-        runtime.studio.insights = lambda asset_id: {"instagram": {"likes": 7, "reach": 100}}
+        stored_numbers(runtime, {"likes": 7, "reach": 100})
         rows = {
             p["platform"]: p
             for p in api(runtime).get("/api/workspaces/ghumr/analytics").json()["platforms"]
@@ -380,18 +410,20 @@ class TestAnalytics:
         assert rows["instagram"]["stats"] == {
             "posts_counted": 1,
             "metrics": {"likes": 7, "reach": 100},
+            "unavailable": {},
         }
         assert rows["youtube"]["stats"] is None
 
-        def broken(asset_id: str) -> dict[str, dict[str, int]]:
-            raise RuntimeError("platform down")
-
-        runtime.studio.insights = broken
+        stored_numbers(runtime, {"likes": None, "reach": None}, "token lacks read_insights")
         again = {
             p["platform"]: p
             for p in api(runtime).get("/api/workspaces/ghumr/analytics").json()["platforms"]
         }
-        assert again["instagram"]["stats"] is None
+        assert again["instagram"]["stats"]["metrics"] == {}, "not available is never 0"
+        assert again["instagram"]["stats"]["unavailable"] == {
+            "likes": "token lacks read_insights",
+            "reach": "token lacks read_insights",
+        }
 
     def test_the_personal_workspace_reports_its_hand_entered_readings(self) -> None:
         content = api().get("/api/workspaces/etu/analytics").json()["content"]
@@ -621,7 +653,7 @@ class TestReviewFixes:
         monkeypatch.undo()
         assert probe_site("http://[bad")["ok"] is False  # the real Request/urlopen path
 
-    def test_a_metric_that_is_not_a_number_is_left_out(self) -> None:
+    def test_a_metric_that_was_not_given_is_listed_as_unavailable_not_counted(self) -> None:
         runtime = make_runtime()
         runtime.social_accounts.set_connected("ghumr", "instagram", connected=True)
         runtime.studio.assets.rows[0] = Asset(
@@ -633,13 +665,12 @@ class TestReviewFixes:
             status=AssetStatus.PUBLISHED,
             published={"instagram": "u"},
         )
-        runtime.studio.insights = lambda asset_id: {
-            "instagram": {"likes": 7, "reach": "n/a", "x": None}
-        }
+        stored_numbers(runtime, {"likes": 7, "reach": None}, "token lacks read_insights")
         rows = {
             p["platform"]: p
             for p in api(runtime).get("/api/workspaces/ghumr/analytics").json()["platforms"]
         }
+        assert rows["instagram"]["stats"]["unavailable"] == {"reach": "token lacks read_insights"}
         assert rows["instagram"]["stats"]["metrics"] == {"likes": 7}
 
     def test_a_failed_reconnect_still_says_the_token_is_stored(

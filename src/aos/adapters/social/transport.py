@@ -4,6 +4,10 @@ Meta and Google both answer a failure with a JSON body that says what went
 wrong; that sentence is what the person needs to see, so it becomes the
 `MediaError` message. URLs are never logged here because Graph API calls carry
 the access token in them.
+
+A failure is a `GraphError`, which also keeps the HTTP status, Meta's error code and
+whether the service was reached at all, so a caller can tell a refusal worth retrying
+from one that never will mend.
 """
 
 from __future__ import annotations
@@ -18,6 +22,63 @@ from aos.ports.media import MediaError
 
 TIMEOUT_SECONDS = 60
 UPLOAD_TIMEOUT_SECONDS = 600
+
+_PUBLIC_HOSTS = (
+    "graph.facebook.com",
+    "graph-video.facebook.com",
+    "rupload.facebook.com",
+    "graph.instagram.com",
+)
+_YOUTUBE_WRITES = ("/upload/youtube/", "/youtube/v3/")
+_state = {"allowed": False}
+
+
+def allow_public_writes(allowed: bool) -> None:
+    """The one switch for anything that could publish: off unless a brand is in live mode.
+
+    Called by the composition root from config (`publish_mode`). It starts off, so a process
+    that never sets it can read from Meta and Google but can post nothing, whatever calls it.
+    """
+    _state["allowed"] = bool(allowed)
+
+
+def public_writes_allowed() -> bool:
+    return _state["allowed"]
+
+
+def _is_public_write(request: urllib.request.Request) -> bool:
+    """A non-GET call to the Meta Graph API or to YouTube's data/upload API (not OAuth)."""
+    if request.get_method() == "GET":
+        return False
+    parts = urllib.parse.urlsplit(request.full_url)
+    host = (parts.hostname or "").lower()
+    if host in _PUBLIC_HOSTS:
+        return True
+    return host in {"www.googleapis.com", "youtube.googleapis.com"} and any(
+        parts.path.startswith(prefix) for prefix in _YOUTUBE_WRITES
+    )
+
+
+class GraphError(MediaError):
+    """A failed API call: Meta's sentence, plus what a retry decision needs."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: int = 0,
+        code: int = 0,
+        subcode: int = 0,
+        network: bool = False,
+    ) -> None:
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.subcode = subcode
+        self.network = network
+        """True when no answer came back: the request may or may not have arrived."""
+        self.final = False
+        """Set by the caller: the call was the one that makes a post public."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +114,9 @@ def https_request(
 def send(request: urllib.request.Request, timeout: float = TIMEOUT_SECONDS) -> Reply:
     if urllib.parse.urlsplit(request.full_url).scheme != "https":
         raise MediaError("refusing a non-https API call")
+    if _is_public_write(request) and not _state["allowed"]:
+        raise MediaError("test mode: nothing may be posted, commented or uploaded; "
+                         "no call was made (set publish_mode = \"live\" in config to allow it)")
     try:
         with urllib.request.urlopen(  # noqa: S310 - https enforced just above
             request, timeout=timeout
@@ -60,10 +124,17 @@ def send(request: urllib.request.Request, timeout: float = TIMEOUT_SECONDS) -> R
             headers = {key.lower(): value for key, value in response.headers.items()}
             return Reply(response.status, headers, response.read())
     except urllib.error.HTTPError as failure:
-        raise MediaError(f"HTTP {failure.code}: {error_message(failure.read())}") from failure
+        body = failure.read()
+        code, subcode = error_codes(body)
+        raise GraphError(
+            f"HTTP {failure.code}: {error_message(body)}",
+            status=failure.code,
+            code=code,
+            subcode=subcode,
+        ) from failure
     except (urllib.error.URLError, TimeoutError, OSError) as failure:
         reason = getattr(failure, "reason", None) or failure
-        raise MediaError(f"could not reach the service: {reason}") from failure
+        raise GraphError(f"could not reach the service: {reason}", network=True) from failure
 
 
 def error_message(body: bytes) -> str:
@@ -82,3 +153,24 @@ def error_message(body: bytes) -> str:
     if isinstance(error, str):
         return str(data.get("error_description") or error)
     return str(data)[:300]
+
+
+def error_codes(body: bytes | dict[str, object]) -> tuple[int, int]:
+    """Meta's (code, error_subcode) from an error body; (0, 0) when there are none."""
+    data: object = body
+    if isinstance(body, bytes):
+        try:
+            data = json.loads(body)
+        except ValueError:
+            return 0, 0
+    error = data.get("error") if isinstance(data, dict) else None
+    if not isinstance(error, dict):
+        return 0, 0
+    return _int(error.get("code")), _int(error.get("error_subcode"))
+
+
+def _int(value: object) -> int:
+    try:
+        return int(str(value))
+    except ValueError:
+        return 0

@@ -16,14 +16,17 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from aos.adapters.media.ffmpeg_editor import FfmpegEditor
-from aos.adapters.media.ffmpeg_tools import run
+from aos.adapters.media.ffmpeg_tools import duration, run
 from aos.domain.marketing.asset import TEMPLATE
 from aos.ports.media import BrandKit, MediaError, Rendered, Speech, VideoBrief
 
 log = logging.getLogger(__name__)
 
 NAME = "template-ffmpeg"
-TRACKS = {".mp3", ".wav", ".m4a", ".ogg", ".aac"}
+TRACKS = {".mp3", ".wav", ".m4a", ".ogg", ".aac", ".mp4"}
+"""Audio files; an .mp4 counts when it holds audio (Meta Sound Collection downloads are .mp4)."""
+NO_MUSIC = "none"
+"""The brief's music value that asks for no track at all."""
 MUSIC_VOLUME = 0.18
 """Under a voiceover, music at about a fifth of full volume stays out of its way."""
 
@@ -48,7 +51,7 @@ class TemplateVideo:
     def slideshow(self, brief: VideoBrief, kit: BrandKit, out: Path) -> Rendered:
         made = self._editor.slideshow(brief, kit, out)
         notes = list(made.notes)
-        self._add_music(out, notes)
+        self._add_music(out, brief.music, notes)
         return Rendered(out, NAME, "video/mp4", tuple(notes), generator=TEMPLATE)
 
     def finish(
@@ -56,11 +59,11 @@ class TemplateVideo:
     ) -> Rendered:
         made = self._editor.finish(clips, brief, kit, out)
         notes = list(made.notes)
-        self._add_music(out, notes)
+        self._add_music(out, brief.music, notes)
         return Rendered(out, NAME, "video/mp4", tuple(notes))
 
-    def _add_music(self, video: Path, notes: list[str]) -> None:
-        track = self._track()
+    def _add_music(self, video: Path, wanted: str, notes: list[str]) -> None:
+        track = pick_track(self._music_folder(), wanted, self._choose, notes)
         if track is None:
             return
         mixed = video.with_name(f"{video.stem}.music.mp4")
@@ -81,9 +84,53 @@ class TemplateVideo:
         finally:
             mixed.unlink(missing_ok=True)
 
-    def _track(self) -> Path | None:
-        folder = self._music_folder()
-        if folder is None or not folder.is_dir():
-            return None
-        tracks = sorted(p for p in folder.iterdir() if p.suffix.lower() in TRACKS and p.is_file())
-        return self._choose(tracks) if tracks else None
+
+def music_tracks(folder: Path | None) -> list[Path]:
+    """The audio files directly inside the music folder, by name."""
+    if folder is None or not folder.is_dir():
+        return []
+    return sorted(p for p in folder.iterdir() if p.suffix.lower() in TRACKS and p.is_file())
+
+
+def pick_track(
+    folder: Path | None,
+    wanted: str,
+    choose: Callable[[Sequence[Path]], Path],
+    notes: list[str],
+) -> Path | None:
+    """The named track, none for 'none', or a random one when empty or not in the folder."""
+    if wanted.strip().lower() == NO_MUSIC:
+        return None
+    tracks = music_tracks(folder)
+    if wanted.strip():
+        named = [t for t in tracks if t.name == wanted.strip()]
+        if named:
+            return named[0]
+        notes.append(
+            f"the music track {wanted.strip()!r} is not in the library; a random one was used"
+        )
+    return choose(tracks) if tracks else None
+
+
+def mix_local_mp3(video: Path, track: Path, out: Path,
+                  start_seconds: float = 0.0, volume: float = 1.0) -> None:
+    """Embed one exact local MP3 into a muted reel: the final, approvable file.
+
+    Loops/trims the track to the video's exact duration, fades in/out, AAC audio,
+    video stream copied. Raises MediaError on failure - never substitutes a track.
+    """
+    seconds = duration(video)
+    fade_out = min(1.4, seconds / 2)
+    graph = (
+        f"[1:a]atrim=0:{seconds:.3f},asetpts=N/SR/TB,volume={volume:.3f},"
+        f"afade=t=in:st=0:d=0.3,"
+        f"afade=t=out:st={max(0.0, seconds - fade_out):.3f}:d={fade_out:.3f},"
+        "aresample=44100[a]"
+    )
+    out.parent.mkdir(parents=True, exist_ok=True)
+    run(
+        "-i", str(video), "-stream_loop", "-1", "-ss", f"{start_seconds:.3f}",
+        "-i", str(track), "-filter_complex", graph, "-map", "0:v", "-map", "[a]",
+        "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-t", f"{seconds:.3f}",
+        "-shortest", "-movflags", "+faststart", str(out),
+    )  # fmt: skip

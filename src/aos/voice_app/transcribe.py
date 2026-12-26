@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import json
+import time
 import urllib.error
 import urllib.request
 import wave
@@ -19,7 +20,10 @@ from aos.voice_app.wake import SAMPLE_RATE
 ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions"
 MODEL = "whisper-large-v3-turbo"
 USER_AGENT = "aos-voice/1.0"
-TIMEOUT_S = 10.0
+TIMEOUT_S = 6.0
+RETRY_AFTER_S = 0.8
+"""One retry after a rate limit, a server error or a dropped connection, this long later."""
+RETRYABLE = frozenset({408, 429, 500, 502, 503, 504})
 SPOKEN = frozenset({"english", "hindi", "en", "hi"})
 """Detected languages a wake can be in; any other transcript is treated as no wake."""
 
@@ -88,18 +92,30 @@ class GroqTranscriber:
                 "User-Agent": USER_AGENT,
             },
         )
-        try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:  # noqa: S310
-                answer = json.loads(response.read().decode("utf-8"))
-        except urllib.error.HTTPError as failure:
-            raise TranscribeError(f"transcription refused (HTTP {failure.code})") from failure
-        except (urllib.error.URLError, TimeoutError, OSError) as failure:
-            raise TranscribeError("transcription service unreachable") from failure
-        except json.JSONDecodeError as failure:
-            raise TranscribeError("transcription answer unreadable") from failure
+        answer = self._send(request)
         if not isinstance(answer, dict):
             return ""
         detected = str(answer.get("language") or "").lower()
         if detected and detected not in SPOKEN:
             return ""  # e.g. Spanish: neither English nor Hindi, so no wake
         return str(answer.get("text", "")).strip()
+
+    def _send(self, request: urllib.request.Request) -> object:
+        """The decoded answer; a busy or flaky service gets one more try before giving up."""
+        for attempt in (1, 2):
+            try:
+                with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:  # noqa: S310
+                    return json.loads(response.read().decode("utf-8"))
+            except urllib.error.HTTPError as failure:
+                if attempt == 1 and failure.code in RETRYABLE:
+                    time.sleep(RETRY_AFTER_S)
+                    continue
+                raise TranscribeError(f"transcription refused (HTTP {failure.code})") from failure
+            except (urllib.error.URLError, TimeoutError, OSError) as failure:
+                if attempt == 1:
+                    time.sleep(RETRY_AFTER_S)
+                    continue
+                raise TranscribeError("transcription service unreachable") from failure
+            except json.JSONDecodeError as failure:
+                raise TranscribeError("transcription answer unreadable") from failure
+        raise TranscribeError("transcription service unreachable")  # not reached

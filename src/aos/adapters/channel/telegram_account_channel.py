@@ -168,6 +168,7 @@ class TelegramAccountChannel:
         return DeliveryResult(NAME, delivered=True)
 
     def send_file(self, path: Path, caption: str = "") -> DeliveryResult:
+        """Sent, `detail` is the Telegram message id when known."""
         try:
             sent = self._account.send_file(path, caption[:CAPTION_LIMIT])
         except Exception as failure:
@@ -178,7 +179,7 @@ class TelegramAccountChannel:
             result: DeliveryResult = other(path, caption)
             return result
         self._remember(sent, caption)
-        return DeliveryResult(NAME, delivered=True)
+        return DeliveryResult(NAME, delivered=True, detail=str(sent) if sent > 0 else None)
 
     # --- inbound ---------------------------------------------------------------------------
 

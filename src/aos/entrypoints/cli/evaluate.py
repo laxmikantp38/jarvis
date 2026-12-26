@@ -35,7 +35,7 @@ from aos.app.eval.report import (
 from aos.app.eval.runner import EvalRunner, Force, Judge
 from aos.common import paths
 from aos.common.timeutil import utc_now
-from aos.domain.team.members import roster
+from aos.domain.team.members import roster_of
 from aos.entrypoints.service.ai_wiring import adapter_builder
 from aos.entrypoints.service.wiring import Runtime, build
 
@@ -123,7 +123,7 @@ def _say(line: str) -> None:
 
 def _choose(args: argparse.Namespace) -> tuple[Settings, list[Case], list[Case]]:
     settings = load_settings()
-    members = tuple(m.key for m in roster(settings.agent_name))
+    members = tuple(m.key for m in roster_of(settings))
     every = load_cases(cases_path(), members)
     return settings, every, select(every, args.only, args.category)
 

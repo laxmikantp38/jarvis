@@ -1,8 +1,10 @@
-"""Composition for the AI media features, all of them NVIDIA over the one key.
+"""Composition for the AI media features: NVIDIA over the one key, and paid Higgsfield video.
 
 Speech, vision, video and the capability report share a single `nvidia_api_key`,
-read per call so a key stored this morning works without a restart. There is no
-other media provider: a missing key makes each feature say so, never fall over.
+read per call so a key stored this morning works without a restart. Higgsfield is the one
+paid provider; it is only ever used after he approves a cost on Telegram, and only while its
+two keys (`higgsfield_key_id`, `higgsfield_key_secret`) are in the keychain. A missing key
+makes each feature say so, never fall over.
 """
 
 from __future__ import annotations
@@ -15,6 +17,8 @@ from pathlib import Path
 from aos.adapters.media.audio import FfmpegAudio
 from aos.adapters.media.elevenlabs_tts import ElevenLabsSpeech, ElevenPick
 from aos.adapters.media.ffmpeg_video import TemplateVideo
+from aos.adapters.media.higgsfield import HiggsfieldVideo
+from aos.adapters.media.motion_edit import MotionEdit
 from aos.adapters.media.nvidia_cosmos import CosmosVideo
 from aos.adapters.media.nvidia_probes import NvidiaProbes
 from aos.adapters.media.nvidia_speech import NvidiaSpeech, VoicePick
@@ -22,11 +26,18 @@ from aos.adapters.media.nvidia_vision import NvidiaVision
 from aos.adapters.media.riva_backend import RivaBackend
 from aos.adapters.media.speech_chain import FallbackSpeech
 from aos.adapters.system.settings import Settings
-from aos.app.ai.capabilities import Capabilities
+from aos.app.ai.capabilities import Capabilities, Row, Status
+from aos.app.marketing.higgsfield_health import (
+    NOT_SET_UP,
+    OUT_OF_CREDIT,
+    SET_UP,
+    HiggsfieldHealth,
+)
 from aos.app.voice.profile import Profile, ProfileStore
 from aos.app.voice.service import VoiceService
 from aos.app.voice.usage import UsageCounter
 from aos.common import paths
+from aos.entrypoints.service.keychain import secret
 
 
 @dataclass(frozen=True)
@@ -37,6 +48,10 @@ class Media:
     vision: NvidiaVision
     cosmos: CosmosVideo
     template: TemplateVideo
+    motion: MotionEdit
+    """The free motion edit of the product's own photos: the default video."""
+    higgsfield: HiggsfieldVideo
+    higgsfield_health: HiggsfieldHealth
     voice: VoiceService
     capabilities: Capabilities
 
@@ -92,7 +107,16 @@ def build_media(
     probes = NvidiaProbes(
         key, backend, whisper_down=speech.whisper_down, eleven=eleven.probe, paused=spoken.paused
     )
-    capabilities = Capabilities(probes, now, state / "capabilities.json")
+    higgsfield = HiggsfieldVideo(
+        lambda: (secret("higgsfield_key_id"), secret("higgsfield_key_secret"))
+    )
+    health = HiggsfieldHealth(state / "higgsfield-health.json", now)
+    capabilities = Capabilities(
+        probes,
+        now,
+        state / "capabilities.json",
+        extra=lambda: [higgsfield_row(higgsfield, health, now())],
+    )
     voice = VoiceService(
         speech=spoken,
         transcriber=speech,
@@ -104,12 +128,28 @@ def build_media(
         usage=usage,
     )
     voice.prune()
+    vision = NvidiaVision(key)
     return Media(
         speech=speech,
         spoken=spoken,
-        vision=NvidiaVision(key),
+        vision=vision,
         cosmos=CosmosVideo(key, capabilities.ai_video_works),
         template=TemplateVideo(spoken, lambda: music_folder(settings)),
+        motion=MotionEdit(vision, spoken, lambda: music_folder(settings)),
+        higgsfield=higgsfield,
+        higgsfield_health=health,
         voice=voice,
         capabilities=capabilities,
     )
+
+
+def higgsfield_row(paid: HiggsfieldVideo, health: HiggsfieldHealth, at: datetime) -> Row:
+    """The AI page's line for Higgsfield: connected, out of credit, or not set up."""
+    state = health.status(paid.available, paid.key_hint)
+    why = {
+        NOT_SET_UP: f"not set up: {SET_UP}",
+        OUT_OF_CREDIT: "out of credit: free edits until he says 'Higgsfield topped up'",
+    }.get(state, "connected: each video's cost is shown on Telegram and needs his Approve")
+    status = Status.WORKS if state not in {NOT_SET_UP, OUT_OF_CREDIT} else Status.UNAVAILABLE
+    model = "Seedance 2.5 image-to-video (paid)"
+    return Row("higgsfield", "Paid AI video", status, "Higgsfield", model, at, why)

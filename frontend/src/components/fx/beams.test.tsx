@@ -50,15 +50,9 @@ it("shows the owner at his desk or on a coffee break, and not at all when away",
   expect(container.querySelector('[data-fx="owner"]')).toBeNull();
 });
 
-it("a filmed person plays the clip for what they are doing and drops the cut-out figure", async () => {
-  const { CLIPS } = await import("./Clips");
-  CLIPS.engineer = ["working", "free", "thinking"];
-  try {
-    const { container } = render(<OfficeFx members={[{ key: "engineer", pose: "working" }, { key: "qa", pose: "idle" }]} door={door} />);
-    const playing = [...container.querySelectorAll("video[data-clip]")].filter((v) => (v as HTMLElement).style.opacity === "1");
-    expect(playing.map((v) => v.getAttribute("data-clip"))).toEqual(["working"]);
-    expect(container.querySelectorAll('[data-posture]').length).toBe(1); // only QA, who has no clip, keeps the cut-out
-  } finally {
-    delete CLIPS.engineer;
-  }
+it("the team is painted in the picture: no photo, cut-out, empty chair or clip is laid over a cabin", () => {
+  const { container } = render(<OfficeFx members={[{ key: "engineer", pose: "working" }, { key: "qa", pose: "idle" }]} door={door} owner={{ state: "desk", name: "Owner" }} />);
+  expect(container.querySelectorAll('[data-fx="cabin-portrait"], [data-fx="empty-chair"], [data-fx="clips"], video').length).toBe(0);
+  expect(container.querySelector('[data-owner="desk"] img')).toBeNull(); // the owner is painted at his desk too
+  expect(container.querySelectorAll('[data-figure="desk"]').length).toBe(2);
 });

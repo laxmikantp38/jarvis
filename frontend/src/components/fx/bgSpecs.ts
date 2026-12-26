@@ -1,31 +1,31 @@
 import type { BgSpec } from "./bg";
 
-/** The Virtual Office scene (1102 x 815 design pixels): shapes measured on office-scene.webp. */
+/** The Virtual Office scene (1672 x 941): shapes measured on office-scene-v2.webp. */
 export const OFFICE_BG: BgSpec = {
-  vw: 1102,
-  vh: 815,
+  vw: 1672,
+  vh: 941,
   seed: 21,
   ceiling: [
-    { cx: 580, cy: 42, rx: 235, ry: 32, seconds: 18, colour: "#59d3ff", w: 2.4, dash: [10, 18, 6, 26, 10, 30] },
-    { cx: 582, cy: 52, rx: 150, ry: 20, seconds: -14, colour: "#b79bff", w: 2, dash: [8, 30, 4, 28, 8, 22] },
+    { cx: 850, cy: 30, rx: 320, ry: 46, seconds: 18, colour: "#59d3ff", w: 3, dash: [10, 18, 6, 26, 10, 30] },
+    { cx: 850, cy: 40, rx: 220, ry: 32, seconds: -14, colour: "#b79bff", w: 2.6, dash: [8, 30, 4, 28, 8, 22] },
   ],
-  windows: [[470, 90, 185, 98]],
+  windows: [[668, 90, 360, 190]],
   paths: [
-    // Balcony rails (copper), left and right.
-    { pts: [0, 146, 150, 160, 300, 176, 420, 186], colour: "255,190,120", speed: 1, pulses: 2 },
-    { pts: [690, 186, 800, 176, 950, 160, 1102, 148], colour: "255,190,120", speed: -1, pulses: 2 },
+    // The upper floor's edge (copper), under the owner's cabin and the meeting room.
+    { pts: [0, 258, 200, 268, 420, 282, 640, 292], colour: "255,190,120", speed: 1, pulses: 2 },
+    { pts: [1035, 292, 1250, 282, 1460, 268, 1672, 258], colour: "255,190,120", speed: -1, pulses: 2 },
     // Cabin roofs (cyan).
-    { pts: [70, 230, 150, 222, 230, 222, 300, 232, 350, 238], colour: "120,225,255", speed: 1.2, pulses: 2 },
-    { pts: [1032, 230, 952, 222, 872, 222, 802, 232, 752, 238], colour: "120,225,255", speed: -1.2, pulses: 2 },
-    { pts: [75, 458, 150, 455, 260, 455, 369, 458], colour: "120,225,255", speed: 1.1, pulses: 2 },
-    { pts: [1027, 458, 952, 455, 842, 455, 733, 458], colour: "120,225,255", speed: -1.1, pulses: 2 },
+    { pts: [50, 305, 200, 296, 400, 298, 600, 306], colour: "120,225,255", speed: 1.2, pulses: 2 },
+    { pts: [1630, 305, 1480, 296, 1280, 298, 1070, 306], colour: "120,225,255", speed: -1.2, pulses: 2 },
+    { pts: [60, 578, 200, 570, 420, 570, 615, 580], colour: "120,225,255", speed: 1.1, pulses: 2 },
+    { pts: [1640, 578, 1500, 570, 1250, 570, 1060, 580], colour: "120,225,255", speed: -1.1, pulses: 2 },
     // Cabin floors (violet).
-    { pts: [80, 688, 200, 692, 330, 692, 400, 684], colour: "190,140,255", speed: 0.9, pulses: 2 },
-    { pts: [1022, 688, 902, 692, 772, 692, 702, 684], colour: "190,140,255", speed: -0.9, pulses: 2 },
+    { pts: [70, 878, 250, 885, 450, 880, 620, 868], colour: "190,140,255", speed: 0.9, pulses: 2 },
+    { pts: [1645, 878, 1450, 885, 1250, 880, 1060, 868], colour: "190,140,255", speed: -0.9, pulses: 2 },
   ],
-  floor: [0, 560, 1102, 140],
-  glows: [[190, 116, 104, 44]],
-  dust: { far: 46, near: 14 },
+  floor: [0, 860, 1672, 81],
+  glows: [[250, 80, 170, 85]],
+  dust: { far: 60, near: 18 },
 };
 
 /** The Command Center's backdrop picture (1672 x 941): shapes measured on backgrounds/office.webp. */

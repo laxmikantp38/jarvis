@@ -16,6 +16,7 @@ from alembic import command
 from alembic.config import Config
 
 from aos.adapters.social.dry_run import DryRunPublisher
+from aos.adapters.system.settings import BrandSettings
 from aos.app.intake.router import Intake
 from aos.app.intake.workspaces import Reading, read
 from aos.app.marketing.destinations import PublishGuard, sync_connected
@@ -29,6 +30,7 @@ from aos.domain.team.job import Job
 from aos.domain.team.members import find, roster
 from aos.domain.work.project import Division, resolve_key
 from aos.domain.work.social import SocialAccount, credential_key, default_accounts
+from aos.entrypoints.service import team_wiring
 from tests.unit.test_durable_jobs import Desk, MemoryJobs, build
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -211,6 +213,26 @@ class TestPublishGuard:
         done = studio.publish("bazaar1", ["instagram"], project="bazaar", member="manager")
         assert "instagram" in done.published
         assert dry[("bazaar", "instagram")].sent
+
+    def test_bazaar_on_ghumrs_meta_ids_passes_the_guard(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(team_wiring, "secret", lambda name: "token" if "meta" in name else "")
+        brands = [
+            BrandSettings(key=key, name=key, site="", facebook_page_id="1", instagram_user_id="2")
+            for key in ("ghumr", "bazaar")
+        ]
+        live = team_wiring._publishers(brands)
+        accounts = Accounts()  # no Bazaar row seeded
+        sync_connected(accounts, Projects(), live)  # type: ignore[arg-type]
+        studio, _, _ = studio_with(set(), tmp_path)
+        studio.guard._accounts = accounts  # type: ignore[union-attr]
+        for platform in ("facebook", "instagram"):
+            assert studio.guard is not None
+            allowed = studio.guard.check(
+                job_project="bazaar", member="manager", brand="bazaar", platform=platform
+            )
+            assert allowed is None
 
     def test_an_assets_brand_decides_the_destination(self, tmp_path: Path) -> None:
         studio, dry, actions = studio_with(

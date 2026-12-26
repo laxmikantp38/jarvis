@@ -768,7 +768,7 @@ class TestContentStudio:
         assert c.post("/api/studio/assets/v1/reject", headers=SAME).json()["ok"] is True
         assert runtime.studio.rejected == ["v1"]
         assert c.post("/api/studio/assets/missing/reject", headers=SAME).status_code == 404
-        assert c.post("/api/studio/assets/v1/delete", headers=SAME).status_code == 404
+        assert c.post("/api/studio/assets/v1/explode", headers=SAME).status_code == 404
         wizard = c.post("/api/studio/videos", json=WIZARD, headers=SAME)
         assert wizard.json()["ok"] is True
         assert c.post("/api/studio/videos", json=WIZARD).status_code == 403

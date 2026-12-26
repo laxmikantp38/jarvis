@@ -28,6 +28,16 @@ class State(StrEnum):
     WORKING = "working"
     WAITING = "waiting on you"
     BLOCKED = "blocked"
+    REVIEWING = "reviewing"
+    """QA working on a job someone handed over."""
+    PAUSED = "paused"
+    """Switched off, or idle with a paused job."""
+    ERROR = "error"
+    """Idle, and the last job of theirs failed a moment ago."""
+
+
+ACTIVE = frozenset({State.THINKING, State.WORKING, State.WAITING, State.REVIEWING})
+"""States that come from work in hand right now; nothing derived may cover them."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +57,8 @@ class Event:
     kind: str
     detail: str
     job_id: str = ""
+    review: bool = False
+    """The job checks someone else's work: busy shows as reviewing."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +105,8 @@ class Presences:
                 fresh = current.state is not State.IDLE
             else:
                 state = _STATE_FOR.get(event.kind, State.WORKING)
+                if event.review and state in {State.THINKING, State.WORKING}:
+                    state = State.REVIEWING
                 fresh = current.job_id != event.job_id or current.state is not state
                 after = Presence(
                     member=event.member,

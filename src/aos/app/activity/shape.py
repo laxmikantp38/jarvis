@@ -22,6 +22,7 @@ Item = tuple[datetime, dict[str, Any]]
 
 _JOB_STATUS = {
     JobStatus.COMPLETED: "ok",
+    JobStatus.VERIFIED: "ok",
     JobStatus.FAILED: "failed",
     JobStatus.CANCELLED: "cancelled",
     JobStatus.WAITING_APPROVAL: "waiting",

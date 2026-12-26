@@ -1,7 +1,7 @@
 """A double clap as a second way to call the assistant: pure local maths on the mic chunks.
 
 No model and no cloud call. A clap is a sharp transient: a chunk whose peak jumps above both
-`threshold` and about six times the running noise floor, out of a quieter chunk, with a high
+`threshold` and about four times the running noise floor, out of a quieter chunk, with a high
 peak-to-RMS ratio (a clap's energy sits in a few milliseconds; a voiced syllable spreads it),
 and that falls back under half that level within about 150 ms. Two claps 0.2 to 0.8 s apart
 (onset to onset) are a wake. Time is counted in audio seconds, so it is the same in a test.
@@ -15,7 +15,7 @@ import sys
 from dataclasses import dataclass
 
 SAMPLE_RATE = 16_000
-FLOOR_RATIO = 6.0
+FLOOR_RATIO = 4.0
 """How far above the running noise floor a clap must jump."""
 FLOOR_FOLLOW = 0.05
 CREST_MIN = 4.0

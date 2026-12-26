@@ -24,10 +24,24 @@ HISTORY_SCAN = 400
 NO_STORE = {"Cache-Control": "no-store"}
 
 
-def decide_approval(runtime: Runtime, request_id: str, *, granted: bool) -> dict[str, Any]:
-    """Granted here counts as the local interface, the one place L3 may be granted."""
+def decide_approval(
+    runtime: Runtime,
+    request_id: str,
+    *,
+    granted: bool,
+    chosen: tuple[tuple[str, str], ...] = (),
+) -> dict[str, Any]:
+    """Granted here counts as the local interface, the one place L3 may be granted.
+
+    `chosen` is what he fixed with his yes (a post's platforms, its time); it wins at run time.
+    """
     try:
-        decided = runtime.executor.decide(request_id, granted=granted, via=Channel.LOCAL_UI)
+        if chosen:
+            decided = runtime.executor.decide(
+                request_id, granted=granted, via=Channel.LOCAL_UI, chosen=chosen
+            )
+        else:
+            decided = runtime.executor.decide(request_id, granted=granted, via=Channel.LOCAL_UI)
     except ApprovalError as refusal:
         return {"ok": False, "message": str(refusal)}
     team = getattr(runtime, "team", None)

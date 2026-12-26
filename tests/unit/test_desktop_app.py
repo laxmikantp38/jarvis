@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import sys
 import threading
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -161,3 +163,98 @@ def test_real_pywebview_has_what_the_window_uses() -> None:
     webview = pytest.importorskip("webview")
     assert callable(webview.create_window)
     assert callable(webview.start)
+
+
+class ClosingWindow(FakeWindow):
+    def __init__(self, closed: threading.Event) -> None:
+        super().__init__()
+        self.closed, self.destroyed = closed, 0
+
+    def destroy(self) -> None:
+        self.destroyed += 1
+        self.closed.set()
+
+
+def test_a_quit_closes_the_window(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(desktop, "NUDGE_CHECK_S", 0.01)
+    flag = tmp_path / "quit-requested"
+    closed = threading.Event()
+    window = ClosingWindow(closed)
+    threading.Timer(0.05, lambda: flag.write_text("now", encoding="utf-8")).start()
+    with SingleInstance(tmp_path / "lock") as instance:
+        watch(window, replace(spec(tmp_path), quit_flag=flag), instance, closed, True)
+    assert window.destroyed == 1
+
+
+def test_the_page_can_close_the_window_through_the_bridge(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(desktop, "service_up", lambda _url: True)
+    webview = FakeWebview()
+    with SingleInstance(tmp_path / "lock") as instance:
+        open_window(spec(tmp_path), instance, webview)
+    destroyed: list[bool] = []
+    webview.window.destroy = lambda: destroyed.append(True)  # type: ignore[attr-defined]
+    webview.created["js_api"].quit()
+    assert destroyed == [True]
+
+
+def test_a_waiting_window_starts_the_service_when_nothing_is_starting_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(desktop, "ENSURE_S", 0.0)
+    monkeypatch.setattr(desktop, "NUDGE_CHECK_S", 0.01)
+    window, closed = FakeWindow(), threading.Event()
+    asked: list[bool] = []
+
+    def ensure() -> None:
+        asked.append(True)
+        closed.set()
+
+    with SingleInstance(tmp_path / "lock") as instance:
+        watch(
+            window, spec(tmp_path), instance, closed, False, probe=lambda _u: False, ensure=ensure
+        )
+    assert asked == [True]
+
+
+def test_the_starter_starts_only_what_is_not_running(tmp_path: Path) -> None:
+    from aos.desktop import start
+
+    spawned: list[list[str]] = []
+    launcher = tmp_path / "PersonalAgentOS.vbs"
+    launcher.write_text("' keeper", encoding="utf-8")
+
+    def starter(up: bool, running: bool) -> start.Starter:
+        return start.Starter(
+            "http://127.0.0.1:8420/",
+            tmp_path,
+            "live",
+            launcher,
+            lambda _url: up,
+            running=lambda: running,
+            spawn=lambda command, **_options: spawned.append(command),
+        )
+
+    assert starter(up=True, running=False)() == start.UP
+    assert starter(up=False, running=True)() == start.STARTING
+    assert spawned == []
+    assert starter(up=False, running=False)() == start.STARTED
+    if sys.platform == "win32":
+        assert spawned == [["wscript.exe", str(launcher)]]  # the keeper, as at login
+    else:
+        assert spawned[0][-3:] == [str(tmp_path / "run.py"), "--env", "live"]
+
+
+def test_what_counts_as_the_service_already_running(tmp_path: Path) -> None:
+    from aos.desktop.start import clear_quit, is_service
+
+    assert is_service(["wscript.exe", r"C:\Startup\PersonalAgentOS.vbs"])
+    assert is_service(["python.exe", r"D:\repo\run.py", "--env", "live"])
+    assert is_service(["python.exe", "-m", "aos.entrypoints.service"])
+    assert not is_service(["pythonw.exe", "-m", "aos.desktop"])
+    assert not is_service(["python.exe", r"D:\repo\run.py", "app"])
+    flag = tmp_path / "quit-requested"
+    assert clear_quit(flag) is False
+    flag.write_text("x", encoding="utf-8")
+    assert clear_quit(flag) is True and not flag.exists()

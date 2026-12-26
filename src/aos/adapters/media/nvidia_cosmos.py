@@ -1,14 +1,17 @@
-"""NVIDIA Cosmos text-to-video, switched on only while a live check says it answers.
+"""NVIDIA Cosmos image-to-video, switched on only while a live check says it answers.
 
-On the owner's key the endpoint returned 404 on 2026-11-29, so this adapter ships
-dormant: `available` is False until a probe succeeds, and nothing in the product
-claims AI footage while it is. The request is the documented one - model_mode,
-prompt, resolution, num_frames, fps, seed - and the answer is a base64 MP4.
+On the owner's key the endpoint returned 404 on 2026-11-29, and again for image2video on
+2026-12-09 (the key lists no video function at all), so this adapter ships dormant:
+`available` is False until a probe succeeds, and nothing in the product claims AI footage
+while it is. The request is image2video - the still as a base64 data URI in
+`input_reference`, the prompt, a 9:16 720p resolution, num_frames and fps - and the answer
+is a base64 MP4. `seed` is not sent: the endpoint answers 422 to it.
 """
 
 from __future__ import annotations
 
 import base64
+import io
 import json
 import logging
 import time
@@ -16,6 +19,8 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
+
+from PIL import Image, UnidentifiedImageError
 
 from aos.ports.media import MediaError, Rendered
 
@@ -26,7 +31,8 @@ STATUS_URL = "https://api.nvcf.nvidia.com/v2/nvcf/pexec/status/"
 NAME = "nvidia:cosmos3-nano"
 GENERATOR = "nvidia-cosmos"
 FPS = 24
-RESOLUTION = "720"
+RESOLUTION = "720_9_16"
+STILL_SIDE = 1280
 MAX_FRAMES = 121
 POLL_SECONDS = 300
 DEADLINE = 900.0
@@ -65,18 +71,18 @@ class CosmosVideo:
         return bool(self._key()) and self._enabled()
 
     def animate(self, image: str, prompt: str, out: Path, seconds: int = 5) -> Rendered:
-        """One clip from a text prompt; the still is not sent, the prompt carries the look."""
+        """One clip that starts from the still and moves as the prompt says."""
         if not self.available:
             msg = "Cosmos video is not available on this key"
             raise MediaError(msg)
         key = self._key()
         body = {
-            "model_mode": "text2video",
+            "model_mode": "image2video",
             "prompt": prompt,
+            "input_reference": self._still(image),
             "resolution": RESOLUTION,
             "num_frames": min(MAX_FRAMES, seconds * FPS + 1),
             "fps": FPS,
-            "seed": 0,
         }
         headers = {
             "Authorization": f"Bearer {key}",
@@ -95,6 +101,30 @@ class CosmosVideo:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(base64.b64decode(encoded))
         return Rendered(out, NAME, "video/mp4", generator=GENERATOR)
+
+    def _still(self, image: str) -> str:
+        """The still as a JPEG data URI: read from disk, or fetched from the shop (no key sent)."""
+        if image.startswith("https://"):
+            status, _, raw = self._exchange(image, {}, None, 60.0)
+            if status != 200:  # noqa: PLR2004 - HTTP OK
+                msg = f"the still could not be fetched ({status})"
+                raise MediaError(msg)
+        else:
+            try:
+                raw = Path(image).read_bytes()
+            except OSError as failure:
+                msg = f"there is no still at {Path(image).name}"
+                raise MediaError(msg) from failure
+        try:
+            with Image.open(io.BytesIO(raw)) as opened:
+                still = opened.convert("RGB")
+        except (OSError, UnidentifiedImageError):
+            msg = "the still is not a picture"
+            raise MediaError(msg) from None
+        still.thumbnail((STILL_SIDE, STILL_SIDE))
+        buffer = io.BytesIO()
+        still.save(buffer, "JPEG", quality=90)
+        return "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()
 
     def _await(self, headers: dict[str, str], data: bytes) -> dict[str, object]:
         give_up = time.monotonic() + DEADLINE

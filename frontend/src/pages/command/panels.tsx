@@ -117,9 +117,9 @@ export function Performance({ report, spaces, project, setProject, updatedAt = n
   );
 }
 
-const ROLE_ICON: Record<string, string> = { assistant: ICON.clock, engineer: ICON.code, qa: ICON.shield, manager: ICON.mega, producer: ICON.camera };
-const FRAME: Record<string, string> = { assistant: "#FF8FC8", engineer: "#3B8CFF", qa: "#20D9C0", manager: "#D44FD0", producer: "#FFB547" };
-const STATE_TONE: Record<string, "ok" | "warn" | "bad" | "cyan"> = { working: "cyan", idle: "ok", thinking: "cyan", "waiting on you": "warn", blocked: "bad" };
+const ROLE_ICON: Record<string, string> = { assistant: ICON.clock, engineer: ICON.code, qa: ICON.shield, manager: ICON.mega, producer: ICON.camera, growth: ICON.bars };
+const FRAME: Record<string, string> = { assistant: "#FF8FC8", engineer: "#3B8CFF", qa: "#20D9C0", manager: "#D44FD0", producer: "#FFB547", growth: "#35D0C0" };
+const STATE_TONE: Record<string, "ok" | "warn" | "bad" | "cyan"> = { working: "cyan", idle: "ok", thinking: "cyan", reviewing: "cyan", "waiting on you": "warn", blocked: "bad", paused: "warn", error: "bad" };
 
 /** A role's portrait cropped from the design; a cast photo wins, and initials stand in if the image is missing. */
 function Portrait({ m, photo }: { m: Overview["team"][number]; photo?: string }) {

@@ -17,6 +17,7 @@ import { Projects } from "../pages/Projects";
 import { Reports } from "../pages/Reports";
 import { Settings } from "../pages/Settings";
 import { Social } from "../pages/Social";
+import { Chiku } from "../pages/Chiku";
 import { Studio } from "../pages/Studio";
 import { TaskManager } from "../pages/TaskManager";
 import { Team } from "../pages/Team";
@@ -57,6 +58,7 @@ function Routed() {
       <Route path="workspaces/*" element={<Workspaces />} />
       <Route path="w/:key/*" element={<Workspace />} />
       <Route path="social/*" element={<Social />} />
+      <Route path="chiku/*" element={<Chiku />} />
       <Route path="creator/*" element={<Creator />} />
       <Route path="activity/*" element={<Activity />} />
       <Route path="*" element={<NotFound />} />

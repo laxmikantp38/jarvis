@@ -26,6 +26,7 @@ _SEED_LISTS = {
     "qa": (ULTRA, KIMI),
     "manager": (MISTRAL, ULTRA),
     "producer": (MISTRAL, ULTRA),
+    "growth": (ULTRA, KIMI),
     VISION_LIST: (VISION_MODEL,),
     VERIFY_LIST: (ULTRA, MISTRAL),
     QUICK_LIST: (ULTRA,),

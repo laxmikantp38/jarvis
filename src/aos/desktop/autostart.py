@@ -327,3 +327,12 @@ def _remove(paths: list[Path]) -> list[Path]:
                 path.unlink()
                 removed.append(path)
     return removed
+
+
+def installed_shortcuts(title: str) -> list[Path]:
+    """The Windows shortcuts an install made for `title` that exist right now."""
+    places = places_for("win32", Path.home(), os.environ, windows_desktop())
+    found = [places.startup / f"{title}.lnk", places.desktop / f"{title}.lnk"]
+    if places.menu is not None:
+        found.append(places.menu / f"{title}.lnk")
+    return [p for p in found if p.is_file()]

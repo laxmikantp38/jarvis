@@ -82,8 +82,13 @@ def _workspaces_of(runtime: Runtime, who: Member) -> list[dict[str, str]]:
     return [{"key": k, "name": names.get(k, k)} for k in who.workspaces]
 
 
+def _reason(runtime: Runtime, key: str) -> str:
+    state = getattr(runtime.team, "member_state", None)
+    return state(key).reason if callable(state) else ""
+
+
 def _counts(jobs: list[Job]) -> dict[str, Any]:
-    done = sum(1 for j in jobs if j.status is JobStatus.COMPLETED)
+    done = sum(1 for j in jobs if j.status.succeeded)
     failed = sum(1 for j in jobs if j.status is JobStatus.FAILED)
     return {
         "done": done,
@@ -117,6 +122,8 @@ def _card(
         "photo": _photo(who.key),
         "state": live["state"],
         "doing": live["doing"],
+        "enabled": live.get("enabled", True),
+        "disabled_reason": _reason(runtime, who.key),
         "workspaces": _workspaces_of(runtime, who),
         "current": job_json(runtime, current, now) if current else None,
         **_counts(jobs),

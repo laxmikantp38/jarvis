@@ -8,6 +8,9 @@ const DOT: Record<string, string> = {
   idle: "bg-ok",
   "waiting on you": "bg-warn",
   blocked: "bg-bad",
+  reviewing: "bg-violet",
+  paused: "bg-white/40",
+  error: "bg-bad",
 };
 
 /** The minimised chat icon: a glowing orb, with how many replies came in while it was closed. */

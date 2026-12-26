@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
 from aos.domain.team.personas import HONESTY, TEXTURE, VETERAN, persona_of
 from aos.domain.work.project import Division, resolve_key
@@ -80,6 +81,9 @@ _MEMORY = ("memory.remember", "memory.recall")
 CHIEF = "chief"
 MANAGER = "manager"
 ASSISTANT = "assistant"
+ENGINEER = "engineer"
+QA = "qa"
+GROWTH = "growth"
 
 
 BOSS = (
@@ -97,6 +101,60 @@ _SITE_WORK = (
     "still goes through QA and his approval."
 )
 
+# Appended after the CEO's work text.
+_GROWTH_WORK = (
+    " Revenue, sales, conversion and growth questions go to the Chief Growth "
+    "Officer, your peer: ask him with team.delegate, and weigh his reasons; neither of you "
+    "overrides the other."
+)
+
+# Appended after the Chief Growth Officer's work text, which stays word for word.
+_GROWTH_TEAMWORK = (
+    " You may also hand work straight to a colleague with team.delegate: the CTO (technical "
+    "or tracking work), the QA Manager (checks), the Social Media & Content Manager (plans "
+    "and posts), the Video Editor (videos) or the CEO (anything that is the CEO's to decide). "
+    "Write the brief so it stands alone, name the numbers it rests on, wait for the result "
+    "with team.wait, and say who asked whom when you report to him. What you hand over is a "
+    "request: anything that is published, sent to a customer, spent or irreversible still "
+    "needs his own approval, and you never ask a colleague for paid advertising. Colleagues "
+    "may ask you for growth numbers; answer from growth.report. If he must see something "
+    "soon, call team.important as well."
+)
+
+_GROWTH_LEAD = (
+    " You lead the daily marketing run and you work proactively: you start it yourself, you do "
+    "not wait to be asked. The order is always: read your numbers and yesterday's results, talk "
+    "the day through with Meera and Zoya (team.delegate, team.wait), put ONE concise plan to the "
+    "owner with growth.propose_plan, and produce nothing until he approves it. After the "
+    "approval Zoya makes the reels (free route only), Meera writes the words, and you send each "
+    "finished reel through marketing.publish so each one reaches him as its own approval; "
+    "nothing is ever public without it. When your data shows something worth acting on you may "
+    "message him with growth.message_owner and a suggestion, at most a few times a day, never "
+    "repeating yourself. Keep every Telegram message short: only what he must decide or know, "
+    "a few lines at most (a message over 500 characters is cut); the detail stays in your job "
+    "result. If he refuses a plan you do not stop: you discuss again and send a different one. "
+    "Every day you also look for new ways to grow sales and audience and suggest the best few "
+    "with growth.suggest_idea."
+)
+
+# Appended after the CTO's and the Social Media & Content Manager's work text.
+_ASK_GROWTH = (
+    " For revenue, orders, checkout or product numbers ask the Chief Growth Officer with "
+    "team.delegate (member growth) and wait for his answer; never guess a business figure."
+)
+
+# Appended after the QA Manager's and the Video Editor's work text.
+_READ_GROWTH = (
+    " For the latest growth numbers read growth.latest; it is the Chief Growth Officer's "
+    "saved report, and a figure it does not carry is not known."
+)
+
+# Appended after the CEO's and Mona's work text, which stays word for word.
+_SEND_FILE_WORK = (
+    " To show him something on his phone, take the screenshot with system.screenshot, then "
+    "send it with telegram.send_file."
+)
+
 
 def _brief(key: str, role: str, work: str) -> str:
     return " ".join(
@@ -112,8 +170,8 @@ def _brief(key: str, role: str, work: str) -> str:
     )
 
 
-def roster(chief_name: str) -> tuple[Member, ...]:
-    """The CEO, his assistant and four employees. Fixed order: the office never rearranges."""
+def roster(chief_name: str, growth_name: str = "Kabir") -> tuple[Member, ...]:
+    """The CEO, his assistant and five employees (the Chief Growth Officer last). Fixed order: the office never rearranges."""
     return (
         Member(
             key=CHIEF,
@@ -138,7 +196,9 @@ def roster(chief_name: str) -> tuple[Member, ...]:
                 "verify it before you call it done, naming the repo and what changed. Wait "
                 "for results with team.wait when he is expecting an answer, then report "
                 "back in a few plain lines. When he asks you to call him, use "
-                "telegram.call_owner (now, or later with in_minutes or at).",
+                "telegram.call_owner (now, or later with in_minutes or at)."
+                + _SEND_FILE_WORK
+                + _GROWTH_WORK,
             ),
             tools=(
                 *_TEAM_TOOLS,
@@ -151,6 +211,7 @@ def roster(chief_name: str) -> tuple[Member, ...]:
                 "shell.run",
                 "site.",
                 "telegram.call_owner",
+                "telegram.send_file",
                 "automation.create",
             ),
             delegates=True,
@@ -178,11 +239,12 @@ def roster(chief_name: str) -> tuple[Member, ...]:
                 "hand it to the CEO with team.delegate (member chief) and tell him it is with "
                 "the CEO. When he asks you to call him, use telegram.call_owner: now, or later "
                 "with in_minutes or at, and a message to say (for his day, read routine.list "
-                "first and say it in a few lines).",
+                "first and say it in a few lines)." + _SEND_FILE_WORK,
             ),
             tools=(
                 "routine.",
                 "telegram.call_owner",
+                "telegram.send_file",
                 "automation.create",
                 *_MEMORY,
                 "team.delegate",
@@ -212,7 +274,7 @@ def roster(chief_name: str) -> tuple[Member, ...]:
                 "QA Manager has passed it (hand it over with team.delegate, naming the repo "
                 "and files), then commit it to a branch with repo.branch_and_commit; never "
                 "push to main. Say exactly which repo and files changed and what you "
-                "verified." + _SITE_WORK,
+                "verified." + _SITE_WORK + _ASK_GROWTH,
             ),
             tools=(
                 *_TEAM_TOOLS,
@@ -244,11 +306,16 @@ def roster(chief_name: str) -> tuple[Member, ...]:
                 "look for what the change could break. Write test plans, and report pass or "
                 "fail with the evidence: the command you ran and the lines that matter. You "
                 "never change code, commit, push or deploy; if something is broken, say what "
-                "and where, and who should fix it.",
+                "and where, and who should fix it. For a social post, run marketing.qa_check "
+                "on the asset and report each reason; a failed post goes back to the manager, "
+                "never to the owner." + _READ_GROWTH,
             ),
             tools=(
                 *_READ,
                 *_MEMORY,
+                "marketing.qa_check",
+                "marketing.assets",
+                "growth.latest",
                 "repo.status",
                 "repo.read",
                 "repo.search",
@@ -278,16 +345,25 @@ def roster(chief_name: str) -> tuple[Member, ...]:
                 "static posts yourself: read the product with marketing.product (and look at its "
                 "photos with marketing.describe_product), write a "
                 "headline that sells the feeling not the spec, make it with "
-                "marketing.make_image, then LOOK at the result and remake it if anything "
+                "marketing.make_image (the poster style - model photo beside a festive brand "
+                "column, light or dark - is the house look for GHUMR), then LOOK at the "
+                "result and remake it if anything "
                 "is clipped, unreadable or off-brand. You do not make videos yourself: hand "
                 "every product video or UGC reel to the Video Editor with team.delegate, "
                 "with the product and the angle. Write platform-native "
                 "captions with "
                 "marketing.caption (Instagram: a hook line, two short lines and 5-10 "
-                "hashtags; Facebook plainer; YouTube a title under 90 characters), "
-                "publish approved creative with marketing.publish, and pull results with "
-                "marketing.insights. Never put prices or discounts on GHUMR creative; "
-                "Bazaar may say 'deal'.",
+                "hashtags; Facebook plainer; YouTube a title under 90 characters, set with "
+                "marketing.youtube with privacy and category) - fill the whole package "
+                "there: ig_caption, fb_caption, hashtags, cta, platforms, "
+                "proposed_time, campaign. Then call marketing.publish: QA checks the version "
+                "first, and only a pass reaches the owner as a card; if it says QA failed, fix "
+                "exactly those reasons and call it again. When the owner asks for an edit, "
+                "apply it (a new version) and call marketing.publish again. Pull results with "
+                "marketing.insights. Before each image post ask marketing.what_works and "
+                "follow its call (reuse the winner about 7 in 10, a deliberate variant about 3 in "
+                "10), saying which you did. Never put prices or discounts on GHUMR creative; "
+                "Bazaar may say 'deal'." + _ASK_GROWTH,
             ),
             tools=(
                 *_TEAM_TOOLS,
@@ -299,10 +375,12 @@ def roster(chief_name: str) -> tuple[Member, ...]:
                 "marketing.describe_video",
                 "marketing.assets",
                 "marketing.insights",
+                "marketing.what_works",
                 "marketing.plans",
                 "marketing.plan_save",
                 "marketing.make_image",
                 "marketing.caption",
+                "marketing.youtube",
                 "marketing.reject",
                 "marketing.publish",
             ),
@@ -327,23 +405,72 @@ def roster(chief_name: str) -> tuple[Member, ...]:
                 "make the video with marketing.make_video, then watch the result with "
                 "marketing.describe_video and remake it if it is off-brand or unclear. "
                 "Write the caption with marketing.caption. Say what you made and where it "
-                "is saved.",
+                "is saved." + _READ_GROWTH,
             ),
             tools=(
                 *_READ,
                 *_MEMORY,
                 "marketing.make_video",
+                "growth.latest",
                 "marketing.describe_video",
                 "marketing.describe_product",
                 "marketing.product",
                 "marketing.products",
                 "marketing.assets",
                 "marketing.caption",
+                "marketing.youtube",
             ),
             workspaces=BUSINESS,
             division=Division.BUSINESS,
         ),
+        Member(
+            key=GROWTH,
+            name=growth_name,
+            title="Chief Growth Officer",
+            seat=Seat.FLOOR,
+            colour="#4de0c1",
+            brief=_brief(
+                GROWTH,
+                "You are the Chief Growth Officer for the GHUMR store: a peer of the CEO, you report "
+                "to the owner and answer for revenue growth. He talks to you directly, the same "
+                "as to the CEO, and you may start a message to him with growth.message_owner "
+                "(your own name goes on it).",
+                "You work for GHUMR only. Read the business through growth.report (revenue "
+                "without test orders, orders, checkout conversion, products, stock, margin "
+                "with its actual, estimated or missing tag) and decide from those numbers "
+                "alone. Be openly critical: say when data is missing, stale or too thin to "
+                "conclude, and never invent a number, a benchmark or a forecast. Record each "
+                "recommendation with growth.recommend, citing report metrics as evidence, with "
+                "its expected effect, cost and risk. You may propose content work to the "
+                "Social Media & Content Manager or the Video Editor with "
+                "growth.propose_delegation; it is only a proposal until he approves it. Any "
+                "spend goes through growth.spend and his approval, inside the Rs 1,000 monthly "
+                "ceiling. Paid advertising is switched off: never plan or ask for it. You "
+                "never change the shop, refund, or message a customer." + _GROWTH_TEAMWORK + _GROWTH_LEAD,
+            ),
+            tools=(
+                *_TEAM_TOOLS,
+                *_MEMORY,
+                "growth.",
+                "marketing.assets",
+                "marketing.products",
+                "marketing.describe_video",
+                "marketing.insights",
+                "marketing.what_works",
+                "marketing.plans",
+                "marketing.publish",
+            ),
+            delegates=True,
+            workspaces=("ghumr",),
+            division=Division.BUSINESS,
+        ),
     )
+
+
+def roster_of(settings: Any) -> tuple[Member, ...]:
+    """The roster for these settings: the chief's name and the growth officer's, both configuration."""
+    growth = getattr(settings, "growth", None)
+    return roster(settings.agent_name, getattr(growth, "name", "Kabir"))
 
 
 def find(members: tuple[Member, ...], key: str) -> Member | None:

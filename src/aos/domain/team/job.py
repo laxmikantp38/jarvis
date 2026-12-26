@@ -36,7 +36,12 @@ class JobStatus(StrEnum):
     WAITING_APPROVAL = "waiting_approval"
     """Parked on his approval."""
     UNDER_REVIEW = "under_review"
+    """Finished by its employee, waiting for the QA check before it is reported."""
+    AWAITING_SERVICE = "awaiting_service"
+    """Running, but waiting on a provider retry or a cooling model."""
     COMPLETED = "completed"
+    VERIFIED = "verified"
+    """Completed, and passed an independent QA check."""
     FAILED = "failed"
     CANCELLED = "cancelled"
     PAUSED = "paused"
@@ -48,7 +53,17 @@ class JobStatus(StrEnum):
 
     @property
     def is_open(self) -> bool:
-        return self not in {JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED}
+        return self not in {
+            JobStatus.COMPLETED,
+            JobStatus.VERIFIED,
+            JobStatus.FAILED,
+            JobStatus.CANCELLED,
+        }
+
+    @property
+    def succeeded(self) -> bool:
+        """Done as asked: completed, or completed and verified."""
+        return self in {JobStatus.COMPLETED, JobStatus.VERIFIED}
 
     @property
     def is_in_flight(self) -> bool:
@@ -58,6 +73,7 @@ class JobStatus(StrEnum):
             JobStatus.ASSIGNED,
             JobStatus.PLANNING,
             JobStatus.IN_PROGRESS,
+            JobStatus.AWAITING_SERVICE,
             JobStatus.UNDER_REVIEW,
         }
 
@@ -65,6 +81,16 @@ class JobStatus(StrEnum):
     def stored_names(self) -> tuple[str, ...]:
         """Every spelling this status may carry in the database."""
         return (self.value, *(old for old, new in _LEGACY.items() if new == self.value))
+
+
+class Verification(StrEnum):
+    """What an independent check said about a finished job; empty when none ran."""
+
+    NONE = ""
+    VERIFIED = "verified"
+    FAILED_QA = "failed_qa"
+    UNCHECKED = "unchecked"
+    """QA was due but could not give a verdict (switched off, failed, or unclear)."""
 
 
 class Priority(StrEnum):
@@ -115,6 +141,10 @@ class Job:
     """Only observing tools: an "overall" request across every workspace changes nothing."""
     overdue_noted_at: datetime | None = None
     """Set once the overdue line is written, so a long step log cannot lose it."""
+    qa_for: str = ""
+    """For a QA check the team started itself: the id of the job it checks."""
+    verification: Verification = Verification.NONE
+    verification_note: str = ""
 
     @property
     def doing(self) -> str:
@@ -156,14 +186,37 @@ class Job:
             approvals=(),
         )
 
-    def retried(self, new_id: str, now: datetime, *, keep_place: bool = False) -> Job:
+    def under_review(self, said: str) -> Job:
+        """Its employee is done; the result waits for QA before anyone is told."""
+        return replace(self, status=JobStatus.UNDER_REVIEW, result=said, approvals=())
+
+    def checked(self, now: datetime, result: str, verdict: Verification, note: str) -> Job:
+        """The end of a job that went to QA: verified, failed QA, or completed unchecked."""
+        status = {
+            Verification.VERIFIED: JobStatus.VERIFIED,
+            Verification.FAILED_QA: JobStatus.FAILED,
+        }.get(verdict, JobStatus.COMPLETED)
+        return replace(
+            self,
+            status=status,
+            finished_at=now,
+            result=result,
+            approvals=(),
+            verification=verdict,
+            verification_note=note[:500],
+        )
+
+    def retried(
+        self, new_id: str, now: datetime, *, keep_place: bool = False, member: str = ""
+    ) -> Job:
         """A fresh attempt at the same work; this job stays as it was.
 
-        `keep_place` leaves the new job where the old one stood in the queue.
+        `keep_place` leaves the new job where the old one stood in the queue; `member` hands
+        the new attempt to someone else.
         """
         return Job(
             id=new_id,
-            member=self.member,
+            member=member or self.member,
             title=self.title,
             brief=self.brief,
             created_at=self.created_at if keep_place else now,
@@ -177,6 +230,7 @@ class Job:
             read_only=self.read_only,
             attempt=self.attempt + 1,
             retry_of=self.id,
+            qa_for=self.qa_for,
         )
 
     def with_usage(self, tokens: int, files: tuple[str, ...]) -> Job:

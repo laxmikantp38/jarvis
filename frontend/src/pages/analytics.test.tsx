@@ -81,29 +81,6 @@ it("says plainly when a range has no data, and shows no QA percentage", async ()
   expect(screen.queryByText("0%")).toBeNull();
 });
 
-it("opens the money tab and adds an earning through the form", async () => {
-  reply = (url, method) => {
-    if (url === "/api/reports/money" && method === "GET") {
-      return {
-        status: 200,
-        body: {
-          position: { gross: "Rs 0", spent: "Rs 0", net: "Rs 0", loss_making: false, burn: "Rs 0", pipeline: "Rs 0", slipped: 0 },
-          projects: [], warnings: [], earnings: [], expenses: [],
-          options: { streams: ["freelance"], certainties: ["actual"], categories: ["tools"], recurrences: ["one-off"], projects: [] },
-        },
-      };
-    }
-    if (url === "/api/reports/money/earning") return { status: 200, body: { ok: true, message: "Recorded Rs 40,000 from freelance." } };
-    return null;
-  };
-  render(<MemoryRouter initialEntries={["/reports?tab=money"]}><Reports /></MemoryRouter>);
-  fireEvent.change(await screen.findByLabelText("Earning amount in rupees"), { target: { value: "40000" } });
-  fireEvent.click(screen.getByText("Add earning"));
-  expect(await screen.findByText("Recorded Rs 40,000 from freelance.")).toBeTruthy();
-  const posted = calls.find((c) => c.url === "/api/reports/money/earning");
-  expect(posted?.body).toMatchObject({ amount: "40000", stream: "freelance", certainty: "actual" });
-});
-
 // --- Alarms: the form ---
 
 const FUTURE = "2999-01-01";

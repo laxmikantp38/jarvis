@@ -1,0 +1,39 @@
+# Jarvis service: pinned to the versions running in .venv on 2026-12-27 (Python 3.13, Windows).
+# Install:  python -m venv .venv  then  .venv\Scripts\python.exe -m pip install -r requirements.txt
+# pyproject.toml remains the source of truth for minimum versions; keep the two in step.
+
+# Core service
+pydantic==2.13.5
+pydantic-settings==2.15.0
+keyring==25.7.0
+tzdata==2026.3
+SQLAlchemy==2.0.52
+alembic==1.19.1
+fastapi==0.141.1
+starlette==1.6.0
+uvicorn==0.53.0
+python-multipart==0.0.34
+PyYAML==6.0.4
+psutil==7.2.2
+cryptography==51.0.1
+
+# Telegram bot, plus the assistant's own account for reminder calls
+python-telegram-bot==22.8
+kurigram==2.2.28
+py-tgcalls==3.0.1
+ntgcalls==3.0.7
+
+# AI and media
+anthropic==2.12.0
+google-genai==3.7.0
+google-auth==2.63.3
+nvidia-riva-client==2.28.0
+pillow==13.0.0
+imageio-ffmpeg==0.8.1
+sounddevice==0.5.6
+httpx==0.28.1
+
+# Desktop app window (optional: the service runs without it)
+pywebview==6.2.1
+pywin32==312; sys_platform == "win32"
+pythonnet==3.2.1; sys_platform == "win32"

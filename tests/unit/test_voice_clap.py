@@ -103,7 +103,7 @@ def test_a_clap_below_the_threshold_does_not() -> None:
 def test_a_loud_room_raises_the_bar() -> None:
     room = quiet(3.0, level=2_500, seed=9)
     soft = room + clap(peak=9_000) + quiet(0.3, level=2_500) + clap(peak=9_000, seed=5) + room
-    assert wakes(soft) == 0  # 9000 is under 6x a floor of about 2500
+    assert wakes(soft) == 0  # 9000 is under 4x a floor of about 2500
     assert (
         wakes(quiet(0.5) + clap(peak=9_000) + quiet(0.32) + clap(peak=9_000, seed=5) + quiet(0.5))
         == 1

@@ -49,6 +49,12 @@ function Pending({ item, now, zone, busy, onDecide }: {
             Target: <span className="text-ink">{item.target || "not stated"}</span>
           </p>
           {item.consequences && <p className="mt-1 whitespace-pre-line text-sm text-warn">Cannot be undone: {item.consequences}</p>}
+          {item.tool === "marketing.publish" && (
+            <p className="mt-1 text-sm">
+              <Link className="text-cyan underline" to="/social?tab=approvals">See the post in the approval centre</Link>
+              <span className="text-ink-dim"> (media, both captions, Instagram or Facebook only, schedule)</span>
+            </p>
+          )}
           <p className="mt-2 text-xs text-ink-dim">
             {item.job
               ? `For ${item.job.member_name}'s job "${item.job.title}"${item.project ? ` · ${item.project}` : ""}`

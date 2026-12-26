@@ -7,7 +7,6 @@ development run cannot reach a real channel.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
@@ -34,6 +33,7 @@ from aos.adapters.persistence.sqlite.judgement_repository import (
     SqliteDecisionRepository,
     SqliteExperimentRepository,
 )
+from aos.adapters.persistence.sqlite.member_state_repository import SqliteMemberStateRepository
 from aos.adapters.persistence.sqlite.studio_repository import (
     SqliteAssetRepository,
     SqliteJobRepository,
@@ -59,12 +59,13 @@ from aos.app.briefing.commute import CommuteBriefing
 from aos.app.content.footage_watch import FootageWatch
 from aos.app.context.modes import Modes
 from aos.app.deciding.advisor import Advisor
-from aos.app.events.bus import EventBus
+from aos.app.events.bus import EventBus, announcer
 from aos.app.execution.catalogue import build_registry
 from aos.app.execution.executor import Executor
 from aos.app.feedback.service import FeedbackService
 from aos.app.finance.goals import Goals
 from aos.app.finance.ledger import Ledger
+from aos.app.growth.service import GrowthService
 from aos.app.intake.commute_commands import CommuteCommands
 from aos.app.intake.content_commands import ContentCommands
 from aos.app.intake.deciding_commands import DecidingCommands
@@ -78,6 +79,7 @@ from aos.app.marketing.autopilot import Autopilot
 from aos.app.marketing.destinations import PublishGuard, sync_connected
 from aos.app.marketing.post_snapshot import TOOL as PUBLISH
 from aos.app.marketing.post_snapshot import PostSnapshots, open_publish_approvals
+from aos.app.marketing.social_health import SocialHealth
 from aos.app.marketing.studio import Studio
 from aos.app.marketing.tools import studio_tools
 from aos.app.meeting.meeting import Meetings
@@ -89,6 +91,7 @@ from aos.app.system.actions import SystemActions
 from aos.app.system.health import HealthService
 from aos.app.system.lifecycle import Lifecycle
 from aos.app.system.loop import TickLoop
+from aos.app.system.quit import QuitSwitch
 from aos.app.system.state import SystemState
 from aos.app.system.watchdog import Watchdog
 from aos.app.team.team import Team, current_job
@@ -96,18 +99,31 @@ from aos.app.work.capture import TaskCapture
 from aos.app.work.project_memory import ProjectMemory
 from aos.common import paths
 from aos.common.timeutil import utc_now
-from aos.domain.team.members import roster
+from aos.domain.team.members import roster_of
 from aos.entrypoints.service.ai_wiring import build_ai_registry, build_usage
 from aos.entrypoints.service.automation_wiring import Automations, automations_for, quiet
-from aos.entrypoints.service.call_wiring import owner_ring
+from aos.entrypoints.service.autopilot_wiring import autopilot_of, workspace_of
+from aos.entrypoints.service.call_wiring import member_talk, owner_ring
 from aos.entrypoints.service.channel_wiring import account_of, approvals_waiting
 from aos.entrypoints.service.channel_wiring import channels_for as _channels_for
 from aos.entrypoints.service.event_wiring import activity_timeline, approval_announcer, event_bus
 from aos.entrypoints.service.feedback_wiring import build_feedback, feedback_commands
+from aos.entrypoints.service.growth_wiring import attach_growth
+from aos.entrypoints.service.insight_wiring import with_insights
+from aos.entrypoints.service.keychain import secret
+from aos.entrypoints.service.lead_wiring import LeadRun, attach_lead
+from aos.entrypoints.service.live_call_wiring import live_calls
 from aos.entrypoints.service.media_wiring import Media, build_media
 from aos.entrypoints.service.meeting_wiring import build_meetings
 from aos.entrypoints.service.notify_wiring import TeamNotify
-from aos.entrypoints.service.scope_wiring import scoped_file_tools, site_tools
+from aos.entrypoints.service.post_wiring import PostFlow, attach_posts
+from aos.entrypoints.service.scope_wiring import (
+    job_scope,
+    scoped_file_tools,
+    send_file_tools,
+    site_tools,
+)
+from aos.entrypoints.service.social_wiring import attach_social, health_alert
 from aos.entrypoints.service.spoken_wiring import spoken_delivery
 from aos.entrypoints.service.system_wiring import build_always_on, switched_off
 from aos.entrypoints.service.team_tools_wiring import routine_tools_for, team_and_memory_tools
@@ -118,7 +134,6 @@ from aos.entrypoints.service.team_wiring import (
     build_team,
     model_talk,
     refresh,
-    secret,
 )
 from aos.entrypoints.service.tool_wiring import base_tools
 from aos.entrypoints.service.voice_wiring import VoiceLive
@@ -180,13 +195,18 @@ class Runtime:
     activity: Timeline
     voice_live: VoiceLive = field(default_factory=VoiceLive)
     automations: Automations | None = None
+    quit: QuitSwitch | None = None
+    social_health: SocialHealth | None = None
+    posts: PostFlow | None = None
+    growth: GrowthService | None = None
+    lead: LeadRun | None = None
 
 
 def _studio_tools(studio: Studio, executor: Executor, teams: list[Team]) -> dict[str, Tool]:
     """The studio's tools; a publish approval pins the exact post (media, caption, where, when)."""
     executor.snapshots[PUBLISH] = PostSnapshots(studio)
     open_approvals = open_publish_approvals(executor.approvals, utc_now)
-    return {t.name: t for t in studio_tools(studio, _job_scope(teams), open_approvals)}
+    return {t.name: t for t in studio_tools(studio, job_scope(teams), open_approvals)}
 
 
 def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
@@ -257,11 +277,15 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
     )
     # Only a live run is allowed to make the machine shriek. In dev the noisy
     # adapter is never constructed, so nothing can do it by accident.
-    studio = build_studio(
+    studio = with_insights(
+        build_studio(
+            settings,
+            (SqliteAssetRepository(sessions), SqlitePlanRepository(sessions)),
+            utc_now,
+            media,
+        ),
+        sessions,
         settings,
-        (SqliteAssetRepository(sessions), SqlitePlanRepository(sessions)),
-        utc_now,
-        media,
     )
     tools.update(_studio_tools(studio, executor, teams))
     fallback = model_talk(settings)
@@ -276,7 +300,7 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
         fallback.reset()
 
     ai = build_ai_registry(SqliteAiRepository(sessions), settings, secret, keys_changed)
-    usage_repo, budget = build_usage(settings, sessions, ai, notifier, _job_scope(teams))
+    usage_repo, budget = build_usage(settings, sessions, ai, notifier, job_scope(teams))
     team = build_team(
         settings,
         executor,
@@ -293,13 +317,15 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
         paused=lambda: pause.paused,
         conversations=SqliteConversationRepository(sessions),
         recover=not eval_mode,
+        member_states=SqliteMemberStateRepository(sessions),
     )
     teams.append(team)
     studio.guard = PublishGuard(projects, social_accounts, team.member, executor.actions, utc_now)
     tools.update(
         {t.name: t for t in team_and_memory_tools(team, project_memory)}
-        | scoped_file_tools(settings, tools, projects, team, _job_scope(teams))
-        | site_tools(settings, projects, team, _job_scope(teams))
+        | scoped_file_tools(settings, tools, projects, team, job_scope(teams))
+        | site_tools(settings, projects, team, job_scope(teams))
+        | send_file_tools(settings, projects, channels)
     )
     always_on = build_always_on(
         settings=settings,
@@ -324,15 +350,40 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
             scheduler=always_on.scheduler,
             bus=bus,
             executor=executor,
-            ring=owner_ring(notifier, utc_now),
-            speaker=lambda: _job_scope(teams)()[1],
+            ring=owner_ring(  # live "call me" pauses the PC voice, so both share one VoiceLive
+                notifier,
+                utc_now,
+                starts := live_calls(
+                    settings, voice_live := VoiceLive(), notifier, announcer(bus), utc_now
+                ),
+            ),
+            speaker=lambda: job_scope(teams)()[1],
         )
         | always_on.tools
     )
-    meetings = build_meetings(settings, team, bus, projects, _notify(channels))
+    always_on.escalation.talk_as = member_talk(
+        notifier,
+        starts,
+        executor.approvals.get,
+        lambda key: (team.member(key).name.split()[0] if team.member(key) else key),
+        enabled=settings.telegram_caller.member_calls,
+        limit_s=settings.telegram_caller.member_call_seconds,
+    )
     return Runtime(
+        posts=(
+            posts := attach_posts(
+                settings, studio, executor, sessions, channels, team, (ai, fallback, None)
+            )
+        ),
+        voice_live=voice_live,
+        social_health=(social := attach_social(settings, studio, sessions, health_alert(channels))),
+        quit=QuitSwitch(paths.quit_flag(settings.environment), bus.emit, utc_now),
         settings=settings,
         automations=automations_for(settings, sessions, team, review, tools),
+        growth=attach_growth(
+            settings, team, executor, tools, pause, notifier,
+            briefs=posts.chiku.briefs if posts.chiku is not None else None,
+        ),
         inbound=SqliteInboundRepository(sessions),
         feedback=(feedback := build_feedback(sessions, project_memory, utc_now)),
         activity=activity_timeline(sessions),
@@ -367,7 +418,21 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
         usage=UsageService(usage_repo, ai, zone, utc_now, budget=budget),
         studio=studio,
         media=media,
-        autopilot=_autopilot(settings, team, projects, lambda: pause.paused),
+        autopilot=(
+            autopilot := autopilot_of(
+                settings, team, projects, studio, lambda: pause.paused, social=social
+            )
+        ),
+        lead=attach_lead(
+            settings,
+            team,
+            studio,
+            executor,
+            autopilot,
+            lambda: workspace_of(projects, autopilot.brands[0] if autopilot.brands else ""),
+            lambda: pause.paused,
+            notifier,
+        ),
         waking=always_on.waking,
         scheduler=always_on.scheduler,
         footage_watch=FootageWatch(
@@ -403,9 +468,10 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
             reload=reload_studio,
             videos=lambda: recent_videos(SqliteAssetRepository(sessions)),
             system=always_on.actions,
-            meetings=meetings,
-            models=ModelCommand(ai, lambda: roster(settings.agent_name), zone, utc_now),
+            meetings=(meetings := build_meetings(settings, team, bus, projects, _notify(channels))),
+            models=ModelCommand(ai, lambda: roster_of(settings), zone, utc_now),
             feedback=feedback_commands(feedback, utc_now),
+            posts=posts.commands,
         ),
         meetings=meetings,
         system=always_on.actions,
@@ -417,17 +483,6 @@ def build(settings: Settings, *, eval_mode: bool = False) -> Runtime:
     )
 
 
-def _job_scope(teams: list[Team]) -> Callable[[], tuple[str, str]]:
-    """The running job's (project, member), read when a tool runs; the team is built later."""
-
-    def scope() -> tuple[str, str]:
-        team = teams[0] if teams else None
-        job = team.job(current_job()) if team and current_job() else None
-        return (job.project, job.member) if job else ("", "")
-
-    return scope
-
-
 def _workspace_name(projects: SqliteProjectRepository, key: str) -> str:
     found = projects.get(key)
     return found.name if found is not None and found.is_workspace else ""
@@ -436,30 +491,3 @@ def _workspace_name(projects: SqliteProjectRepository, key: str) -> str:
 def _notify(channels: list[Channel]) -> TeamNotify:
     """Team results and approvals; see `TeamNotify`."""
     return TeamNotify(channels)
-
-
-def _autopilot(
-    settings: Settings,
-    team: Team,
-    projects: SqliteProjectRepository,
-    paused: Callable[[], bool] = lambda: False,
-) -> Autopilot:
-    marketing = settings.marketing
-
-    def assign(member: str, brief: str, title: str, project: str) -> object:
-        return team.assign(member, brief, title=title, origin="telegram", project=project)
-
-    return Autopilot(
-        assign=assign,
-        brands=tuple(b.key for b in marketing.brands),
-        at=marketing.autopilot_time,
-        zone=settings.zone,
-        marker=paths.state_dir(settings.environment) / "marketing-autopilot",
-        posts_per_day=marketing.posts_per_day,
-        video_days=tuple(d.lower()[:3] for d in marketing.video_days),
-        enabled=marketing.autopilot,
-        paused=paused,
-        workspace_of=lambda brand: next(
-            (p.key for p in projects.all() if p.is_workspace and p.brand == brand), ""
-        ),
-    )

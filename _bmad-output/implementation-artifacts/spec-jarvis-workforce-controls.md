@@ -67,13 +67,22 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] member_state, enable and disable, reassign, statuses, enforced QA, UI, tests.
+- [x] member_state, enable and disable, reassign, statuses, enforced QA, UI, tests.
 
 **Acceptance Criteria:**
 - Given a code-changing job by Dev, then a QA job runs automatically and the parent shows verified or QA-failed accordingly.
 - Given Zoya disabled, then no new job reaches her and the office shows her as paused.
 
 ## Implementation Notes
+
+- Migration `0033_member_state` (additive). A member with no row is on. The CEO cannot be switched off.
+- `JobStatus` gains `awaiting_service` (stored value; 16 chars, fits the column) and `verified`. Jobs gain `qa_for`, `verification` (`verified` / `failed_qa` / `unchecked`) and `verification_note`, all in the job document.
+- Failed QA = status `failed` + verification `failed_qa`, so it can be retried or reassigned.
+- The parent waits under review (`under_review`) while QA checks it. QA switched off, a failed/cancelled check, or no clear PASS/FAIL completes the parent "unchecked", saying why. A restart that loses the check does the same.
+- "Awaiting external service" is signalled through `aos.common.service_wait`: the NVIDIA adapter's retry sleep and the ladder's forced retry of a cooling model.
+- Shown employee state is derived in `Team.states()`. Live work always wins; then switched off means paused, a failure in the last 10 minutes means error, and a paused job means paused.
+- Reassigning a failed job creates a new linked attempt for the new owner, and the original stays as it was. A queued or paused job moves in place. Both write a `reassigned` step. The tools a job needs are read from its `tool` steps.
+- When the router picks a switched-off member implicitly, it falls back to the chief. An explicit `@member` gets the refusal, which names who can stand in.
 
 ## Spec Change Log
 

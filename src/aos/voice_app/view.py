@@ -78,6 +78,13 @@ class StateView:
             self._detail = detail
         self.show(State.ERROR)
 
+    def muted_for(self, detail: str) -> None:
+        """Muted for a reason shown by the mic icon ("On a call")."""
+        self.show(State.MUTED)
+        with self._lock:
+            self._detail = detail
+        self._send()
+
     def mic(self, ok: bool) -> None:
         with self._lock:
             changed, self._mic_ok = self._mic_ok != ok, ok

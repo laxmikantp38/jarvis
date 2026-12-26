@@ -63,6 +63,9 @@ class Item:
     """Why it no longer waits on him (approved, declined, expired, cancelled); empty if it does."""
     ready_at: datetime | None = None
     """Since when it waits on him; None while the work behind it is still running."""
+    member: str = ""
+    """The team member whose item it is and who may talk about it on a call (a discussion of
+    their plan); empty means the assistant reads it out as before."""
 
 
 @dataclass(frozen=True, slots=True)

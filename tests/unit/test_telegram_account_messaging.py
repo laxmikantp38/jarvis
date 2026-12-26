@@ -401,7 +401,7 @@ class Phone(Wire):
     reaches_a_real_person = True
 
 
-def test_team_approvals_go_from_the_account_and_results_keep_to_the_bot() -> None:
+def test_team_approvals_go_from_the_bot_so_they_carry_buttons() -> None:
     account, bot = FakeAccount(), Phone()
     console = SimpleNamespace(name="console", reaches_a_real_person=False, send=lambda m: None)
     notify = TeamNotify([account_channel(account, fallback=bot), bot, console])  # type: ignore[list-item]
@@ -409,9 +409,9 @@ def test_team_approvals_go_from_the_account_and_results_keep_to_the_bot() -> Non
     notify("telegram", "Dev: done", ())
     notify("voice", "Meera: plan saved", ())
     notify(ACCOUNT_CHANNEL, "Mona: your day", ())
-    assert len(account.texts) == 2 and "Reply yes ab12cd34" in account.texts[0]
-    assert account.texts[1] == "Mona: your day"
-    assert bot.texts == ["Dev: done", "Meera: plan saved"]
+    assert account.texts == ["Mona: your day"]  # only what came from the account itself
+    assert "push it" in bot.texts[0]  # the approval, from the bot, where buttons show
+    assert bot.texts[1:] == ["Dev: done", "Meera: plan saved"]
 
 
 def test_an_approval_the_account_cannot_send_arrives_as_the_bot_card() -> None:
@@ -515,9 +515,13 @@ def test_changes_with_a_note_in_one_reply_goes_back_to_the_employee() -> None:
 # --- call me ---------------------------------------------------------------------------------
 
 
-def call_tool(rang: list[tuple[str, str]], scheduled: list[dict[str, str]]) -> CallOwner:
-    def ring(words: str, speaker: str) -> tuple[bool, str]:
+def call_tool(
+    rang: list[tuple[str, str]], scheduled: list[dict[str, str]], lives: list[bool] | None = None
+) -> CallOwner:
+    def ring(words: str, speaker: str, live: bool = False) -> tuple[bool, str]:
         rang.append((words, speaker))
+        if lives is not None:
+            lives.append(live)
         return True, "Ringing him now on Telegram."
 
     def schedule(item: dict[str, str]) -> ToolResult:
@@ -599,5 +603,6 @@ def test_the_ceo_and_mona_hold_call_me_and_an_evaluation_never_rings() -> None:
         "at",
         "date",
         "in_minutes",
+        "live",
     }
     assert Delivery.CALL.value == "call"

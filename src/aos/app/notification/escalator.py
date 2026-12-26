@@ -26,6 +26,7 @@ from datetime import datetime, timedelta
 from typing import Any, Protocol
 
 from aos.app.notification.escalation import (
+    APPROVAL,
     EXHAUSTED,
     KINDS,
     Escalation,
@@ -53,6 +54,10 @@ Look = Callable[[str, str], Item]
 Waiting = Callable[[], Sequence[tuple[str, str, datetime]]]
 """Important items waiting on him right now, as (kind, id, since): the approvals at L2+."""
 Announce = Callable[[str, dict[str, Any]], None]
+TalkAs = Callable[
+    [str, NotificationRequest, str, Sequence[str], Callable[[CallResult | None], None]], bool
+]
+"""(member, request, words, approval ids, on_result) -> placed: a live call as that member."""
 
 
 class EscalationStore(Protocol):
@@ -103,6 +108,8 @@ class Escalator:
         """One change to the stored steps at a time: the tick, a reply and a call's answer."""
         self._last_call_at: datetime | None = None
         self._pruned = ""
+        self.talk_as: TalkAs | None = None
+        """Set once the voice is wired: a call about one member's own items is that member's."""
 
     @property
     def rules(self) -> Rules:
@@ -235,6 +242,8 @@ class Escalator:
         title, body = reminder_text(lines)
         critical = any(e.critical for e in todo.remind)
         request = self._request(now, title, body, critical=critical, key="remind")
+        asked = tuple(e.item_id for e in todo.remind if e.item_kind == APPROVAL)
+        request = replace(request, approvals=asked)
         if todo.voice:
             request = _with(request, deliver=Delivery.VOICE)
         self._outbox.send_now(request)
@@ -258,7 +267,14 @@ class Escalator:
         request = _with(request, deliver=Delivery.CALL)
         for escalation in calling:
             self._log(advanced[escalation.key], "calling")
-        placed = self._outbox.call_now(request, call_words(titles), lambda r: self._answer(keys, r))
+        member = _shared_member([items[e.key][1] for e in calling])
+        answer = lambda r: self._answer(keys, r)  # noqa: E731
+        if member and self.talk_as is not None:
+            asked = tuple(e.item_id for e in calling if e.item_kind == APPROVAL)
+            as_member = replace(request, speaker=member)
+            placed = self.talk_as(member, as_member, call_words(titles), asked, answer)
+        else:
+            placed = self._outbox.call_now(request, call_words(titles), answer)
         if not placed:  # no call desk at all: the voice note is the call
             for escalation in calling:
                 self._log(advanced[escalation.key], "call not placed: no call desk")
@@ -351,6 +367,12 @@ def _line(escalation: Escalation, item: Item) -> str:
     """One item in a message: its title and the id a reply is matched by."""
     label = "job" if escalation.item_kind == "job" else "id"
     return f"{item.title or escalation.key} ({label} {escalation.item_id})"
+
+
+def _shared_member(items: Sequence[Item]) -> str:
+    """The one member all these items belong to; empty when they are mixed or the assistant's."""
+    members = {item.member for item in items}
+    return members.pop() if len(members) == 1 else ""
 
 
 def _with(request: NotificationRequest, *, deliver: Delivery) -> NotificationRequest:

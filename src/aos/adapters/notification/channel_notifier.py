@@ -22,6 +22,7 @@ from aos.ports.notification import NotificationRequest
 
 if TYPE_CHECKING:
     from aos.adapters.notification.voice_delivery import Answer, CallDesk, VoiceCourier
+    from aos.ports.caller import StartTalk
 
 log = logging.getLogger(__name__)
 
@@ -219,6 +220,13 @@ class ChannelNotifier:
             pending, self._batched = self._batched, []
         return pending
 
+    def accepts_normal_now(self) -> bool:
+        """A normal message would go out now (not quiet hours, a blackout or a spent budget)."""
+        now = self._now()
+        delivered = self._tally.roll_over(now.astimezone(self._zone).date()).delivered
+        decision = self._policy.decide(NotificationClass.NORMAL, now, self._zone, delivered)
+        return decision.verdict is Verdict.DELIVER
+
     @property
     def tally(self) -> Tally:
         return self._tally
@@ -245,6 +253,25 @@ class ChannelNotifier:
             on_result,
         )
         return True
+
+    def talk_now(
+        self, request: NotificationRequest, words: str, start: StartTalk, on_result: Answer
+    ) -> bool:
+        """One live call, no retry (`words` as the voice note if it cannot ring); False when
+        there is no call desk at all."""
+        if self._calls is None:
+            return False
+        self._calls.talk_once(
+            self._message(request),
+            self._route(request),
+            lambda: self._call_blocked(request),
+            start,
+            on_result,
+        )
+        return True
+
+    def on_a_call(self) -> bool:
+        return self._calls is not None and self._calls.on_a_call
 
     def blocked_now(self, request: NotificationRequest) -> str:
         """Why it may not interrupt him now (switched off, quiet hours, a mode); empty: it may."""
@@ -287,10 +314,13 @@ class ChannelNotifier:
             workspace=self._workspace_of(request),
             voice=request.voice,
             speaker=request.speaker,
+            approvals=request.approvals,
         )
 
     def _route(self, request: NotificationRequest) -> list[Channel]:
         """The channels to try, in order: the account first for what is important."""
+        if request.approvals:  # the bot first: only it shows Approve / Decline buttons
+            return [*self._channels, *([self._account] if self._account is not None else [])]
         if self._account is not None and request.notification_class in FROM_ACCOUNT:
             return [self._account, *self._channels]
         return self._channels

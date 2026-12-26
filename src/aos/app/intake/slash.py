@@ -64,7 +64,7 @@ def workspace_summary(projects: list[Project], team: Team | None, key: str) -> s
     held = {JobStatus.WAITING_INPUT, JobStatus.WAITING_APPROVAL, JobStatus.PAUSED}
     working = sum(j.status.is_in_flight for j in jobs)
     waiting = sum(j.status in held for j in jobs)
-    done = sum(j.status is JobStatus.COMPLETED for j in jobs)
+    done = sum(j.status.succeeded for j in jobs)
     lines.append(f"Jobs: {working} in progress, {waiting} waiting or paused, {done} done.")
     open_jobs = [j for j in jobs if j.status.is_open][:3]
     lines.extend(f"- {j.status.value}: {j.title[:60]}" for j in open_jobs)
@@ -179,6 +179,11 @@ _ID_ANSWERS = {"approve", "deny", "changes"}
 _PHRASES = {"go ahead": "approve", "decline": "deny"}
 _REPLY_ANSWERS = {"yes", "no"}
 _APPROVAL_ID = re.compile(r"[0-9a-f]{8}")
+POST_COMMAND = re.compile(
+    r"(?:post|slot|video)\s+[0-9a-f]{8}(?:\s+.*)?|higgsfield\s+topped\s+up[.!]?", re.IGNORECASE
+)
+"""`post <approval id> <verb>` or `slot <asset id> <verb>`: what a post card's buttons send;
+`video <approval id> <verb>` a paid-video cost card's, and "higgsfield topped up"."""
 CHANGES_NOTE = re.compile(r"changes\s+([0-9a-f]{8})\s*:\s*(\S.*)", re.IGNORECASE | re.DOTALL)
 """`changes <id>: what to change` in one message: how a reply to the account asks for changes."""
 
@@ -192,6 +197,8 @@ def decision(text: str) -> str:
     """
     if CHANGES_NOTE.fullmatch(text.strip()):
         return text.strip()
+    if POST_COMMAND.fullmatch(text.strip()):  # a post card's button: never a note for the manager
+        return text.strip().lower()
     plain = text.strip().rstrip(".!?, ").lower()
     plain = _PHRASES.get(plain, plain)
     parts = plain.split()

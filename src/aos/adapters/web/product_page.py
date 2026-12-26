@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.parse
 from collections.abc import Iterator
 from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
@@ -44,6 +45,7 @@ def parse_product(html: str, url: str) -> Product:
         price=format_price(amount, currency),
         images=tuple(images),
         category=_text(ld.get("category")),
+        category_url=category_page(page.ld_blocks, url),
     )
 
 
@@ -107,6 +109,37 @@ class _PageParser(HTMLParser):
     def _start(self, what: str) -> None:
         self._capture = what
         self._buffer = []
+
+
+_CATEGORY_PATHS = ("/category/", "/collection/", "/collections/")
+
+
+def category_page(blocks: list[str], url: str) -> str:
+    """The deepest category page in the page's breadcrumb, absolute; empty when it has none."""
+    found = ""
+    for block in blocks:
+        try:
+            data = json.loads(block)
+        except json.JSONDecodeError:
+            continue
+        for node in _walk(data):
+            if "BreadcrumbList" not in _types(node):
+                continue
+            items = node.get("itemListElement")
+            for item in items if isinstance(items, list) else []:
+                link = _crumb_link(item)
+                if any(part in link for part in _CATEGORY_PATHS):
+                    found = urllib.parse.urljoin(url, link)
+    return found
+
+
+def _crumb_link(item: object) -> str:
+    if not isinstance(item, dict):
+        return ""
+    target = item.get("item")
+    if isinstance(target, dict):
+        target = target.get("@id") or target.get("url")
+    return target if isinstance(target, str) else ""
 
 
 def _best_ld_product(blocks: list[str]) -> dict[str, object]:

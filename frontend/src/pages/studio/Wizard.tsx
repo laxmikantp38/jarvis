@@ -5,11 +5,13 @@ import { BUTTON, BUTTON_PRIMARY, FIELD } from "../../components/kit";
 import { Card, Empty } from "../../components/ui";
 import { change } from "../../lib/api";
 import { useResource } from "../../lib/resource";
+import { Sound } from "./Sound";
+import { ZoomImage } from "./ZoomImage";
 import {
-  FORMAT, MAX_SCENES, MAX_TOTAL_SECONDS, STEPS, blankScene, catalogueUrl, emptyWizard, firstProblem, moveScene, payloadOf,
-  productUrl, stepProblem, totalSeconds,
+  FORMAT, MAX_SCENES, MAX_TOTAL_SECONDS, STEPS, STYLE_LABEL, blankScene, catalogueUrl, emptyWizard, engineUrl, firstProblem, moveScene,
+  musicText, payloadOf, productUrl, stepProblem, totalSeconds, voiceText,
 } from "../../lib/studio";
-import type { CatalogueDoc, ProductDoc, StudioDoc, Wizard as WizardState } from "../../lib/studio";
+import type { CatalogueDoc, EngineDoc, ProductDoc, Style, StudioDoc, Wizard as WizardState } from "../../lib/studio";
 
 const PAGE = 24;
 
@@ -40,15 +42,20 @@ function ProductStep({ w, set, studio }: {
             <Empty>{list.loading ? "Reading the catalogue..." : `${list.error || "Could not load."} Try again shortly.`}</Empty>
           ) : list.data.products.length ? (
             <>
-              <ul className="scroll grid max-h-72 gap-1.5 overflow-y-auto sm:grid-cols-2" aria-label="Products">
+              <ul className="scroll grid max-h-[32rem] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3" aria-label="Products">
                 {list.data.products.map((p) => (
                   <li key={p.url}>
                     <button
                       type="button"
                       aria-pressed={w.productUrl === p.url}
                       onClick={() => set({ productUrl: p.url, productTitle: p.title, title: w.title || p.title })}
-                      className={`w-full rounded-lg border px-3 py-2 text-left text-sm ${w.productUrl === p.url ? "border-cyan/60 bg-cyan/15 text-cyan" : "border-white/10 hover:bg-white/5"}`}
+                      className={`flex w-full flex-col gap-1.5 rounded-lg border p-1.5 text-left text-xs ${w.productUrl === p.url ? "border-cyan/60 bg-cyan/15 text-cyan" : "border-white/10 hover:bg-white/5"}`}
                     >
+                      {p.image ? (
+                        <ZoomImage src={p.image} alt={p.title} className="aspect-[3/4] w-full" />
+                      ) : (
+                        <span aria-hidden="true" className="block aspect-[3/4] w-full rounded-lg bg-white/5" />
+                      )}
                       {p.title}
                     </button>
                   </li>
@@ -72,7 +79,7 @@ function ProductStep({ w, set, studio }: {
           {picked.data ? (
             <div className="flex flex-wrap gap-3">
               {picked.data.images.slice(0, 3).map((src) => (
-                <img key={src} src={src} alt="" className="h-24 w-20 rounded-lg object-cover" loading="lazy" />
+                <ZoomImage key={src} src={src} alt={picked.data?.title ?? ""} className="h-32 w-24" />
               ))}
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{picked.data.title}</p>
@@ -151,12 +158,15 @@ function ReviewStep({ w, studio }: { w: WizardState; studio: StudioDoc }) {
       <dt className="text-ink-dim">Workspace</dt><dd>{space?.name ?? w.project}</dd>
       <dt className="text-ink-dim">Product</dt><dd>{w.productTitle || w.productUrl}</dd>
       <dt className="text-ink-dim">Format</dt><dd>{FORMAT}</dd>
+      <dt className="text-ink-dim">Style</dt><dd>{w.style ? STYLE_LABEL[w.style] : "Suggested by the product"}</dd>
       <dt className="text-ink-dim">Title</dt><dd>{w.title || w.productTitle}</dd>
       <dt className="text-ink-dim">Scenes</dt>
       <dd>
         <ol className="list-decimal pl-4">{w.scenes.map((s) => <li key={s.id}>{s.caption} ({s.seconds}s)</li>)}</ol>
       </dd>
       <dt className="text-ink-dim">Voiceover</dt><dd>{w.voiceover || "none (silent)"}</dd>
+      <dt className="text-ink-dim">Voice</dt><dd>{voiceText(w)}</dd>
+      <dt className="text-ink-dim">Music</dt><dd>{musicText(w.music)}</dd>
     </dl>
   );
 }
@@ -169,6 +179,8 @@ function Settings({ w, set, studio, onGenerate, busy, status, onProject }: {
 }) {
   const space = studio.workspaces.find((s) => s.key === w.project);
   const seconds = totalSeconds(w.scenes);
+  const engine = useResource<EngineDoc & { style?: string }>(space && w.productUrl ? engineUrl(space.brand, w.productUrl, w.style) : null);
+  const suggested = !w.style && engine.data?.style ? STYLE_LABEL[engine.data.style] : "";
   return (
     <aside aria-label="Video Settings" className="space-y-3">
       <section className="glass space-y-3 p-4">
@@ -192,13 +204,21 @@ function Settings({ w, set, studio, onGenerate, busy, status, onProject }: {
           <select className={SELECT} disabled value="f"><option value="f">{FORMAT}</option></select>
         </label>
         <label className="block text-xs text-ink-dim">
+          Style
+          <select className={SELECT} value={w.style} onChange={(e) => set({ style: e.target.value as Style })}>
+            <option value="">{suggested ? `From the product: ${suggested}` : "From the product"}</option>
+            <option value="lookbook">{STYLE_LABEL.lookbook}</option>
+            <option value="flatlay">{STYLE_LABEL.flatlay}</option>
+          </select>
+        </label>
+        <p className="text-xs text-ink-dim">
+          Engine: <span className="text-ink">{engine.data?.label || "Free edit · ₹0"}</span>
+        </p>
+        <label className="block text-xs text-ink-dim">
           Duration
           <select className={SELECT} disabled value="d"><option value="d">{seconds} sec ({w.scenes.length} {w.scenes.length === 1 ? "scene" : "scenes"})</option></select>
         </label>
-        <label className="block text-xs text-ink-dim">
-          Voice
-          <select className={SELECT} disabled value="v"><option value="v">{w.voiceover.trim() ? "Voiceover script" : "Silent"}</option></select>
-        </label>
+        <Sound w={w} set={set} />
         <button type="button" className="btn-glow w-full rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-50" disabled={busy} onClick={onGenerate}>
           {busy ? "Sending..." : "Generate Video"}
         </button>
@@ -259,8 +279,7 @@ export function Wizard({ studio, initialProject, sent, preview, status }: {
         </ol>
         <p className="mt-3 px-3 text-xs text-ink-dim">Format: {FORMAT}</p>
       </nav>
-      <div className="flex min-w-0 flex-col gap-4">
-        {preview}
+      <div className="grid min-w-0 items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_auto]">
         <Card title={STEPS[step]}>
           {step === 0 && <ProductStep w={w} set={set} studio={studio} />}
           {step === 1 && <ScenesStep w={w} set={set} />}
@@ -276,6 +295,7 @@ export function Wizard({ studio, initialProject, sent, preview, status }: {
             )}
           </div>
         </Card>
+        {preview}
       </div>
       <div className="self-start lg:col-span-2 xl:col-span-1">
         <Settings w={w} set={set} studio={studio} onGenerate={send} busy={busy} status={status} onProject={() => setError("")} />

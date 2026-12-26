@@ -38,6 +38,7 @@ from aos.entrypoints.api.project_pages import (
     summary,
     workspace,
 )
+from aos.entrypoints.api.social_insight_api import stored_stats
 from aos.entrypoints.service.team_wiring import refresh
 
 if TYPE_CHECKING:
@@ -49,8 +50,8 @@ HEALTH_TTL_S = 60.0
 HEALTH_TIMEOUT_S = 6.0
 JOB_SCAN = 1000
 ASSET_SCAN = 200
-INSIGHT_ASSETS = 5
 MAX_SECRET = 4096
+MEMORY_FIND_LIMIT = 50
 RUNNING = {JobStatus.IN_PROGRESS, JobStatus.PLANNING}
 NOT_CONNECTED = "not connected: store the account's token under Settings to connect it"
 
@@ -127,27 +128,13 @@ def counts_of(runtime: Runtime, key: str) -> dict[str, int]:
 def platform_stats(
     runtime: Runtime, project: Project, platform: str, assets: list[Any]
 ) -> dict[str, Any] | None:
-    """Live numbers for the newest published posts on one connected platform; None when none."""
-    studio = getattr(runtime, "studio", None)
-    if studio is None:
-        return None
-    mine = [a for a in assets if platform in a.published][:INSIGHT_ASSETS]
-    totals: dict[str, int] = {}
-    for asset in mine:
-        try:
-            found = studio.insights(asset.id).get(platform, {})
-        except Exception:  # a platform error is an absence of numbers, never a made-up one
-            log.warning("insights for %s on %s failed", asset.id, platform, exc_info=True)
-            continue
-        for name, value in found.items():
-            try:
-                totals[name] = totals.get(name, 0) + int(value)
-            except (
-                TypeError,
-                ValueError,
-            ):  # a metric that is not a number is left out, not guessed
-                log.warning("insight %s of %s is not a number", name, asset.id)
-    return {"posts_counted": len(mine), "metrics": totals} if totals else None
+    """The stored numbers of the newest live posts on one platform; None when none are measured.
+
+    Read from `social_insight`, which the daily run fills: opening this page never calls the
+    platform. A metric it would not give is listed under `unavailable` with the reason.
+    """
+    del assets
+    return stored_stats(runtime, project.brand, platform) if project.brand else None
 
 
 def analytics_of(runtime: Runtime, project: Project) -> dict[str, Any]:
@@ -276,6 +263,17 @@ def register_workspace_api(app: FastAPI, runtime: Runtime) -> None:  # noqa: PLR
             return "Remembered."
 
         return await remember_change(key, work)
+
+    @app.get("/api/workspaces/{key}/memory")
+    async def find_memory(key: str, q: str = "", limit: int = 10) -> JSONResponse:
+        """Entries matching any word of `q`, best first; without one, pinned then newest."""
+        project = project_of(key)
+        memory = memory_of(runtime)
+        if memory is None:
+            return JSONResponse({"ok": False, "message": "Project memory is not running."}, 503)
+        wanted = min(max(limit, 1), MEMORY_FIND_LIMIT)
+        found = await run_in_threadpool(memory.recall, project.key, q[:200], wanted)
+        return JSONResponse({"entries": [e.as_json() for e in found]}, headers=NO_STORE)
 
     @app.post("/api/workspaces/{key}/memory/{entry_id}/pin", dependencies=guard)
     async def pin_memory(key: str, entry_id: int, http: HttpRequest) -> JSONResponse:

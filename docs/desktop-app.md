@@ -7,7 +7,9 @@ Two things, both on the PC the service runs on:
   speaker. No browser, no window needed. The header mic icon mutes it.
 - **The app window.** `python run.py app` opens the dashboard in its own native window instead
   of a browser tab. Closing the window closes only the window: the service, the voice,
-  Telegram and the scheduled work keep running.
+  Telegram and the scheduled work keep running. To stop everything, use **Quit <name>** in
+  the owner menu (top right); opening the app again starts it all. See
+  [deployment.md](deployment.md#quit-and-start-again).
 
 ## The voice
 
@@ -32,7 +34,10 @@ Two things, both on the PC the service runs on:
 - **Tools while speaking.** `ask_team` posts the request to the member through the normal
   command path (logged as channel `voice-app`, permission-checked) and speaks the real reply;
   `team_status`, `approvals_waiting` (read only) and `system_power`. Nothing can be approved
-  or published by voice.
+  or published by voice. `quit_app` stops everything, like Quit in the app: on "shut down",
+  "quit" or "band karo completely" the voice asks once "Shut down everything, sir?" and calls
+  it only after a yes in the next turn, saying "Shutting down, sir." first. On a Telegram call
+  it refuses and points to the app.
 - **Power OFF** (the header switch). The wake word is still heard; the refusal line is spoken
   and no live session opens.
 - **Reliability.** Drops reconnect with the resumption handle; after three failures in a row

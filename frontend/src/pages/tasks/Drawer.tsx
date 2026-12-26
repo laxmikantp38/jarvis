@@ -4,7 +4,7 @@ import { stamp } from "../../components/kit";
 import { Person } from "../../components/Person";
 import { Badge, Empty, Progress } from "../../components/ui";
 import { useResource } from "../../lib/resource";
-import { PRIORITY_TONE, STATUS_TONE, STATUS_WORD, dueText, progressOf } from "../../lib/tasks";
+import { PRIORITY_TONE, STATUS_TONE, STATUS_WORD, dueText, progressOf, verificationWord } from "../../lib/tasks";
 import type { TaskDetail } from "../../lib/workTypes";
 import { WorkspaceBadge } from "./JobCard";
 import { JobControls } from "./JobControls";
@@ -83,6 +83,7 @@ export function Drawer({ id, zone, cue, close, pick, report, after }: {
             <h2 className="mt-2 font-display text-xl font-extrabold">{job.title}</h2>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Badge tone={STATUS_TONE[job.status]}>{STATUS_WORD[job.status] ?? job.status}</Badge>
+              {verificationWord(job) && <Badge tone={job.verification === "verified" ? "ok" : job.verification === "failed_qa" ? "bad" : "dim"}>{verificationWord(job)}</Badge>}
               <Badge tone={PRIORITY_TONE[job.priority]}>{job.priority}</Badge>
               <WorkspaceBadge job={job} />
               {dueText(job, at) && <span className={`text-xs ${job.overdue ? "font-semibold text-bad" : "text-ink-dim"}`}>{dueText(job, at)}</span>}
@@ -90,6 +91,11 @@ export function Drawer({ id, zone, cue, close, pick, report, after }: {
             <p className="mt-3 flex items-center gap-2 text-sm">
               <Person name={job.member_name} initials={job.initials} colour={job.colour} size="sm" />
               <Link className="hover:text-cyan" to={`/team/${job.member}`}>{job.member_name}</Link>
+              {job.requested_by && (
+                <span className="text-xs text-ink-dim">
+                  asked by <Link className="hover:text-cyan" to={`/team/${job.requested_by}`}>{job.requested_by_name || job.requested_by}</Link>
+                </span>
+              )}
             </p>
             <div className="mt-3"><Progress value={progressOf(job)} /></div>
             <p className="mt-1 text-xs text-ink-dim">{job.steps} step{job.steps === 1 ? "" : "s"}{job.step_budget ? ` of ${job.step_budget} allowed` : ""}</p>

@@ -1,0 +1,107 @@
+{
+ "dimensionHeaders": [
+  {
+   "name": "sessionSourceMedium"
+  }
+ ],
+ "metricHeaders": [
+  {
+   "name": "sessions",
+   "type": "TYPE_INTEGER"
+  },
+  {
+   "name": "totalUsers",
+   "type": "TYPE_INTEGER"
+  }
+ ],
+ "rows": [
+  {
+   "dimensionValues": [
+    {
+     "value": "google / organic"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "540"
+    },
+    {
+     "value": "470"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "(direct) / (none)"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "300"
+    },
+    {
+     "value": "270"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "instagram / social"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "240"
+    },
+    {
+     "value": "210"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "facebook / paid"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "90"
+    },
+    {
+     "value": "80"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "(not set)"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "40"
+    },
+    {
+     "value": "38"
+    }
+   ]
+  }
+ ],
+ "rowCount": 5,
+ "totals": [
+  {
+   "metricValues": [
+    {
+     "value": "1210"
+    },
+    {
+     "value": "1068"
+    }
+   ]
+  }
+ ]
+}

@@ -336,7 +336,7 @@ class Agent:
             return self.executor.run(name, inputs, target=target)
         level = spec.level_for(inputs) if isinstance(spec, ToolSpec) else spec.level
         if level.needs_approval:
-            return Pending(self.executor.request(name, inputs, target=target))
+            return self.executor.ask(name, inputs, target=target)
         return self.executor.run(name, inputs, target=target)
 
     def _run_approved(self, call: Block, approval_id: str) -> Action | Pending:

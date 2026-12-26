@@ -8,12 +8,14 @@ import math
 import time
 from array import array
 from collections.abc import AsyncIterator, Callable
+from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from aos.adapters.system.settings import VoiceAppSettings
+from aos.common.timeutil import utc_now
 from aos.domain.team.members import roster
 from aos.voice_app import audio, tool_calls
 from aos.voice_app import conversation as conversation_module
@@ -32,7 +34,9 @@ from aos.voice_app.live import (
     TurnComplete,
 )
 from aos.voice_app.look import State
-from aos.voice_app.persona import greeting_turn
+from aos.voice_app.memory import VoiceMemory
+from aos.voice_app.persona import TOOLS, VOICE_STYLE, greeting_turn
+from aos.voice_app.standby import Quiet
 from aos.voice_app.tools import Clock, ServiceDown, Tools
 from aos.voice_app.wake import BLOCK_SAMPLES, SAMPLE_RATE, Person, Wake
 
@@ -74,6 +78,9 @@ class FakeSpeaker:
 
     def since_end_s(self) -> float:
         return 1e9
+
+    def play_wav(self, _data: bytes) -> None:
+        return
 
 
 class FakeView:
@@ -222,10 +229,9 @@ def make(
         transcriber=FakeTranscriber(heard),
         connector=connector,
         tools=Tools(api, clock),  # type: ignore[arg-type]
-        speaker=speaker,
+        audio=speaker,
         activity=Activity(console=False),
         view=view,
-        play_wav=lambda _data: None,
         personas=lambda key: f"LOCAL PERSONA OF {key}",
     )
     return Engine(parts), connector, api, view, speaker
@@ -440,6 +446,63 @@ def test_a_slow_job_answers_still_running_then_passes_the_reply_on() -> None:
     assert "2 of 3 scenes" in update
 
 
+class MonaApi(FakeApi):
+    def __init__(self, reply: str) -> None:
+        super().__init__()
+        self.reply = reply
+
+    def reply_to(self, _member: str, _job_id: str) -> str:
+        return self.reply
+
+
+def wake_reply(text: str) -> list[Event]:
+    if text.startswith("(Tool update"):
+        return [SaidText("Done now."), TurnComplete()]
+    return [
+        HeardText("Wake me up at 6:30 in the morning"),
+        ToolCall("r1", "set_reminder", {"text": "wake me up", "when": "6:30 am"}),
+    ]
+
+
+def reminder_turn(reply: str) -> tuple[MonaApi, dict[str, Any]]:
+    api = MonaApi(reply)
+    connector = FakeConnector(reply=wake_reply)
+    engine, connector, _api, _view, _speaker = make(api=api, connector=connector)
+
+    async def script() -> None:
+        engine.talk("chief")
+        await until(lambda: bool(connector.sessions and connector.sessions[0].results))
+
+    asyncio.run(running(engine, script))
+    call, result = connector.sessions[0].results[0]
+    assert call.name == "set_reminder"
+    return api, result
+
+
+def test_wake_me_up_is_a_set_reminder_call_to_the_assistant() -> None:
+    api, result = reminder_turn("Saved: wake me up at 06:30 on 2026-12-06, I will call you.")
+    assert len(api.commands) == 1
+    command = api.commands[0]
+    assert command.startswith("@assistant Create this reminder exactly: wake me up at 6:30 am")
+    assert "routine.add" in command
+    assert "deliver=call" in command
+    assert result["status"] == "done"
+    assert "06:30" in result["reply"]
+
+
+def test_a_reply_that_confirms_nothing_is_not_reported_as_set() -> None:
+    _api, result = reminder_turn("Noted, sir.")
+    assert result["status"] == "unverified"
+    assert "do not say it is set" in result["note"]
+    _api, asked = reminder_turn("6:30 has already passed today. Do you mean tomorrow?")
+    assert asked["status"] == "unverified"
+
+
+def test_the_voice_must_call_a_tool_before_claiming_a_reminder() -> None:
+    assert "set_reminder" in {t["name"] for t in TOOLS}
+    assert 'Never say "noted", "done", "set"' in VOICE_STYLE
+
+
 def test_mute_ends_the_conversation_and_shows_muted() -> None:
     engine, connector, _api, view, _speaker = make()
 
@@ -569,7 +632,7 @@ def test_the_live_connection_starts_while_the_speaker_opens() -> None:
 
     connector = Watching()
     engine, _connector, _api, _view, _speaker = make(connector=connector)
-    engine.parts.speaker = speaker
+    engine.parts.audio = speaker
 
     async def script() -> None:
         engine.talk("chief")
@@ -609,3 +672,187 @@ def test_the_output_latency_is_measured_once_per_process(monkeypatch: pytest.Mon
         speaker.close()
     assert len(reads) == 1
     assert speaker.latency_s == pytest.approx(0.12)
+
+
+class MemoryApi(FakeApi):
+    """A service that keeps the owner's memory, like the Personal workspace."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.saved: list[tuple[str, str, str]] = []
+
+    def remember(self, workspace: str, text: str, kind: str) -> str:
+        self.saved.append((workspace, text, kind))
+        return "Remembered."
+
+    def memories(self, workspace: str, query: str = "", limit: int = 10) -> list[dict[str, Any]]:
+        return [{"text": t, "created_at": "2026-12-06"} for w, t, _ in self.saved if w == workspace]
+
+    def alarms(self) -> dict[str, Any]:
+        return {"alarms": []}
+
+
+def test_a_new_conversation_starts_from_the_last_ones_turns_and_handle() -> None:
+    engine, connector, _api, _view, _speaker = make(api=MemoryApi())
+
+    async def script() -> None:
+        engine.talk("chief")
+        await until(lambda: bool(connector.sessions))
+        first = connector.sessions[0]
+        first.push(Resumable("handle-1"))
+        first.push(HeardText("My son's name is Ravi."))
+        first.push(SaidText("Got it."))
+        first.push(TurnComplete())
+        await until(lambda: any("Idle" in line for line in engine.parts.activity.lines()), 3)
+        engine.talk("assistant")
+        await until(lambda: len(connector.sessions) == 2)
+
+    asyncio.run(running(engine, script))
+    later = connector.setups[1].instruction
+    assert "My son's name is Ravi." in later
+    assert "Now: " in later
+    assert connector.setups[1].handle == ""  # another member: her own session
+    assert engine.parts.memory.handle("desk:chief") == "handle-1"  # in memory only
+
+
+def test_remember_and_recall_go_to_the_personal_memory() -> None:
+    api = MemoryApi()
+    engine, connector, _api, _view, _speaker = make(api=api, idle_close_s=5.0)
+
+    async def script() -> None:
+        engine.talk("chief")
+        await until(lambda: bool(connector.sessions))
+        session = connector.sessions[0]
+        session.push(ToolCall("c1", "remember", {"text": "He works in IST", "kind": "person"}))
+        await until(lambda: len(session.results) == 1)
+        session.push(ToolCall("c2", "recall", {"query": "time zone"}))
+        await until(lambda: len(session.results) == 2)
+
+    asyncio.run(running(engine, script))
+    results = connector.sessions[0].results
+    assert api.saved == [("personal", "He works in IST", "fact")]
+    assert results[0][1]["status"] == "done"
+    assert "He works in IST" in results[1][1]["entries"]
+
+
+def stand_by_reply(_text: str) -> list[Event]:
+    return [AudioOut(b"\x01\x00" * 480), ToolCall("q1", "stand_by", {"until": "call ends"})]
+
+
+def test_stand_by_closes_the_talk_and_only_the_name_with_im_back_resumes() -> None:
+    connector = FakeConnector(reply=stand_by_reply)
+    engine, connector, _api, view, _speaker = make(heard=NAME, connector=connector)
+    transcriber = engine.parts.transcriber
+
+    async def script() -> None:
+        engine.talk("chief")
+        await until(lambda: (State.DND, "") in view.states)
+        feed(engine, UTTERANCE)  # the plain wake word: ignored
+        await until(lambda: transcriber.calls == 1)  # type: ignore[attr-defined]
+        await asyncio.sleep(0.1)
+        assert len(connector.setups) == 1
+        connector.reply = spoken_reply
+        transcriber.heard = f"{NAME}, call khatam, I'm back"  # type: ignore[attr-defined]
+        feed(engine, UTTERANCE)
+        await until(lambda: len(connector.sessions) == 2 and bool(connector.sessions[1].texts))
+
+    asyncio.run(running(engine, script))
+    assert connector.sessions[0].results == []  # no tool result: nothing left to answer
+    assert engine.quiet is None
+    assert connector.sessions[1].texts[0] == f"{NAME}, call khatam, I'm back"
+    lines = engine.parts.activity.lines()
+    assert any("Do not disturb: wake word ignored" in line for line in lines)
+    assert any("Do not disturb ended by him saying he is back" in line for line in lines)
+
+
+def test_unmuting_ends_do_not_disturb_and_held_follow_ups_are_told() -> None:
+    engine, connector, _api, view, _speaker = make()
+    engine.quiet = Quiet.starting(None, "call ends")
+    engine.parts.memory.promise("j9", "producer", "reel")
+
+    async def script() -> None:
+        await until(lambda: (State.DND, "") in view.states)
+        engine.hold("(Tool update: ask_team result from Zoya: status=done. Tell him now.)", "j9")
+        engine.mute(False)  # the header mic icon
+        await until(lambda: bool(connector.sessions and connector.sessions[0].texts))
+
+    asyncio.run(running(engine, script))
+    assert engine.quiet is None
+    assert connector.sessions[0].texts[0].startswith("(Tool update: ask_team result from Zoya")
+    assert engine.parts.memory.follow_ups() == []
+
+
+def test_do_not_disturb_survives_a_restart_until_it_runs_out(tmp_path: Any) -> None:
+    memory = VoiceMemory(tmp_path / "voice.json")
+    engine, *_ = make()
+    engine.parts.memory = memory
+    engine.enter_quiet(Quiet.starting(30, "call ends"))
+    again = Quiet.from_dict(VoiceMemory(tmp_path / "voice.json").quiet())
+    assert again is not None and again.why == "call ends" and not again.expired()
+    gone = Quiet(utc_now() - timedelta(hours=2), utc_now() - timedelta(hours=1), "meeting")
+    memory.keep_quiet(gone.to_dict())
+    assert engine._load_quiet() is None
+    assert memory.quiet() == {}
+
+
+def test_speech_the_voice_does_not_answer_lets_the_talk_close() -> None:
+    engine, *_ = make()
+    talk = conversation_module.Conversation(engine, Wake("chief", ""))
+    talk.last_activity -= 100
+    asyncio.run(talk._heard("so the sprint ends on friday", time.monotonic()))
+    assert not talk._idle()  # he may still be waiting for the reply
+    assert talk.turn.started is not None
+    talk.turn.started -= conversation_module.TURN_GRACE_S + 1
+    assert talk._idle()  # nobody answered it: it was not said to the voice
+    talk.turn.said.append("Okay.")
+    talk._finish_turn()
+    assert not talk._idle()  # answered: he was talking to it
+
+
+def test_the_voice_is_told_to_stand_by_and_to_ignore_bystanders() -> None:
+    assert "stand_by" in {t["name"] for t in TOOLS}
+    assert "call stand_by" in VOICE_STYLE
+    assert "people talking to each other" in VOICE_STYLE
+
+
+class QuitApi(FakeApi):
+    def __init__(self) -> None:
+        super().__init__()
+        self.quits = 0
+
+    def quit(self) -> str:
+        self.quits += 1
+        return "Shutting down."
+
+
+def quit_runner(channel: str) -> tuple[tool_calls.ToolRunner, QuitApi]:
+    api = QuitApi()
+    parts = SimpleNamespace(tools=Tools(api, Clock(sleep=lambda _s: None)))  # type: ignore[arg-type]
+    talk = SimpleNamespace(parts=parts, channel=channel)
+    return tool_calls.ToolRunner(talk), api  # type: ignore[arg-type]
+
+
+def test_quit_app_stops_the_service_only_after_a_yes_and_never_on_a_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(tool_calls, "QUIT_SPEECH_S", 0.0)
+    desk, api = quit_runner("desk")
+    unconfirmed = asyncio.run(desk.result(ToolCall("q1", "quit_app", {})))
+    assert unconfirmed["status"] == "failed" and "Shut down everything, sir?" in str(unconfirmed)
+    assert api.quits == 0
+    done = asyncio.run(desk.result(ToolCall("q2", "quit_app", {"confirmed": True})))
+    assert done["status"] == "done" and api.quits == 1
+
+    call, api = quit_runner("call")
+    refused = asyncio.run(call.result(ToolCall("q3", "quit_app", {"confirmed": True})))
+    assert refused["status"] == "failed" and "use Quit in the app" in refused["reason"]
+    assert api.quits == 0
+
+
+def test_the_voice_asks_once_before_quitting() -> None:
+    assert "quit_app" in {t["name"] for t in TOOLS}
+    assert '"Shut down everything, sir?"' in VOICE_STYLE
+    assert '"Shutting down, sir."' in VOICE_STYLE
+    from aos.voice_app.call_engine import CALL_STYLE
+
+    assert "never call quit_app" in CALL_STYLE

@@ -18,6 +18,13 @@ from pydantic_settings import (
     TomlConfigSettingsSource,
 )
 
+from aos.adapters.system.growth_settings import GrowthSettings
+from aos.adapters.system.marketing_settings import (  # noqa: F401
+    MAX_REELS,
+    MIN_REELS,
+    BrandSettings,
+    MarketingSettings,
+)
 from aos.common import paths
 from aos.domain.finance.money import Money
 from aos.domain.notification.policy import NotificationPolicy, TimeWindow
@@ -118,6 +125,9 @@ class ServerSettings(BaseModel):
 class TelegramSettings(BaseModel):
     enabled: bool = False
     chat_id: str = ""
+    owner_user_id: str = ""
+    """His own Telegram user id; only his messages and taps count. Empty uses chat_id,
+    which is his user id in a private chat with the bot."""
     max_per_minute: int = Field(default=20, ge=1)
     """Messages to the chat per minute; the rest are folded into one digest."""
     voice_messages: bool = True
@@ -146,6 +156,10 @@ class TelegramCallerSettings(BaseModel):
     max_per_day: int = Field(default=30, ge=1)
     ring_seconds: int = Field(default=30, ge=10, le=120)
     retry_after_min: int = Field(default=5, ge=1, le=60)
+    member_calls: bool = True
+    """An unanswered plan or growth-idea approval of Kabir's is rung as Kabir, live."""
+    member_call_seconds: int = Field(default=180, ge=60, le=600)
+    """The longest such a call runs (the assistant's own calls keep their 15 minutes)."""
 
 
 class EscalationSettings(BaseModel):
@@ -212,44 +226,6 @@ class WorkspaceSettings(BaseModel):
     """Folders that workspace's work may read. Empty means none, the safe default."""
 
 
-class BrandSettings(BaseModel):
-    key: str
-    name: str
-    site: str
-    tagline: str = ""
-    voice: str = ""
-    audience: str = ""
-    primary: str = "#851e20"
-    secondary: str = "#0a4446"
-    background: str = "#fffdf9"
-    ink: str = "#1a1a1a"
-    logo: str = ""
-    end_card: str = ""
-    facebook_page_id: str = ""
-    instagram_user_id: str = ""
-    youtube: bool = False
-    hashtags: list[str] = Field(default_factory=list)
-
-
-class MarketingSettings(BaseModel):
-    """The two stores, and how much the team does without being asked."""
-
-    autopilot: bool = True
-    autopilot_at: str = "09:30"
-    auto_publish: bool = False
-    posts_per_day: int = Field(default=1, ge=0, le=10)
-    video_days: list[str] = Field(default_factory=lambda: ["mon", "wed", "fri"])
-    brands: list[BrandSettings] = Field(default_factory=list)
-
-    @property
-    def autopilot_time(self) -> time:
-        return time.fromisoformat(self.autopilot_at)
-
-    def brand(self, key: str) -> BrandSettings | None:
-        wanted = key.strip().lower()
-        return next((b for b in self.brands if b.key == wanted or b.name.lower() == wanted), None)
-
-
 class TeamSettings(BaseModel):
     """How the team treats work that a restart cut short."""
 
@@ -272,6 +248,13 @@ class TeamSettings(BaseModel):
     work is asked for a short plan. False sends every request down the same path."""
     quick_steps: int = Field(default=4, ge=1, le=30)
     """Steps a simple request gets on the quick list; one still working then goes on normally."""
+    max_handoff_depth: int = Field(default=4, ge=1, le=10)
+    """How many jobs deep a chain of hand-offs between members may go."""
+    max_handoffs_per_hour: int = Field(default=20, ge=1, le=200)
+    """The most jobs one member may hand to others in an hour, so agents cannot ping-pong."""
+    enforce_qa_for_code: bool = True
+    """A finished job in which the engineer changed code goes to QA before it is reported:
+    a pass marks it verified, a fail reports "QA failed"."""
 
 
 class ConversationSettings(BaseModel):
@@ -309,6 +292,7 @@ class VoiceSettings(BaseModel):
             "qa": "Xb7hH8MSUJpSbSDYk0k2",  # Alice
             "manager": "FGY2WhTYpPnrIDTdsKH5",  # Laura
             "producer": "cgSgspJ2msm6clMCkdW9",  # Jessica
+            "growth": "pNInz6obpgDQGcFmaJgB",  # Adam
         }
     )
     """ElevenLabs voice id per team member key, so each answers in their own voice.
@@ -319,7 +303,21 @@ class StudioSettings(BaseModel):
     """Content studio extras."""
 
     music_folder: str = ""
-    """A folder of .mp3/.wav tracks mixed quietly under template videos; empty means none."""
+    """A folder of .mp3/.wav tracks mixed quietly under template videos; empty means none.
+    Chiku jobs resolve/pick local tracks only inside this folder (random by type/mood, or exact).
+    Env: AOS_STUDIO__MUSIC_FOLDER."""
+    chiku_inbox: str = ""
+    """Where Chiku bridge jobs land (inbox/<job_id>/job.json + reel-muted.mp4).
+    Empty disables the Chiku inbox importer. Env: AOS_STUDIO__CHIKU_INBOX."""
+    chiku_outbox: str = ""
+    """Where Kabir's briefs for Chiku are written (outbox/<job_id>/brief.json; the bridge kit serves
+    them). Empty means an `outbox` folder beside the inbox. Env: AOS_STUDIO__CHIKU_OUTBOX."""
+
+
+class BackupSettings(BaseModel):
+    copy_to: str = ""
+    """A second folder (ideally cloud-synced, e.g. OneDrive) for a copy of each daily backup."""
+    copy_keep_days: int = 14
 
 
 class VoiceAppSettings(BaseModel):
@@ -354,6 +352,7 @@ class VoiceAppSettings(BaseModel):
             "qa": "Kore",
             "manager": "Aoede",
             "producer": "Leda",
+            "growth": "Orus",
         }
     )
     """A prebuilt live voice per member key; keys not on today's team are accepted."""
@@ -365,7 +364,7 @@ class VoiceAppSettings(BaseModel):
     clap_wake: bool = True
     """A double clap calls the assistant, like saying its name alone (local maths, no model)."""
     clap_threshold: float = Field(default=6000.0, ge=500.0, le=32767.0)
-    """The peak (16-bit) a clap must reach; it must also stand 6x above the room's noise floor."""
+    """The peak (16-bit) a clap must reach; it must also stand 4x above the room's noise floor."""
     clap_window_s: tuple[float, float] = (0.2, 0.8)
     """The gap between the two claps, in seconds, onset to onset."""
     api_base: str = "http://127.0.0.1:8420"
@@ -423,9 +422,11 @@ class Settings(BaseSettings):
     workspaces: dict[str, WorkspaceSettings] = Field(default_factory=dict)
     marketing: MarketingSettings = Field(default_factory=MarketingSettings)
     team: TeamSettings = Field(default_factory=TeamSettings)
+    growth: GrowthSettings = Field(default_factory=GrowthSettings)
     conversation: ConversationSettings = Field(default_factory=ConversationSettings)
     voice: VoiceSettings = Field(default_factory=VoiceSettings)
     studio: StudioSettings = Field(default_factory=StudioSettings)
+    backup: BackupSettings = Field(default_factory=BackupSettings)
     voice_app: VoiceAppSettings = Field(default_factory=VoiceAppSettings)
     app: AppSettings = Field(default_factory=AppSettings)
 

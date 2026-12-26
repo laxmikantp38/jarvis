@@ -43,6 +43,7 @@ class FakeEngine:
         self.crash = crash
         self.stopped = threading.Event()
         self.muted: list[bool] = []
+        self.quiet: object | None = None
 
     @property
     def stopping(self) -> bool:

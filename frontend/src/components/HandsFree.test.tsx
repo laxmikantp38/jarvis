@@ -61,6 +61,20 @@ it("a click mutes through the service and turns the icon pink-red; another click
   expect(posts).toEqual([{ muted: true }, { muted: false }]);
 });
 
+it("do not disturb shows amber with the resume line, and a click ends it instead of muting", async () => {
+  served = { ...LISTENING, state: "dnd", text: "Do not disturb — say 'Chief Name, I'm back'" };
+  render(<HandsFree />);
+  const button = screen.getByTestId("hands-free");
+  await waitFor(() => expect(button.getAttribute("data-status")).toBe("dnd"));
+  expect(button.style.color).toBe("rgb(255, 149, 0)");
+  expect(button.getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getByTestId("voice-status").textContent).toBe("Do not disturb — say 'Chief Name, I'm back'");
+  expect(glowOf({ ...UNKNOWN, state: "dnd", enabled: true }).colour).toBe("#ff9500");
+  await act(async () => fireEvent.click(button));
+  await waitFor(() => expect(button.getAttribute("data-status")).toBe("listening"));
+  expect(posts).toEqual([{ muted: false }]);
+});
+
 it("follows live voice.state events", async () => {
   render(<HandsFree />);
   await waitFor(() => expect(screen.getByTestId("hands-free").getAttribute("data-status")).toBe("listening"));

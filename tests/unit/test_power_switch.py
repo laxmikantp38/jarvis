@@ -22,6 +22,7 @@ from aos.app.intake.router import Intake
 from aos.app.scheduling.scheduler import Scheduler
 from aos.app.system.actions import SystemActions
 from aos.app.system.power import OFF_LINE, PowerState
+from aos.app.system.quit import QuitSwitch
 from aos.app.system.state import SystemState
 from aos.domain.scheduling.trigger import Kind, NotificationClass
 from aos.domain.team.job import Job, JobStatus
@@ -336,12 +337,40 @@ def test_the_host_releases_nothing_held_for_later_while_off() -> None:
     assert released == [1] and len(chased) == 1
 
 
+class QuitLog:
+    def __init__(self) -> None:
+        self.events: list[tuple[str, dict[str, Any]]] = []
+        self.stops = 0
+        self.hard_exits: list[int] = []
+
+    def emit(self, kind: str, data: dict[str, Any]) -> None:
+        self.events.append((kind, data))
+
+    def stop(self) -> None:
+        self.stops += 1
+
+
 @pytest.fixture
-def web(station: Station) -> TestClient:
+def quits(tmp_path: Path) -> tuple[QuitSwitch, QuitLog]:
+    seen = QuitLog()
+    switch = QuitSwitch(
+        tmp_path / "state" / "quit-requested",
+        seen.emit,
+        lambda: NOW,
+        stop_after_s=0.0,
+        hard_exit=seen.hard_exits.append,
+    )
+    switch.bind(seen.stop)
+    return switch, seen
+
+
+@pytest.fixture
+def web(station: Station, quits: tuple[QuitSwitch, QuitLog]) -> TestClient:
     runtime = SimpleNamespace(
-        settings=Settings(environment="dev", timezone="Asia/Kolkata"),
+        settings=Settings(environment="dev", timezone="Asia/Kolkata", agent_name="Marvis"),
         health=SimpleNamespace(report=dict),
         system=station.actions,
+        quit=quits[0],
     )
     app = FastAPI()
     register_system_api(app, runtime)  # type: ignore[arg-type]
@@ -365,3 +394,34 @@ class TestPowerApi:
         assert (
             web.post("/api/system/power", json={"state": "maybe"}, headers=SAME).status_code == 400
         )
+
+
+class TestQuit:
+    def test_quit_must_come_from_this_interface_and_be_confirmed(
+        self, web: TestClient, quits: tuple[QuitSwitch, QuitLog]
+    ) -> None:
+        switch, seen = quits
+        assert web.post("/api/system/quit", json={"confirm": True}).status_code == 403
+        assert web.post("/api/system/quit", json={}, headers=SAME).status_code == 400
+        assert not switch.flag.exists() and seen.events == []
+
+    def test_quit_writes_the_flag_logs_it_replies_then_stops(
+        self, web: TestClient, quits: tuple[QuitSwitch, QuitLog]
+    ) -> None:
+        switch, seen = quits
+        answer = web.post(
+            "/api/system/quit", json={"confirm": True, "source": "voice"}, headers=SAME
+        )
+        assert answer.status_code == 200 and answer.json()["message"].startswith("Marvis is")
+        assert switch.flag.read_text(encoding="utf-8").strip().endswith("voice")
+        assert seen.events == [("system.quit_requested", {"source": "voice"})]
+        until(lambda: seen.stops == 1)
+        assert switch.request("app") is False  # already under way: nothing twice
+        assert seen.stops == 1
+
+    def test_a_started_service_clears_an_old_quit(self, quits: tuple[QuitSwitch, QuitLog]) -> None:
+        switch, _seen = quits
+        switch.flag.parent.mkdir(parents=True)
+        switch.flag.write_text("old", encoding="utf-8")
+        switch.clear()
+        assert not switch.flag.exists()

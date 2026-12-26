@@ -13,6 +13,7 @@ import { progressOf } from "../../lib/tasks";
 import type { Board, Employee } from "../../lib/workTypes";
 import { JobControls } from "../tasks/JobControls";
 import { NewTask } from "../tasks/NewTask";
+import { EnabledSwitch } from "../team/EnabledSwitch";
 import type { OfficeMember } from "./data";
 
 /** The side panel of one employee, from the Team API; pause, resume and a new task go through the guarded endpoints. */
@@ -64,6 +65,11 @@ export function Panel({ member }: { member: OfficeMember }) {
       ) : (
         <>
           <dl className="grid grid-cols-[88px_1fr] gap-x-2 gap-y-[6px] border-b border-white/10 py-[9px] text-[12.5px] leading-snug">
+            <dt className="text-ink/80">Working :</dt>
+            <dd className="flex items-center gap-2">
+              <EnabledSwitch who={e} enabled={e.enabled !== false} report={tell} after={() => setBump((n) => n + 1)} />
+              {e.enabled === false && e.disabled_reason && <span className="truncate text-[11px] text-ink-dim">{e.disabled_reason}</span>}
+            </dd>
             <dt className="text-ink/80">Workspace :</dt>
             <dd className="truncate" title={e.workspaces.map((w) => w.name).join(", ")}>{e.workspaces.length ? e.workspaces.map((w) => w.name).join(", ") : "-"}</dd>
             <dt className="text-ink/80">Current Task :</dt>

@@ -49,6 +49,9 @@ const STATE_STYLE: Record<string, { word: string; css: string }> = {
   thinking: { word: "Planning", css: "border-violet/60 bg-violet/15 text-violet shadow-[0_0_10px_rgba(137,92,255,0.3)]" },
   "waiting on you": { word: "Waiting", css: "border-warn/60 bg-warn/15 text-warn shadow-[0_0_10px_rgba(255,181,71,0.3)]" },
   blocked: { word: "Blocked", css: "border-bad/60 bg-bad/15 text-bad shadow-[0_0_10px_rgba(255,77,94,0.3)]" },
+  reviewing: { word: "Reviewing", css: "border-[#FF7AE0]/60 bg-[#FF7AE0]/15 text-[#FF7AE0] shadow-[0_0_10px_rgba(255,122,224,0.3)]" },
+  paused: { word: "Paused", css: "border-[#6E8BFF]/60 bg-[#6E8BFF]/15 text-[#8FA6FF] shadow-[0_0_10px_rgba(110,139,255,0.3)]" },
+  error: { word: "Error", css: "border-bad/80 bg-bad/25 text-bad shadow-[0_0_12px_rgba(255,77,94,0.5)]" },
 };
 
 export function StateChip({ state }: { state: string }) {

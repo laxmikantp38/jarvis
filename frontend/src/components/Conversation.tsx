@@ -87,9 +87,12 @@ export function ConversationTools({
         ) : (
           <span />
         )}
-        <button type="button" className="underline hover:text-ink" onClick={() => void startNew()}>
-          New conversation
-        </button>
+        {/* The team chat is every thread at once: a new conversation is started per member. */}
+        {member !== "team" && (
+          <button type="button" className="underline hover:text-ink" onClick={() => void startNew()}>
+            New conversation
+          </button>
+        )}
       </div>
       {failed && <p className="text-xs text-bad">That did not work; try again.</p>}
       {earlier.map((line, i) => (
@@ -153,7 +156,7 @@ export function statusOf(id: string, state: Approvals | null, now: number): stri
   return done ? (OUTCOME_WORD[done.outcome] ?? "Done") : "Done";
 }
 
-function ApprovalCard({ line, state, again }: { line: TalkLine; state: Approvals | null; again: () => void }) {
+function ApprovalCard({ line, state, again, who }: { line: TalkLine; state: Approvals | null; again: () => void; who?: Pickable }) {
   const payload = (line.payload ?? {}) as Record<string, unknown>;
   const id = String(payload.approval_id ?? "");
   const [details, setDetails] = useState(false);
@@ -178,6 +181,7 @@ function ApprovalCard({ line, state, again }: { line: TalkLine; state: Approvals
 
   return (
     <div className="bubble-them max-w-[85%] rounded-2xl border !border-cyan/40 px-3.5 py-2 text-sm" aria-label="Approval">
+      {who && <div className="mb-1 text-xs font-semibold text-cyan">{who.name}</div>}
       <div className="whitespace-pre-line font-medium">{String(payload.summary ?? line.text)}</div>
       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
         <span className="rounded-full bg-cyan/15 px-2 py-0.5 text-cyan">{String(payload.risk ?? "Needs your OK")}</span>
@@ -223,7 +227,18 @@ function Chips({ items, onSend }: { items: string[]; onSend: (text: string) => v
 }
 
 /** The panel's lines: plain messages (markdown, "Details"), day dividers, approval cards and suggestion chips. */
-export function ChatLines({ lines, onSend, speaker }: { lines: TalkLine[]; onSend: (text: string) => void; speaker?: Pickable }) {
+export function ChatLines({
+  lines,
+  onSend,
+  speaker,
+  speakers,
+}: {
+  lines: TalkLine[];
+  onSend: (text: string) => void;
+  speaker?: Pickable;
+  /** In the team chat: each line is labelled with whoever said it. */
+  speakers?: Pickable[];
+}) {
   const { state, again } = useApprovalStates(lines.some((l) => l.kind === "approval"));
   // Lines that were already there when the panel opened do not slide in again; only later arrivals do.
   const [first] = useState(() => lines.length);
@@ -236,7 +251,7 @@ export function ChatLines({ lines, onSend, speaker }: { lines: TalkLine[]; onSen
           return (
             <Fragment key={key}>
               {divider}
-              <ApprovalCard line={line} state={state} again={again} />
+              <ApprovalCard line={line} state={state} again={again} who={speakers?.find((p) => p.key === line.speaker)} />
             </Fragment>
           );
         const items = line.kind === "suggestions" ? ((line.payload?.items as string[] | undefined) ?? []) : [];
@@ -244,7 +259,7 @@ export function ChatLines({ lines, onSend, speaker }: { lines: TalkLine[]; onSen
         return (
           <Fragment key={key}>
             {divider}
-            <Bubble line={line} who={speaker} fresh={i >= first} footer={rateable ? <RateReply line={line} /> : undefined}>
+            <Bubble line={line} who={speakers ? speakers.find((p) => p.key === line.speaker) : speaker} fresh={i >= first} footer={rateable ? <RateReply line={line} /> : undefined}>
               {items.length > 0 && <Chips items={items} onSend={onSend} />}
             </Bubble>
           </Fragment>

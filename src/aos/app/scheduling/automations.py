@@ -42,6 +42,7 @@ SEEDED = frozenset({DAILY_SUMMARY, WEEKLY_REPORT})
 
 _ENDED = {
     JobStatus.COMPLETED: Outcome.COMPLETED,
+    JobStatus.VERIFIED: Outcome.COMPLETED,
     JobStatus.FAILED: Outcome.FAILED,
     JobStatus.CANCELLED: Outcome.CANCELLED,
 }

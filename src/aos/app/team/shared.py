@@ -11,8 +11,10 @@ from aos.app.events.bus import EventBus
 from aos.app.execution.executor import Executor
 from aos.app.review.answer_check import Verifier
 from aos.app.team.conversation import Conversation
+from aos.domain.team.job import Job
 from aos.domain.team.members import CHIEF, Member
 from aos.domain.work.project import Division
+from aos.ports.persistence.member_state import MemberStateRepository
 from aos.ports.persistence.studio import JobRepository
 
 Notify = Callable[[str, str, tuple[str, ...]], None]
@@ -63,6 +65,8 @@ class Wiring:
     preview: Preview | None = None
     context: Callable[[], str] = lambda: ""
     max_steps: int = 30
+    step_budget_for: Callable[[Job], int] | None = None
+    """A job -> the steps it may take when that is more than `max_steps` (0 keeps the default)."""
     verify_claims: bool = True
     """Check each final reply for actions no tool performed."""
     budget: Callable[[str], int] = lambda _member: 0
@@ -101,3 +105,11 @@ class Wiring:
     """Size up each job first: the quick model list for simple ones, a plan for multi-step."""
     quick_steps: int = 4
     """Steps a simple job spends on the quick list before it is promoted to level 2."""
+    member_states: MemberStateRepository | None = None
+    """Who the owner switched on or off; without it everyone is on and a change is not kept."""
+    max_handoff_depth: int = 4
+    """How many jobs deep a chain of hand-offs may go (the owner's request is the first)."""
+    max_handoffs_per_hour: int = 20
+    """The most jobs one member may hand to others in an hour."""
+    enforce_qa_for_code: bool = False
+    """A finished job in which the engineer changed code goes to QA before it is reported."""

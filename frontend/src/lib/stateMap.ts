@@ -53,7 +53,7 @@ export function bgRateOf(core: CoreState, anyEmployeeWorking: boolean): number {
 
 /** An employee's own speed: fast only while their own job is running or being planned, calm for everyone else. */
 export function employeeSpeed(pose: Pose): number {
-  return pose === "working" || pose === "thinking" ? 1 : CALM;
+  return pose === "working" || pose === "thinking" || pose === "reviewing" ? 1 : CALM;
 }
 
 /** One speed multiplier eased toward its target (about 0.8 s to settle), applied to a shared clock as dt * speed. */
@@ -108,9 +108,9 @@ const WORK_SCREEN: Record<string, Screen> = { engineer: "code", qa: "tests", man
 export function employeeFx(key: string, pose: Pose): EmployeeFx {
   const fx: EmployeeFx = {
     breathe: true, typing: false, headTurn: false, screen: null, ringLight: false, glow: null,
-    working: false, resting: pose !== "working" && pose !== "thinking", planning: pose === "thinking",
+    working: false, resting: pose !== "working" && pose !== "thinking" && pose !== "reviewing", planning: pose === "thinking",
   };
-  if (pose === "working" || pose === "thinking") {
+  if (pose === "working" || pose === "thinking" || pose === "reviewing") {
     fx.working = true;
     fx.screen = WORK_SCREEN[key] ?? null;
     fx.typing = key !== "qa";

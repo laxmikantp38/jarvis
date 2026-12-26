@@ -67,6 +67,7 @@ Keyring entries the code uses:
 | `telegram_token` | The Telegram bot |
 | `telegram_caller_api_id`, `telegram_caller_api_hash`, `telegram_caller_session` | The assistant's own Telegram account (calls and account messages), written by `run.py telegram-login` |
 | `meta_token_<workspace>`, `youtube_client_id`, `youtube_client_secret`, `youtube_refresh_token_<workspace>` | Social publishing (none stored yet) |
+| `higgsfield_key_id`, `higgsfield_key_secret` | Paid AI video (Higgsfield Seedance 2.5), only after each cost is approved on Telegram |
 
 ## Adding a model
 
@@ -178,6 +179,27 @@ Not in the registry but used by the voice: Gemini Live (`gemini_api_key`) and Gr
 Media capabilities (from `GET /api/ai/capabilities`, verified 2026-11-29): TTS, ASR, image understanding,
 video understanding and template video work; voice cloning needs a request to NVIDIA; AI video generation
 is unavailable (404); avatar animation needs a local GPU. There is no AI image generation provider.
+
+### Product videos (2026-12-09)
+
+Every product video is first made free: NVIDIA image-to-video when its probe passes (on this key it
+does not: the key lists no video function), otherwise the **motion edit**, which cuts the product's
+own photos as a lookbook (garments) or a flat-lay (everything else) with ffmpeg only, labelled
+"Edited from product photos (not AI footage)".
+
+Higgsfield is the one paid provider and has no free credit. Set it up by storing both keys:
+
+```
+python run.py --set-secret higgsfield_key_id
+python run.py --set-secret higgsfield_key_secret
+```
+
+Then, after each free video, a Telegram card shows the Higgsfield plan (photo, prompt and seconds per
+clip, 720p) priced by Higgsfield's own `/estimate`, with Approve / Use free edit / Cancel. Nothing is
+submitted before Approve. A 403 (empty balance) is never retried: the free edit stands, he is told in
+one line, and `higgsfield-health.json` in the state folder marks it out of credit until he says
+"Higgsfield topped up" (or taps "I topped it up" on AI Control Center > Capabilities, or stores a
+different key). The autopilot never spends: its videos are free, and a card only waits for his tap.
 
 ## Checking health and usage
 

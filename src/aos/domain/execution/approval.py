@@ -12,7 +12,10 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 
-from aos.domain.execution.permission import Level
+from aos.domain.execution.permission import Level, expiry_for
+
+HOURS_SHOWN = 120
+"""A window this many minutes or longer is said in hours."""
 
 
 class Outcome(StrEnum):
@@ -63,10 +66,12 @@ class Request:
     outcome: Outcome = Outcome.PENDING
     decided_at: datetime | None = None
     decided_by: Channel | None = None
+    chosen: tuple[tuple[str, str], ...] = ()
+    """Inputs he fixed when he said yes (a post's platforms, its time); they win at run time."""
 
     @property
     def expires_at(self) -> datetime:
-        return self.requested_at + self.level.expiry
+        return self.requested_at + expiry_for(self.tool, self.level)
 
     def has_expired(self, now: datetime) -> bool:
         return now >= self.expires_at
@@ -85,11 +90,14 @@ class Request:
         ]
         if self.consequences:
             lines.append(f"  cannot be undone: {self.consequences}")
-        minutes = int(self.level.expiry.total_seconds() // 60)
-        lines.append(f"  expires in {minutes} minutes")
+        minutes = int(expiry_for(self.tool, self.level).total_seconds() // 60)
+        left = f"{minutes // 60} hours" if minutes >= HOURS_SHOWN else f"{minutes} minutes"
+        lines.append(f"  expires in {left}")
         return "\n".join(lines)
 
-    def grant(self, now: datetime, via: Channel) -> Request:
+    def grant(
+        self, now: datetime, via: Channel, chosen: tuple[tuple[str, str], ...] = ()
+    ) -> Request:
         self._check_open(now)
         if self.level.local_ui_only and not via.is_local:
             msg = (
@@ -98,7 +106,7 @@ class Request:
                 "be able to authorise this."
             )
             raise ApprovalError(msg)
-        return replace(self, outcome=Outcome.GRANTED, decided_at=now, decided_by=via)
+        return replace(self, outcome=Outcome.GRANTED, decided_at=now, decided_by=via, chosen=chosen)
 
     def refuse(self, now: datetime, via: Channel) -> Request:
         self._check_open(now)

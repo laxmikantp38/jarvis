@@ -1,0 +1,64 @@
+{
+ "dimensionHeaders": [
+  {
+   "name": "landingPage"
+  }
+ ],
+ "metricHeaders": [
+  {
+   "name": "sessions",
+   "type": "TYPE_INTEGER"
+  }
+ ],
+ "rows": [
+  {
+   "dimensionValues": [
+    {
+     "value": "/"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "420"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "/collections/anarkali"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "210"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "/products/blue-anarkali-set"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "150"
+    }
+   ]
+  },
+  {
+   "dimensionValues": [
+    {
+     "value": "/collections/kurta-sets"
+    }
+   ],
+   "metricValues": [
+    {
+     "value": "90"
+    }
+   ]
+  }
+ ],
+ "rowCount": 4
+}

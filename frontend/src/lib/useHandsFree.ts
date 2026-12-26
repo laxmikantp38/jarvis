@@ -9,7 +9,8 @@ import { useEffect, useSyncExternalStore } from "react";
  * `POST /api/voice/live {muted}`.
  */
 
-export type VoiceLiveState = "listening" | "wake" | "thinking" | "speaking" | "muted" | "error" | "off";
+/** "dnd" is do not disturb: the mic is open, but only "<name>, I'm back" (or a click on the mic) ends it. */
+export type VoiceLiveState = "listening" | "wake" | "thinking" | "speaking" | "muted" | "dnd" | "error" | "off";
 
 export interface VoiceLive {
   state: VoiceLiveState;
@@ -33,6 +34,7 @@ export const VOICE_COLOURS: Record<VoiceLiveState, string> = {
   thinking: "#ff6b00",
   speaking: "#20d98a",
   muted: "#ff3366",
+  dnd: "#ff9500",
   error: "#ff3355",
   off: "#5a6878",
 };

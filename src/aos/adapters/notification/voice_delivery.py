@@ -12,6 +12,9 @@ and the scheduler holds its lock while it hands things over.
   set up, switched off, quiet hours for anything not critical, or the hourly or daily limit)
   becomes the voice note.
 
+A live call ("call me" with no fixed message) rings the same way, then bridges the call to a
+voice conversation until it ends; it is logged as `notify.call` with mode live.
+
 Every voice note and call is logged as `notify.voice` / `notify.call` with its outcome.
 """
 
@@ -29,7 +32,7 @@ from aos.adapters.notification.rate_limited import Cancellable, run_later
 from aos.common.logging_setup import redact
 from aos.domain.notification.call_budget import CallBudget
 from aos.domain.notification.spoken import spoken_words
-from aos.ports.caller import Caller, CallOutcome, CallResult
+from aos.ports.caller import Caller, CallOutcome, CallResult, LiveCaller, StartTalk
 from aos.ports.channel import Channel, DeliveryResult, OutboundMessage
 
 log = logging.getLogger(__name__)
@@ -220,6 +223,44 @@ class CallDesk:
 
         self._run(work)
 
+    def talk_once(
+        self,
+        message: OutboundMessage,
+        channels: list[Channel],
+        blocked: Blocked,
+        start: StartTalk,
+        on_result: Answer | None = None,
+    ) -> None:
+        """A live call off the caller's thread: he talks, the voice answers and acts. No retry.
+
+        One call at a time: asked while a call is on, nothing rings (logged). Not placed or
+        failed: the voice note of the message goes instead, as for `ring_once`.
+        """
+
+        def work() -> None:
+            if not self._line.acquire(blocking=False):
+                self._log(message, "not placed", "a call is already on", 1, mode="live")
+                return
+            try:
+                caller, refusal = self._ready(blocked)
+                result = None if caller is None else self._talk(caller, start)
+            finally:
+                self._line.release()
+            if result is None:
+                self._not_placed(message, channels, refusal, 1)
+            else:
+                self._log(message, result.outcome.value, result.reason, 1, mode="live")
+                if result.outcome is CallOutcome.FAILED:
+                    self._courier.send_now(message, channels, "live call failed")
+            if on_result is not None:
+                on_result(result)
+
+        self._run(work)
+
+    @property
+    def on_a_call(self) -> bool:
+        return self._line.locked()
+
     def refusal(self) -> str:
         """Why a call would not ring now (not set up, over the limits); empty when it would.
 
@@ -237,6 +278,15 @@ class CallDesk:
         self._budget.spend(self._now())
         try:
             return caller.call(audio, ring_seconds=self._rules.ring_seconds)
+        except Exception as failure:  # the caller promises not to raise; a slip is a failure
+            return CallResult(CallOutcome.FAILED, str(failure) or type(failure).__name__)
+
+    def _talk(self, caller: Caller, start: StartTalk) -> CallResult:
+        if not isinstance(caller, LiveCaller):
+            return CallResult(CallOutcome.FAILED, "this caller cannot hold a live call")
+        self._budget.spend(self._now())
+        try:
+            return caller.talk(start, ring_seconds=self._rules.ring_seconds)
         except Exception as failure:  # the caller promises not to raise; a slip is a failure
             return CallResult(CallOutcome.FAILED, str(failure) or type(failure).__name__)
 
@@ -263,19 +313,22 @@ class CallDesk:
         if attempt == 1:
             self._courier.send_now(message, channels, f"call not placed: {reason}")
 
-    def _log(self, message: OutboundMessage, outcome: str, reason: str, attempt: int) -> None:
+    def _log(
+        self, message: OutboundMessage, outcome: str, reason: str, attempt: int, mode: str = ""
+    ) -> None:
         what = "Call" if attempt == 1 else "Second call"
-        _announce(
-            self._announce,
-            "notify.call",
-            {
-                "title": f"{what} {outcome}: {message.title or message.body[:60]}",
-                "outcome": outcome,
-                "reason": reason,
-                "attempt": str(attempt),
-                "key": message.dedupe_key,
-            },
-        )
+        if mode:
+            what = f"{mode.capitalize()} call"
+        data = {
+            "title": f"{what} {outcome}: {message.title or message.body[:60]}",
+            "outcome": outcome,
+            "reason": reason,
+            "attempt": str(attempt),
+            "key": message.dedupe_key,
+        }
+        if mode:
+            data["mode"] = mode
+        _announce(self._announce, "notify.call", data)
 
 
 def _announce(announce: Announce | None, kind: str, data: dict[str, str]) -> None:

@@ -1,0 +1,22 @@
+{
+ "results": [
+  {
+   "productPerformanceView": {
+    "offerId": "a1",
+    "title": "Product a1",
+    "clicks": "13",
+    "impressions": "4496",
+    "clickThroughRate": 0.002891459074733096
+   }
+  },
+  {
+   "productPerformanceView": {
+    "offerId": "b2",
+    "title": "Product b2",
+    "clicks": "0",
+    "impressions": "2500",
+    "clickThroughRate": 0
+   }
+  }
+ ]
+}

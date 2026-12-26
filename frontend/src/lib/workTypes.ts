@@ -22,12 +22,20 @@ export interface BoardJob {
   attempt: number;
   retry_of: string;
   parent: string;
+  /** The member who handed this job over (Kabir to Meera); empty when the owner asked. */
+  requested_by?: string;
+  requested_by_name?: string;
   depends_on: string[];
   expected_output: string;
   created_at: string;
   started_at: string;
   finished_at: string;
   result: string;
+  /** "verified", "failed_qa", "unchecked" or empty when no check ran. */
+  verification?: string;
+  verification_note?: string;
+  /** For a QA check the team started itself: the job it checks. */
+  qa_for?: string;
 }
 
 export interface BoardMember {
@@ -84,6 +92,9 @@ export interface TeamCardData {
   photo: string;
   state: string;
   doing: string;
+  /** False while the owner has switched this employee off: no new work reaches them. */
+  enabled?: boolean;
+  disabled_reason?: string;
   workspaces: { key: string; name: string }[];
   current: BoardJob | null;
   done: number;

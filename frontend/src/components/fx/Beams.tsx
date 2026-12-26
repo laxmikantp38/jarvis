@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { LiveEvent } from "../../lib/types";
-import { COVER, H, ROOM, W } from "../../pages/office/geometry";
+import { H, PERSON, ROOM, W } from "../../pages/office/geometry";
 
 /**
  * Lines of light across the office for real hand-offs: when the chief gives someone work, a beam runs from
@@ -19,11 +19,11 @@ export interface Beam {
 }
 
 /** The core the chief speaks from, and the owner's cabin. */
-const CORE: Pt = [565, 330];
+const CORE: Pt = [840, 430];
 const OWNER: Pt = [ROOM.owner[0] + ROOM.owner[2] / 2, ROOM.owner[1] + ROOM.owner[3] * 0.62];
 
 const cabinOf = (key: string): Pt | null => {
-  const c = COVER[key];
+  const c = PERSON[key];
   return c ? [c[0] + c[2] / 2, c[1] + c[3] * 0.35] : null;
 };
 

@@ -13,6 +13,7 @@ import { useResource } from "../../lib/resource";
 import { PRIORITY_TONE, STATUS_TONE, STATUS_WORD } from "../../lib/tasks";
 import type { Employee as EmployeeData } from "../../lib/workTypes";
 import { WorkspaceBadge } from "../tasks/JobCard";
+import { EnabledSwitch } from "./EnabledSwitch";
 import { EmployeeStats, StateChip, WorkspaceChips } from "./parts";
 
 /** One employee: who they are, what they can use, what they have done, and a hand on their queue. */
@@ -62,7 +63,9 @@ export function Employee({ id }: { id: string }) {
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StateChip state={e.state} />
             <WorkspaceChips items={e.workspaces} />
+            {e.key !== "chief" && <EnabledSwitch who={e} enabled={e.enabled !== false} report={setNote} after={() => setBump((n) => n + 1)} />}
           </div>
+          {e.enabled === false && <p className="mt-1 text-xs text-[#8FA6FF]">Switched off{e.disabled_reason ? `: ${e.disabled_reason}` : ""}. No new work reaches them; queued work waits.</p>}
           <p className="mt-2 text-sm">{e.current ? `Working on: ${e.current.title}` : e.doing || "Nothing right now"}</p>
         </div>
         <div className="flex flex-wrap gap-2">

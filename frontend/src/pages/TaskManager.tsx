@@ -10,7 +10,6 @@ import type { Board } from "../lib/workTypes";
 import { Drawer } from "./tasks/Drawer";
 import { Kanban } from "./tasks/Kanban";
 import type { Report } from "./tasks/JobControls";
-import { MyTasks } from "./tasks/MyTasks";
 import { NewTask } from "./tasks/NewTask";
 import { ListView, Timeline, Workload } from "./tasks/Views";
 
@@ -19,7 +18,6 @@ const TABS = [
   ["list", "List"],
   ["timeline", "Timeline"],
   ["workload", "Workload"],
-  ["mine", "My tasks"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 const TOAST_MS = 5000;
@@ -81,13 +79,11 @@ export function TaskManager() {
             <option value="all">All Projects</option>
             {(workspaces ?? []).map((w) => <option key={w.key} value={w.key}>{w.name}</option>)}
           </select>
-          {tab !== "mine" && (
-            <button className="btn-glow rounded-xl px-4 py-2 text-sm font-bold" onClick={() => patch({ new: creating ? null : "1" })}>+ New task</button>
-          )}
+          <button className="btn-glow rounded-xl px-4 py-2 text-sm font-bold" onClick={() => patch({ new: creating ? null : "1" })}>+ New task</button>
         </div>
       </div>
 
-      {creating && board && tab !== "mine" && (
+      {creating && board && (
         <NewTask
           board={board}
           prefill={{ member: params.get("member") ?? undefined, project: params.get("workspace") ?? undefined }}
@@ -100,9 +96,7 @@ export function TaskManager() {
         />
       )}
 
-      {tab === "mine" ? (
-        <MyTasks report={report} />
-      ) : !shared ? (
+      {!shared ? (
         <Card title="Task Manager">
           <Empty>{loading ? "Loading..." : `${error || "Could not load."} Try again shortly.`}</Empty>
         </Card>

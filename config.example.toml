@@ -62,6 +62,9 @@ enabled = true
 # Your own chat id, so the bot knows where to send. Message your bot once,
 # then read it from https://api.telegram.org/bot<TOKEN>/getUpdates
 chat_id = ""
+# Your own Telegram user id: only your messages and button taps count. Empty uses
+# chat_id, which is the same number in a private chat with the bot.
+owner_user_id = ""
 # At most this many messages a minute; extras arrive as one digest. Critical alarms
 # and approvals are never held back.
 max_per_minute = 20
@@ -89,6 +92,8 @@ max_per_hour = 6
 max_per_day = 30
 ring_seconds = 30       # unanswered after this: a voice note, and one more try later
 retry_after_min = 5
+member_calls = true     # an unanswered plan or idea approval of Kabir's is rung as Kabir, live
+member_call_seconds = 180   # the longest such call
 
 [escalation]
 # Important things that wait on you: approvals (L2 and up) and jobs flagged important.
@@ -169,6 +174,15 @@ verify_min_chars = 700
 route_by_complexity = true
 # Steps a simple request gets before it counts as level 2 and goes on with the normal list.
 quick_steps = 4
+# A finished job in which the engineer changed code (a file write or a repository write) waits
+# for a read-only QA check before it is reported: a pass marks it verified, a fail reports
+# "QA failed: ..." and marks it failed QA.
+enforce_qa_for_code = true
+# Members can hand work to each other (Kabir to Meera, the CTO to QA, ...). So two of them cannot
+# send each other jobs endlessly: a chain of hand-offs stops at this many jobs deep, and one member
+# may hand over at most this many jobs in an hour. Each hand-off shows in the activity log.
+max_handoff_depth = 4
+max_handoffs_per_hour = 20
 
 [conversation]
 # The owner's conversation is stored and put before every new request, newest messages first
@@ -177,9 +191,19 @@ context_messages = 30
 context_tokens = 6000
 
 [marketing]
-# Every morning the Manager plans the day and the team makes the posts.
+# Every morning the lead plans the day with the team and the team makes the posts.
 autopilot = true
 autopilot_at = "09:30"
+lead = "growth"              # growth: Kabir leads (plan -> your approval -> reels); manager: Meera, one image post
+reels_per_day = 4            # kept between 3 and 5
+lead_steps = 120             # step budget of the lead's daily and catch-up jobs (an ordinary job: model.max_steps)
+plan_approval = true         # false: no plan approval, straight to production (each post still needs approval)
+plan_max_per_day = 4         # plans he may put to you in a day; a refusal means a different plan
+plan_gap_minutes = 20        # the least time between two plan proposals
+plan_remind_at = "11:30"     # a plan still unanswered after this gets one reminder (never auto-approved)
+catchup_every_minutes = 75   # how often the day's reels are checked, from autopilot_at until catchup_until
+catchup_until = "22:00"
+catchup_max = 3              # the most "finish today's reels" jobs in a day; 0 turns the catch-up off
 # false: every post waits for "approve <id>" on Telegram before it goes public.
 auto_publish = false
 posts_per_day = 1
@@ -196,6 +220,7 @@ primary = "#851e20"
 secondary = "#0a4446"
 background = "#fffdf9"
 ink = "#1a1a1a"
+accent = "#c9a45c"           # festive gold for poster rules and dark-tone type
 logo = "assets/brands/ghumr/logo.png"
 end_card = "assets/brands/ghumr/endcard.png"
 # Fill these in once the Meta app is set up. Tokens go in the keychain:
@@ -203,6 +228,8 @@ end_card = "assets/brands/ghumr/endcard.png"
 facebook_page_id = ""
 instagram_user_id = ""
 youtube = false
+# "test" runs the whole publishing flow but sends nothing; "live" needs the owner's OK.
+publish_mode = "test"
 hashtags = ["ghumr", "indianethnicwear", "anarkali", "kurtaset", "wearyourjourney"]
 
 [[marketing.brands]]
@@ -221,6 +248,8 @@ end_card = ""
 facebook_page_id = ""
 instagram_user_id = ""
 youtube = false
+# "test" runs the whole publishing flow but sends nothing; "live" needs the owner's OK.
+publish_mode = "test"
 hashtags = ["ghumrbazaar", "dealsoftheday", "shoponline", "everydayessentials"]
 
 [voice]
@@ -245,6 +274,7 @@ engineer = "nPczCjzI2devNBz1zQrb"   # Brian
 qa = "Xb7hH8MSUJpSbSDYk0k2"         # Alice
 manager = "FGY2WhTYpPnrIDTdsKH5"    # Laura
 producer = "cgSgspJ2msm6clMCkdW9"   # Jessica
+growth = "pNInz6obpgDQGcFmaJgB"     # Adam: Kabir's voice on notes and calls (same engine as the assistant)
 
 # How names are said, applied before any engine. en = English sentences, hi = Hindi sentences.
 [voice.pronounce]
@@ -253,7 +283,17 @@ Railzy = { en = "Rail-zee" }
 
 [studio]
 # A folder of .mp3/.wav tracks mixed quietly under template videos. Empty means no music.
+# Chiku suggests a music type/mood per reel and a track is picked at random from this
+# folder (subfolders like festive/ or romantic/ are matched first, then filename
+# keywords, then any track; mp3/m4a/wav/aac/ogg and .mp4 files with audio, scanned
+# recursively). Exact local_mp3 jobs name one filename/stem instead. The chosen track is
+# mixed into the reel before Telegram approval and shown on the card. Example: "D:\\music"
 music_folder = ""
+# Chiku bridge inbox: the bridge kit writes inbox/<job_id>/job.json + reel-muted.mp4 here;
+# each job becomes a studio asset and goes through the normal Telegram approval card.
+# Empty disables it. Licensed-Instagram-audio jobs are blocked (not posted muted); local
+# jobs embed the track in the file instead (not licensed-audio attachment).
+chiku_inbox = ""
 
 [voice_app]
 # The service's own voice: always listening for the wake word through the PC mic; the header
@@ -292,3 +332,15 @@ producer = "Leda"
 # The desktop app window: python run.py app (icons and open-at-login: python run.py app --install).
 window_width = 1600
 window_height = 960
+
+# Kabir (growth) reads GA4, Search Console and Google Merchant Center, read-only. Leave empty until the access is set up;
+# see _bmad-output/implementation-artifacts/runbook-google-reporting-access.md. The key itself is
+# never written here: python run.py --set-secret google_reporting_sa
+# [growth]
+# ideas_per_day = 3              # growth ideas (sales and audience) put to you daily, never a refused one again within idea_memory_days
+# idea_memory_days = 30
+# message_max_chars = 500        # the longest message or card Kabir sends to Telegram; longer is cut cleanly
+# max_messages_per_day = 5       # messages Kabir starts to you in a day
+# ga4_property_id = ""           # numeric, e.g. "123456789"
+# search_console_site = ""       # "sc-domain:ghumr.in" or "https://ghumr.in/"
+# merchant_account_id = ""       # numeric Merchant Center account id; empty = not connected

@@ -16,6 +16,7 @@ const STRENGTH: Record<VoiceLive["state"], number> = {
   thinking: 0.6,
   speaking: 0.45,
   muted: 0.75,
+  dnd: 0.7,
   error: 0.7,
   off: 0.35,
 };

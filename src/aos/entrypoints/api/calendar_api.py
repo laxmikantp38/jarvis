@@ -1,6 +1,7 @@
 """The unified calendar: one read-only view over records that stay in their own tables.
 
-Business plan items (campaigns and posts), the personal channel's scheduled reels, job deadlines
+Business plan items (campaigns and posts), scheduled, published and failed social posts (each
+can be rescheduled while it waits), the personal channel's scheduled reels, job deadlines
 and the scheduler's triggers are gathered for a date range and tagged with the workspace they
 belong to. Nothing is copied or stored here. A trigger has no workspace, so a workspace filter
 leaves it out, and so is a deadline on work that belongs to no workspace.
@@ -18,6 +19,7 @@ from aos.domain.scheduling.recurrence import occurrences_between
 from aos.domain.work.project import Project, resolve_key
 from aos.entrypoints.api.creator_api import personal_workspace
 from aos.entrypoints.api.project_pages import ordered
+from aos.entrypoints.api.social_insight_api import calendar_items
 
 if TYPE_CHECKING:
     from aos.entrypoints.service.wiring import Runtime
@@ -193,6 +195,7 @@ def calendar_of(
     limits: list[str] = []
     items = [
         *_plans(runtime, first, last, brands, limits),
+        *calendar_items(runtime, first, last),
         *_reels(runtime, first, last),
         *_deadlines(runtime, first, last, limits),
         *_triggers(runtime, first, last),

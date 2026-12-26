@@ -7,6 +7,7 @@ import type { VoiceLive } from "../lib/useHandsFree";
 export function statusLine(voice: VoiceLive, name: string): string {
   if (voice.text) return voice.text;
   if (!voice.enabled) return "Voice is off";
+  if (voice.state === "dnd") return `Do not disturb — say '${name}, I'm back'`;
   if (voice.muted) return "Muted";
   return name ? `Listening for '${name}'` : "Listening";
 }
@@ -14,6 +15,7 @@ export function statusLine(voice: VoiceLive, name: string): string {
 function title(voice: VoiceLive, line: string): string {
   if (!voice.enabled) return `${line}. Turn it on with [voice_app] enabled = true.`;
   if (voice.state === "error") return `${line}. Click to try again.`;
+  if (voice.state === "dnd") return `${line}. Click to end do not disturb.`;
   return voice.muted ? `${line}. Click to listen again.` : `${line}. Click to mute (the mic closes).`;
 }
 
@@ -35,13 +37,13 @@ export function HandsFree() {
   const toggle = async () => {
     if (busy || !voice.enabled) return;
     setBusy(true);
-    await setVoiceMuted(!voice.muted);
+    await setVoiceMuted(voice.state === "dnd" ? false : !voice.muted); // a click in do not disturb ends it
     setBusy(false);
   };
 
   const line = statusLine(voice, name);
   const colour = VOICE_COLOURS[voice.state];
-  const live = voice.enabled && !voice.muted && voice.mic_ok;
+  const live = voice.enabled && !voice.muted && voice.mic_ok && voice.state !== "dnd";
   return (
     <div className="flex items-center gap-2">
       <button
@@ -49,7 +51,7 @@ export function HandsFree() {
         data-testid="hands-free"
         data-status={voice.state}
         aria-pressed={live}
-        aria-label={voice.muted ? "Unmute the voice" : "Mute the voice"}
+        aria-label={voice.state === "dnd" ? "End do not disturb" : voice.muted ? "Unmute the voice" : "Mute the voice"}
         title={title(voice, line)}
         disabled={!voice.enabled || busy}
         onClick={() => void toggle()}

@@ -2,17 +2,25 @@ import { useSyncExternalStore } from "react";
 
 /**
  * Whom the owner is talking to in the conversation panel: one pick for the whole app, kept in
- * this browser. Other pages open the panel on a member with `openChat`.
+ * this browser. Other pages open the panel on a member with `openChat`. The default is `team`:
+ * everyone in one chat, where a message that starts with a name goes to that person alone.
  */
 const KEY = "assistant.talkTo";
 const SEEN_KEY = "assistant.talkSeen";
+/** Set once the team chat has been the pick, so an older saved pick moves to it only once. */
+const TEAM_KEY = "assistant.talkTeam";
 export const OPEN_CHAT = "assistant:open-chat";
+export const TEAM = "team";
 
 function read(): string {
   try {
-    return window.localStorage.getItem(KEY) || "chief";
+    if (!window.localStorage.getItem(TEAM_KEY)) {
+      window.localStorage.setItem(TEAM_KEY, "1");
+      window.localStorage.setItem(KEY, TEAM);
+    }
+    return window.localStorage.getItem(KEY) || TEAM;
   } catch {
-    return "chief";
+    return TEAM;
   }
 }
 
@@ -41,7 +49,7 @@ export function useTarget(): string {
       return () => void watchers.delete(tell);
     },
     getTarget,
-    () => "chief",
+    () => TEAM,
   );
 }
 

@@ -39,7 +39,18 @@ export function Capabilities({ zone, done }: { zone: string; done: (message: str
               <td className="px-2 py-2">{r.provider}</td>
               <td className="px-2 py-2">{r.model}</td>
               <td className="px-2 py-2 whitespace-nowrap">{r.checked_at ? stamp(r.checked_at, zone) : "never"}</td>
-              <td className="px-2 py-2 text-xs text-ink-dim">{r.reason}</td>
+              <td className="px-2 py-2 text-xs text-ink-dim">
+                {r.reason}
+                {r.id === "higgsfield" && r.reason.startsWith("out of credit") && (
+                  <span className="mt-1 block">
+                    <Action
+                      label="I topped it up"
+                      done={(message) => { done(message); reload(); }}
+                      run={() => change("POST", "/api/studio/higgsfield/topped-up")}
+                    />
+                  </span>
+                )}
+              </td>
             </tr>
           ))}
         </Table>

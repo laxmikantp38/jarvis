@@ -41,6 +41,8 @@ _ASKS = {
     "repo.run": "Run a command in {target}?",
     "deploy.production": "Put {target} live on production?",
     "marketing.publish": "Post {target} publicly?",
+    "growth.propose_plan": "Approve today's marketing plan?",
+    "growth.suggest_idea": "Approve this growth idea?",
     "marketing.make_video": "Make a video for {target}?",
     "marketing.make_image": "Make an image for {target}?",
     "marketing.reject": "Mark {target} as not good enough?",

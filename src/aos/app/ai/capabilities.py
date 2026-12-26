@@ -78,8 +78,14 @@ FAILED_FOR = timedelta(minutes=10)
 
 class Capabilities:
     def __init__(
-        self, probes: Probes, clock: Callable[[], datetime], cache_file: Path | None = None
+        self,
+        probes: Probes,
+        clock: Callable[[], datetime],
+        cache_file: Path | None = None,
+        extra: Callable[[], list[Row]] = list,
     ) -> None:
+        """`extra` adds rows that need no probe (a paid provider's state, read from a file)."""
+        self._extra = extra
         self._probes = probes
         self._clock = clock
         self._cache_file = cache_file
@@ -93,13 +99,13 @@ class Capabilities:
             due = [part for part in PARTS if self._stale(part)]
         self._probe(due)
         with self._lock:
-            return self._rows()
+            return self._rows() + self._extra()
 
     def check_again(self) -> list[Row]:
         """Every probe again, now."""
         self._probe(list(PARTS))
         with self._lock:
-            return self._rows()
+            return self._rows() + self._extra()
 
     def ai_video_works(self) -> bool:
         """Whether the Cosmos probe last succeeded; looks again when it has gone stale."""

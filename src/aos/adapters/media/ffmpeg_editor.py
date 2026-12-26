@@ -27,9 +27,10 @@ from aos.adapters.media.canvas import (
     open_image,
     paste_round,
     rgb,
+    site_host,
     width_of,
 )
-from aos.adapters.media.compositor import render_card, site_host
+from aos.adapters.media.compositor import render_card
 from aos.adapters.media.ffmpeg_tools import duration, run
 from aos.ports.media import BrandKit, MediaError, Rendered, Speech, VideoBrief
 
@@ -187,7 +188,7 @@ class FfmpegEditor:
             notes.append("voiceover written but no voice provider; the video is silent")
             return None
         try:
-            return self._speech.speak(brief.voiceover, work / "voice.wav")
+            return self._speech.speak(brief.voiceover, work / "voice.wav", brief.voice)
         except MediaError as failure:
             notes.append(f"voiceover failed, the video is silent: {failure}")
             return None

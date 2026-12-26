@@ -39,7 +39,7 @@ from aos.domain.ai.registry import (
     Override,
     Provider,
 )
-from aos.domain.team.members import roster
+from aos.domain.team.members import roster_of
 from aos.entrypoints.api.guard import json_body, local_only, text
 from aos.entrypoints.service.ai_wiring import adapter_builder
 
@@ -159,7 +159,7 @@ def registry_of(runtime: Runtime) -> dict[str, Any]:
                 "usable": bool(ai.ladder(m.key)),
                 "override": held.get(m.key),
             }
-            for m in roster(runtime.settings.agent_name)
+            for m in roster_of(runtime.settings)
         ],
         "shared_lists": [
             {
@@ -206,7 +206,7 @@ def usage_of(runtime: Runtime) -> dict[str, Any]:
     usage = getattr(runtime, "usage", None)
     if usage is None:
         raise HTTPException(503, "The AI registry is not running.")
-    names = {m.key: m.name for m in roster(runtime.settings.agent_name)}
+    names = {m.key: m.name for m in roster_of(runtime.settings)}
     board = usage.board()
     budget = getattr(usage, "budget", None)
     return {

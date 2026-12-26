@@ -17,6 +17,7 @@ from datetime import datetime
 from typing import Protocol
 from uuid import uuid4
 
+from aos.app.execution.approval_context import running_under
 from aos.app.execution.tool_event import tool_ran
 from aos.domain.execution.action import Action, Result
 from aos.domain.execution.approval import ApprovalError, Channel, Outcome, Request
@@ -29,6 +30,9 @@ log = logging.getLogger(__name__)
 
 DIFFERENT_INPUTS = "the approved request was for different inputs; ask again"
 REFUSED_CHANGED = "approval.refused_changed"
+
+Gate = Callable[[Mapping[str, str]], str | None]
+"""inputs -> why this may not even be asked for yet (a post that failed QA), or None."""
 
 
 class Snapshotter(Protocol):
@@ -86,6 +90,8 @@ class Executor:
     `approval.refused_changed`, with details."""
     snapshots: dict[str, Snapshotter] = field(default_factory=dict)
     """tool -> what an approval of it must also pin, beyond the inputs (a post's exact content)."""
+    gates: dict[str, Gate] = field(default_factory=dict)
+    """tool -> what must hold before he is even asked; a refusal goes back to the asker."""
 
     def run(
         self,
@@ -112,7 +118,10 @@ class Executor:
         attempt = _Attempt(tool_name, inputs, started, _fingerprint(tool_name, inputs))
         level = spec.level_for(inputs)
 
-        if not spec.idempotent and attempt.fingerprint in self.actions.completed_fingerprints():
+        # What he picked on the card (IG only) is what would run, so that is what "already done"
+        # is judged on: a post live on Instagram can still go to Facebook, never twice to either.
+        asked = _fingerprint(tool_name, self._picked(inputs, approval_id))
+        if not spec.idempotent and asked in self.actions.completed_fingerprints():
             return self._refused(
                 attempt,
                 level,
@@ -133,14 +142,36 @@ class Executor:
                 self.approvals.save(approval.spend(started))
             except ApprovalError as stale:
                 return self._refused(attempt, level, str(stale))
+        if approval is not None and approval.chosen:  # what he picked wins: IG only is IG only
+            chosen = {**attempt.inputs, **dict(approval.chosen)}
+            asked = _fingerprint(attempt.tool, chosen)
+            attempt = replace(attempt, inputs=chosen, fingerprint=asked)
 
         return self._invoke(attempt)
+
+    def _picked(self, inputs: dict[str, str], approval_id: str | None) -> dict[str, str]:
+        """The inputs with whatever the approval's holder chose on the card laid over them."""
+        given = self.approvals.get(approval_id) if approval_id else None
+        return {**inputs, **dict(given.chosen)} if given is not None and given.chosen else inputs
+
+    def ask(self, tool_name: str, inputs: dict[str, str], target: str) -> Action | Pending:
+        """Ask him, unless the tool's gate says it is not ready; then the asker is told why."""
+        try:
+            return Pending(self.request(tool_name, inputs, target=target))
+        except ApprovalError as refusal:
+            bare = _Attempt(tool_name, inputs, self.now(), _fingerprint(tool_name, inputs))
+            level = self.registry.get(tool_name).level_for(inputs)
+            return self._refused(bare, level, str(refusal))
 
     def request(
         self, tool_name: str, inputs: dict[str, str], target: str, consequences: str = ""
     ) -> Request:
         """Ask, without running. The caller passes the id back to `run` later."""
         spec = self.registry.usable(tool_name)
+        gate = self.gates.get(tool_name)
+        held = gate(inputs) if gate is not None else None
+        if held:
+            raise ApprovalError(held)
         fingerprint, shown = self._pinned(tool_name, inputs)
         pending = Request(
             id=uuid4().hex[:8],
@@ -157,16 +188,27 @@ class Executor:
         self._announce("approval.requested", pending)
         return pending
 
-    def decide(self, request_id: str, *, granted: bool, via: Channel) -> Request:
+    def decide(
+        self,
+        request_id: str,
+        *,
+        granted: bool,
+        via: Channel,
+        chosen: tuple[tuple[str, str], ...] = (),
+    ) -> Request:
         request = self.approvals.get(request_id)
         if request is None:
             msg = f"No approval {request_id} is waiting."
             raise ApprovalError(msg)
         now = self.now()
-        decided = request.grant(now, via) if granted else request.refuse(now, via)
+        decided = request.grant(now, via, chosen) if granted else request.refuse(now, via)
         self.approvals.save(decided)
         self._announce("approval.approved" if granted else "approval.rejected", decided)
         return decided
+
+    def covers(self, request: Request, inputs: dict[str, str]) -> bool:
+        """Whether these inputs are exactly what the request was given for, post and all."""
+        return self._pinned(request.tool, inputs)[0] == request.fingerprint
 
     def _pinned(self, tool_name: str, inputs: dict[str, str]) -> tuple[str, str]:
         """The fingerprint an approval is given for, and the readable snapshot to show with it.
@@ -268,7 +310,8 @@ class Executor:
             )
 
         try:
-            outcome = tool.invoke(attempt.inputs)
+            with running_under(attempt.approval):
+                outcome = tool.invoke(attempt.inputs)
         except Exception as failure:
             # A badly behaved tool must not take the system down with it, and
             # the record has to say what happened rather than nothing at all.

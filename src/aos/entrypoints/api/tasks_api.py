@@ -43,11 +43,25 @@ def _name_of(runtime: Runtime, key: str) -> str:
     return found.name if found else key
 
 
+def _requester(team: Any, job: Job) -> Any:
+    """The member who handed this job over (the job it hangs under), or Kabir for the work he
+    proposed and the owner approved; None when the owner asked himself."""
+    if team is None:
+        return None
+    finder = getattr(team, "requester_of", None)
+    key = finder(job) if job.parent and finder else ("growth" if job.origin == "growth" else "")
+    return team.member(key) if key else None
+
+
 def job_json(runtime: Runtime, job: Job, now: datetime) -> dict[str, Any]:
     """One job as a board card. Progress is steps taken out of the step budget, nothing more."""
     team = getattr(runtime, "team", None)
     who = team.member(job.member) if team else None
-    budget = int(getattr(getattr(team, "wiring", None), "max_steps", 0) or 0)
+    wiring = getattr(team, "wiring", None)
+    budget = int(getattr(wiring, "max_steps", 0) or 0)
+    longer = getattr(wiring, "step_budget_for", None)
+    budget = max(budget, int(longer(job) or 0)) if callable(longer) else budget
+    asked = _requester(team, job)
     return {
         "id": job.id,
         "title": job.title[:140],
@@ -68,12 +82,17 @@ def job_json(runtime: Runtime, job: Job, now: datetime) -> dict[str, Any]:
         "attempt": job.attempt,
         "retry_of": job.retry_of,
         "parent": job.parent,
+        "requested_by": asked.key if asked else "",
+        "requested_by_name": asked.name if asked else "",
         "depends_on": list(job.depends_on),
         "expected_output": job.expected_output[:200],
         "created_at": job.created_at.isoformat(),
         "started_at": job.started_at.isoformat() if job.started_at else "",
         "finished_at": job.finished_at.isoformat() if job.finished_at else "",
         "result": job.result[:RESULT_CARD],
+        "verification": job.verification.value,
+        "verification_note": job.verification_note[:RESULT_CARD],
+        "qa_for": job.qa_for,
     }
 
 

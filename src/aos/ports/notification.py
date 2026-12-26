@@ -45,6 +45,9 @@ class NotificationRequest:
     speaker: str = ""
     """The member key whose voice says it; empty for the chief."""
 
+    approvals: tuple[str, ...] = ()
+    """Approval ids it is about: each gets Approve / Decline buttons where the channel can."""
+
 
 class Notifier(Protocol):
     def submit(self, request: NotificationRequest) -> None:

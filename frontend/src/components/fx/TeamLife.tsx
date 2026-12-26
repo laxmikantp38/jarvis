@@ -3,7 +3,7 @@ import type { RefObject } from "react";
 import { onFrame } from "../../lib/motion";
 import { easeTo, nextWorkPhase, phaseMs } from "../../lib/stateMap";
 import type { Phase } from "../../lib/stateMap";
-import { H, W, box } from "../../pages/office/geometry";
+import { H, W } from "../../pages/office/geometry";
 
 /**
  * One person's own speed. The target (fast while their own job runs, calm otherwise) is eased over about
@@ -96,7 +96,7 @@ export function useStage(away: boolean): Stage {
   return stage;
 }
 
-/** What shows for a stage: the cabin figure, the empty-chair patch, the seated figure, the light trail. */
+/** What shows for a stage: at the desk, the cabin dimmed while away (`patch`), the seated card, the light trail. */
 export function showFor(stage: Stage): { figure: boolean; patch: boolean; seated: boolean; trail: "" | "out" | "back" } {
   return {
     figure: stage === "desk" || stage === "arrive",
@@ -136,10 +136,10 @@ export function Trail({ from, to, reverse }: { from: [number, number]; to: [numb
           data-fx="trail"
           className="pointer-events-none absolute rounded-full"
           style={{
-            width: `${(10 - i * 1.6) / W * 100}cqw`,
-            height: `${(10 - i * 1.6) / W * 100}cqw`,
-            marginLeft: `${-(5 - i * 0.8) / W * 100}cqw`,
-            marginTop: `${-(5 - i * 0.8) / W * 100}cqw`,
+            width: `${(15 - i * 2.4) / W * 100}cqw`,
+            height: `${(15 - i * 2.4) / W * 100}cqw`,
+            marginLeft: `${-(7.5 - i * 1.2) / W * 100}cqw`,
+            marginTop: `${-(7.5 - i * 1.2) / W * 100}cqw`,
             opacity: 0,
             background: "radial-gradient(circle, #eaffff 0%, #6fe0ff 45%, rgba(0,160,255,0) 75%)",
             boxShadow: "0 0 10px 3px rgba(80,210,255,0.8)",
@@ -147,17 +147,6 @@ export function Trail({ from, to, reverse }: { from: [number, number]; to: [numb
         />
       ))}
     </>
-  );
-}
-
-/** Three thinking dots above the head. */
-export function Dots({ at }: { at: [number, number] }) {
-  return (
-    <div aria-hidden data-fx="thinking" className="pointer-events-none absolute flex gap-[0.45%]" style={{ ...box(at[0] - 9, at[1] - 5, 18, 6) }}>
-      {[0, 1, 2].map((i) => (
-        <span key={i} className="fx-dot block rounded-full bg-[#9ff0ff]" style={{ width: `${(3.2 / 18) * 100}%`, aspectRatio: "1", animationDelay: `${i * 0.18}s`, boxShadow: "0 0 5px #6fe0ff" }} />
-      ))}
-    </div>
   );
 }
 

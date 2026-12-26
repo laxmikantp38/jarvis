@@ -47,7 +47,7 @@ BUSINESS_MEMBERS = ("engineer", "qa", "manager", "producer")
 
 def test_mona_sits_right_after_the_chief_as_personal_assistant() -> None:
     assert [m.key for m in TEAM][:2] == [CHIEF, ASSISTANT]
-    assert len(TEAM) == 6
+    assert len(TEAM) == 7
     assert (MONA.name, MONA.title) == ("Mona", "Personal Assistant")
     assert MONA.workspaces == (HOME,) and MONA.division is Division.PERSONAL
 

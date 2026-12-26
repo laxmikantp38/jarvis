@@ -17,6 +17,7 @@ from aos.entrypoints.api.alarms_api import register_alarms_api
 from aos.entrypoints.api.approvals_api import register_approvals
 from aos.entrypoints.api.automations_api import register_automations_api
 from aos.entrypoints.api.budget_api import register_budget_api
+from aos.entrypoints.api.chiku_api import register_chiku_api
 from aos.entrypoints.api.calendar_api import register_calendar_api
 from aos.entrypoints.api.command_api import register_command_api
 from aos.entrypoints.api.conversation_live import register_conversation_live
@@ -33,16 +34,21 @@ from aos.entrypoints.api.notifications_api import register_notifications_api
 from aos.entrypoints.api.overview_pages import register_interface, register_overview
 from aos.entrypoints.api.project_pages import register_project_pages
 from aos.entrypoints.api.pwa_api import register_pwa
+from aos.entrypoints.api.growth_api import register_growth_api
 from aos.entrypoints.api.reports_api import register_reports_api
 from aos.entrypoints.api.settings_api import register_settings_api
 from aos.entrypoints.api.social_api import register_social_api
+from aos.entrypoints.api.social_insight_api import register_social_insight_api
+from aos.entrypoints.api.social_review_api import register_social_review_api
 from aos.entrypoints.api.studio_api import register_studio_api
 from aos.entrypoints.api.system_api import register_system_api
 from aos.entrypoints.api.tasks_api import register_tasks_api
 from aos.entrypoints.api.team_api import register_team_api
 from aos.entrypoints.api.today_api import register_today_api
 from aos.entrypoints.api.voice_live_api import register_voice_live_api
+from aos.entrypoints.api.workforce_api import register_workforce_api
 from aos.entrypoints.api.workspace_api import register_workspace_api
+from aos.entrypoints.api.youtube_oauth_api import register_youtube_oauth_api
 
 if TYPE_CHECKING:
     from aos.entrypoints.service.wiring import Runtime
@@ -63,12 +69,17 @@ def create_app(runtime: Runtime) -> FastAPI:
     register_media_api(app, runtime)
     register_workspace_api(app, runtime)
     register_social_api(app, runtime)
+    register_social_review_api(app, runtime)
+    register_social_insight_api(app, runtime)
+    register_chiku_api(app, runtime)
+    register_youtube_oauth_api(app, runtime)
     register_creator_api(app, runtime)
     register_calendar_api(app, runtime)
     register_tasks_api(app, runtime)
     register_command_api(app, runtime)
     register_conversation_live(app, runtime)
     register_today_api(app, runtime)
+    register_workforce_api(app, runtime)  # before /api/team/{key}/{verb}
     register_team_api(app, runtime)
     register_meeting_api(app, runtime)
     register_notifications_api(app, runtime)
@@ -76,6 +87,7 @@ def create_app(runtime: Runtime) -> FastAPI:
     register_alarms_api(app, runtime)
     register_automations_api(app, runtime)
     register_reports_api(app, runtime)
+    register_growth_api(app, runtime)
     register_feedback_api(app, runtime)
     register_activity_api(app, runtime)
     register_eval_api(app, runtime)

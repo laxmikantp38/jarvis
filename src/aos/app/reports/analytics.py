@@ -67,7 +67,7 @@ def report(  # noqa: PLR0913 - the lists a report is built from, all keyword-onl
     """One chosen range (7, 30 or 90 days) for one workspace, or for all of them."""
     start = window_start(now, zone, days)
     mine = [j for j in jobs if _in_project(j, project)]
-    done = [j for j in mine if j.status is JobStatus.COMPLETED and _finished_between(j, start, now)]
+    done = [j for j in mine if j.status.succeeded and _finished_between(j, start, now)]
     failed = [j for j in mine if j.status is JobStatus.FAILED and _finished_between(j, start, now)]
     qa_ok = sum(1 for j in done if j.member == QA_MEMBER)
     qa_bad = sum(1 for j in failed if j.member == QA_MEMBER)
@@ -122,9 +122,7 @@ def _previous(  # noqa: PLR0913 - the same lists, for the window just before the
 ) -> dict[str, Any]:
     """The headline figures for the equal-length window just before this one (the change chips)."""
     end = start - timedelta(microseconds=1)
-    done = [
-        j for j in mine if j.status is JobStatus.COMPLETED and _finished_between(j, before, end)
-    ]
+    done = [j for j in mine if j.status.succeeded and _finished_between(j, before, end)]
     failed = [j for j in mine if j.status is JobStatus.FAILED and _finished_between(j, before, end)]
     qa_ok = sum(1 for j in done if j.member == QA_MEMBER)
     qa_bad = sum(1 for j in failed if j.member == QA_MEMBER)

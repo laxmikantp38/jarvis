@@ -16,7 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
 from aos.domain.ai.budget import BudgetError, Scope
-from aos.domain.team.members import roster
+from aos.domain.team.members import roster_of
 from aos.entrypoints.api.guard import json_body, local_only, text
 
 if TYPE_CHECKING:
@@ -46,7 +46,7 @@ def _choices(runtime: Runtime) -> dict[str, list[dict[str, str]]]:
             if m.chats
         ],
         Scope.MEMBER.value: [
-            {"key": m.key, "name": m.name} for m in roster(runtime.settings.agent_name)
+            {"key": m.key, "name": m.name} for m in roster_of(runtime.settings)
         ],
         Scope.WORKSPACE.value: [
             {"key": p.key, "name": p.name}

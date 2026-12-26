@@ -70,25 +70,66 @@ $env:AOS_ENVIRONMENT = "live"; .venv\Scripts\python.exe -m aos.entrypoints.cli s
 ## Windows startup
 
 **The service.** `python run.py --install-autostart` writes
-`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\PersonalAgentOS.vbs`. At every login it runs, hidden:
+`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\PersonalAgentOS.vbs` (the text comes from
+`src/aos/desktop/keeper.py`; run the command again after an update to rewrite it). At every login it runs, hidden:
 
 ```
+flag = <repo>\data\live\state\quit-requested
+if flag exists:  older than this boot -> delete it;  else -> stop here (he quit in this session)
 Do
   run  "<repo>\.venv\Scripts\python.exe" "<repo>\run.py" --env live   (wait for it to exit)
+  if flag exists or the exit code was 2 -> stop looping
   wait 30 seconds
+  if flag exists -> stop looping
 Loop
 ```
 
-So the service restarts about 30 seconds after it exits or crashes. It runs inside the owner's desktop
-session, which screenshots, desktop control, notifications and the microphone need. No administrator
-rights or stored password are needed. A second copy cannot pile up: the single-instance lock
-(`data/live/instance.lock`) makes it exit at once (exit code 2). Scheduled items only fire while the PC is
-on and the owner is logged in; after a gap the service reports what it missed.
+So the service restarts about 30 seconds after it exits or crashes, unless it was quit. It runs inside the
+owner's desktop session, which screenshots, desktop control, notifications and the microphone need. No
+administrator rights or stored password are needed. A second copy cannot pile up: the single-instance lock
+(`data/live/instance.lock`) makes it exit at once with code 2, and a loop whose run ends with code 2 stops,
+because the copy that holds the lock has its own loop. Scheduled items only fire while the PC is on and the
+owner is logged in; after a gap the service reports what it missed.
 
 **The desktop app.** `python run.py app --install` adds shortcuts named after the assistant in the Startup
 folder, on the Desktop and in the Start menu, so the window opens at login. It also removes the old
 browser-window opener and the old separate voice app shortcuts. It refuses to install when pywebview is
 missing. The window is a separate light process: closing it leaves the service running.
+
+## Quit and start again
+
+**Quit.** Owner menu (top right, the owner's name) > **Quit <name>**, then confirm "Stop <name> completely?
+Voice, team work, Telegram and reminders stop until you open <name> again." By voice: "shut down", "quit"
+or "band karo completely"; the voice asks once "Shut down everything, sir?" and quits only after a yes in
+the next turn ("Shutting down, sir."). Not on a Telegram call, and not from Telegram at all (see
+[known-issues.md](known-issues.md)).
+
+Both call `POST /api/system/quit` with `{"confirm": true}` (loopback and same-origin only, like every
+change). The service then:
+
+1. writes `data/live/state/quit-requested` (time and source), logs a `system.quit_requested` event, and
+   answers 200;
+2. 1.5 s later stops the way Ctrl-C does: the voice engine and mic close, the scheduler loop stops, the
+   "stopped" notice goes out, Telegram polling stops, the team shuts down, the lock is released and the
+   process exits (forced after 60 s if a thread hangs);
+3. the startup loop sees the flag when the run ends and stops instead of restarting.
+
+The app window closes too: the page calls `window.pywebview.api.quit()`, and a window that sees the flag
+appear (a voice quit) closes itself.
+
+**Start again.** Open the app: the desktop icon, the Start-menu entry, or the next login (the app's Startup
+shortcut). The app deletes the flag first. If the service does not answer and no startup loop or service
+process is running, it starts the installed `PersonalAgentOS.vbs` under `wscript` (hidden `run.py --env
+live` plus the restart loop, exactly as at login; without that script it starts `run.py --env <env>` alone,
+hidden). It does this at once after a quit, and otherwise every 20 seconds while the window still shows
+"Starting…", so at login it does not race the Startup script. The window then opens as usual: "Starting…"
+until the service answers (setup can take minutes after an update). A quit means "off until the next login or
+an app launch": at login the Startup script deletes a flag older than the current boot. With Windows Fast
+Startup a shutdown is not a full boot, so the script may keep a flag from before the shutdown; the app's own
+Startup shortcut clears it and starts the service within about 20 seconds.
+
+A service started any other way (for example `python run.py --env live` in a terminal) deletes a leftover
+flag when it starts.
 
 ## Restart procedure
 
@@ -122,7 +163,7 @@ Get-CimInstance Win32_Process -Filter "Name='wscript.exe'" |
 ```
 
 Start it again with `wscript "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\PersonalAgentOS.vbs"`,
-or sign out and in.
+or sign out and in, or open the app. Quit (above) does the same stop cleanly, without killing processes.
 
 In a console (`python run.py --env live` in a terminal), Ctrl-C, closing the window, logoff and shutdown all
 stop cleanly.

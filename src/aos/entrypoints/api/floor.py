@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -17,9 +18,10 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from aos.app.marketing.destinations import as_owner
 from aos.app.system.power import OFF_LINE
+from aos.app.team.conversation import TEAM
 from aos.app.team.team import TeamError
 from aos.domain.execution.action import Action, Result
-from aos.domain.execution.approval import Channel
+from aos.domain.execution.approval import ApprovalError, Channel
 from aos.domain.marketing.asset import AssetStatus
 from aos.domain.team.chat_brief import brief_of
 from aos.entrypoints.api.guard import local_host, local_only, same_origin
@@ -70,14 +72,22 @@ def register_floor(app: FastAPI, runtime: Runtime) -> None:  # noqa: PLR0915 - o
     def stored_conversation(
         member: str = "chief", before: int | None = None, limit: int = 50
     ) -> JSONResponse:
-        """The stored thread, oldest first; `before` walks back past it, archived messages too."""
-        who = _team(runtime).member(member)
-        conversation = _team(runtime).wiring.conversation
-        if who is None:
+        """The stored thread, oldest first; `before` walks back past it, archived messages too.
+
+        `team` is every member's thread as one chat, each message with whose thread it is in.
+        """
+        team = _team(runtime)
+        who = team.member(member)
+        conversation = team.wiring.conversation
+        if who is None and member != TEAM:
             raise HTTPException(404, "no such member")
         if conversation is None:
             raise HTTPException(503, "the conversation is not stored")
-        found, more, cursor = conversation.history(who.key, before, limit)
+        if who is None:
+            keys = [m.key for m in team.members]
+            found, more, cursor = conversation.team_history(keys, before, limit)
+        else:
+            found, more, cursor = conversation.history(who.key, before, limit)
         tz = runtime.zone
         return JSONResponse(
             {
@@ -86,7 +96,8 @@ def register_floor(app: FastAPI, runtime: Runtime) -> None:  # noqa: PLR0915 - o
                         "id": m.id,
                         "at": m.at.astimezone(tz).strftime("%H:%M"),
                         "day": m.at.astimezone(tz).strftime("%d %b"),
-                        "speaker": "you" if m.speaker == "owner" else who.key,
+                        "speaker": "you" if m.speaker == "owner" else m.member,
+                        "member": m.member,
                         "text": m.text,
                         "job": m.job_id,
                         "channel": m.channel,
@@ -166,7 +177,10 @@ def register_floor(app: FastAPI, runtime: Runtime) -> None:  # noqa: PLR0915 - o
 
     @app.post("/api/assets/{asset_id}/{verb}", dependencies=guarded)
     def asset_action(asset_id: str, verb: str) -> JSONResponse:
-        return JSONResponse(_asset_action(runtime, asset_id, verb))
+        try:
+            return JSONResponse(_asset_action(runtime, asset_id, verb))
+        except ApprovalError as refusal:  # a QA failure or gate refusal: say why, not a 500
+            return JSONResponse({"ok": False, "message": str(refusal)}, status_code=422)
 
     @app.get("/media/{path:path}")
     def media(path: str) -> FileResponse:
@@ -210,18 +224,31 @@ def _asset_action(runtime: Runtime, asset_id: str, verb: str) -> dict[str, Any]:
     if verb != "publish":
         raise HTTPException(404)
     found = runtime.studio.assets.get(asset_id)
-    if found is not None and found.status in (AssetStatus.PARTIAL, AssetStatus.PUBLISHED):
+    if found is not None and found.status is AssetStatus.PUBLISHED:
         where = ", ".join(found.published) or "a platform"
         return {
             "ok": False,
             "message": f"Already live on {where}; publishing again would post twice.",
         }
+    # Partial: publishing again sends it only where it is missing; a platform it is already
+    # live on answers "already published" from the idempotency key and is never sent twice.
     executor = runtime.executor
     inputs = {"asset_id": asset_id}
+    connected = runtime.studio.platforms_for(found.brand) if found is not None else []
+    live = found.published if found is not None else {}
+    youtube = found is not None and "youtube" in connected and "youtube" not in live
+    if youtube:  # YouTube needs his tap on Telegram: the others go now, YouTube gets a card
+        now = [p for p in connected if p != "youtube" and p not in live]
+        if not now:
+            return {"ok": True, "message": _youtube_card(runtime, asset_id)}
+        inputs["platforms"] = ",".join(now)
     spec = executor.registry.get("marketing.publish")
     approval_id = None
     if spec.level.needs_approval:
-        request = executor.request("marketing.publish", inputs, target=asset_id)
+        try:
+            request = executor.request("marketing.publish", inputs, target=asset_id)
+        except ApprovalError as held:  # e.g. the post did not pass its check
+            return {"ok": False, "message": f"Not published: {held}"}
         executor.decide(request.id, granted=True, via=Channel.LOCAL_UI)
         approval_id = request.id
     with as_owner():  # his own click: still through the guard, never a free pass
@@ -229,4 +256,22 @@ def _asset_action(runtime: Runtime, asset_id: str, verb: str) -> dict[str, Any]:
             "marketing.publish", inputs, target=asset_id, approval_id=approval_id
         )
     done = isinstance(outcome, Action) and outcome.result is Result.SUCCEEDED
-    return {"ok": done, "message": outcome.describe()}
+    message = outcome.describe()
+    if youtube:
+        message += " " + _youtube_card(runtime, asset_id)
+    return {"ok": done, "message": message}
+
+
+def _youtube_card(runtime: Runtime, asset_id: str) -> str:
+    """Ask for YouTube on Telegram: the request goes out as a card with Approve YouTube."""
+    try:
+        runtime.executor.request(
+            "marketing.publish", {"asset_id": asset_id, "platforms": "youtube"}, target=asset_id
+        )
+    except ApprovalError as held:
+        return f"YouTube was not asked for: {held}"
+    asset = runtime.studio.assets.get(asset_id)
+    if asset is not None and "youtube" in asset.errors:  # asked now: no longer a failure
+        errors = {k: v for k, v in asset.errors.items() if k != "youtube"}
+        runtime.studio.assets.save(replace(asset, errors=errors))
+    return "YouTube: the approval card is on Telegram; it uploads when you tap Approve there."

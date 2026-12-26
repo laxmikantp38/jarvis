@@ -1,0 +1,16 @@
+{
+ "ok": true,
+ "generated_at": "2026-12-14T08:00:00+05:30",
+ "period": null,
+ "source": "ghumr-db",
+ "data": {
+  "freshness_windows": {"api_hours": 48, "feed_days": 7},
+  "products": [{"status": "DRAFT", "n": 2}, {"status": "PUBLISHED", "n": 10}],
+  "published": {"total": 10, "on_sale": 6, "sellable_min": 3, "sellable_max": 4},
+  "variants": {"total": 30, "on_sale": 14, "sellable_min": 6, "sellable_max": 8, "without_supplier": 0},
+  "mappings": {"total": 30, "verified_48h": 6, "verified_7d": 8, "older": 22, "never": 0}
+ },
+ "warnings": [
+  "sellable_min treats every supplier as an API supplier (48 hours), sellable_max as a CSV supplier (7 days); the shop's real number is between them."
+ ]
+}

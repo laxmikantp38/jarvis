@@ -19,7 +19,12 @@ import threading
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import (
+    BotCommand,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Update,
+)
 from telegram.error import TelegramError
 from telegram.ext import (
     Application,
@@ -50,6 +55,8 @@ MAX_VOICE_BYTES = 12 * 1024 * 1024
 MAX_UPLOAD_BYTES = 49 * 1024 * 1024
 PHOTO_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
 VIDEO_SUFFIXES = {".mp4", ".mov"}
+Rows = tuple[tuple[tuple[str, str], ...], ...]
+"""Button rows of (label, the words a tap sends)."""
 
 Transcribe = Callable[[Path], str]
 VoiceNote = Callable[[str], Path]
@@ -57,16 +64,19 @@ VoiceNote = Callable[[str], Path]
 
 
 class TelegramChannel:
-    def __init__(
+    def __init__(  # noqa: PLR0913, PLR0917 - the bot, then optional helpers
         self,
         token: str,
         chat_id: str,
         transcribe: Transcribe | None = None,
         voice_note: VoiceNote | None = None,
         inbox: Path | None = None,
+        owner_id: str = "",
     ) -> None:
         self._token = token
         self._chat_id = chat_id
+        self._owner_id = owner_id or chat_id
+        """His own Telegram user id; in a private chat it is the chat id."""
         self._transcribe = transcribe
         self._voice_note = voice_note
         self._inbox = inbox or Path.home() / ".aos-voice"
@@ -137,7 +147,8 @@ class TelegramChannel:
         application = ApplicationBuilder().token(self._token).build()
         # Only his chat. The bot can run commands on this machine, so a
         # stranger who finds it must get silence, not a refusal to probe.
-        mine = filters.Chat(chat_id=int(self._chat_id))
+        # And only him in it: the sender must be his own user id, never a bot.
+        mine = filters.Chat(chat_id=int(self._chat_id)) & filters.User(user_id=int(self._owner_id))
         # Commands too: the intake reads a leading slash, so none is dropped here.
         application.add_handler(MessageHandler(mine & filters.TEXT, self._on_update))
         application.add_handler(
@@ -176,6 +187,8 @@ class TelegramChannel:
         message = update.message
         if message is None or message.text is None or self._handler is None:
             return
+        if self._stranger(message):
+            return
         text = addressed_text(message.text, self._username)
         if text is None:
             return  # a command aimed at some other bot
@@ -196,7 +209,7 @@ class TelegramChannel:
         if message is None or self._handler is None:
             return
         voice = message.voice or message.audio
-        if voice is None:
+        if voice is None or self._stranger(message):
             return
         if self._transcribe is None:
             await message.reply_text("I cannot hear voice notes until a speech key is set up.")
@@ -238,6 +251,9 @@ class TelegramChannel:
             return
         if query.message is None or str(query.message.chat.id) != self._chat_id:
             return
+        if not self.from_owner(query.from_user):  # another person's tap in the chat
+            await query.answer("Only the owner can answer this.")
+            return
         await query.answer()
         inbound = InboundMessage(
             channel=NAME,
@@ -248,7 +264,25 @@ class TelegramChannel:
         )
         await asyncio.get_running_loop().run_in_executor(None, self._handler, inbound)
 
+    def from_owner(self, user: Any) -> bool:
+        """His own account: the owner's user id, and never a bot (nor this bot's own echo)."""
+        if user is None or getattr(user, "is_bot", False):
+            return False
+        return str(getattr(user, "id", "")) == self._owner_id
+
+    def _stranger(self, message: Any) -> bool:
+        """Sent by someone else, or by a bot. The polling filter already holds the chat to his
+        user id; this is the second check, on the message itself."""
+        sender = getattr(message, "from_user", None)
+        return sender is not None and not self.from_owner(sender)
+
     # --- outbound --------------------------------------------------------
+
+    def send_card(self, text: str, media: tuple[Path, ...], rows: Rows) -> DeliveryResult:
+        """A post's approval card: the media, the card as its caption, and the buttons."""
+        from aos.adapters.channel.telegram_cards import Cards  # noqa: PLC0415 - one-way import
+
+        return Cards(self).send(text, media, rows)
 
     def send(self, message: OutboundMessage) -> DeliveryResult:
         application = self._application
@@ -313,7 +347,7 @@ class TelegramChannel:
         return asyncio.run_coroutine_threadsafe(coroutine, self._loop).result(SEND_TIMEOUT)
 
     def send_file(self, path: Path, caption: str = "") -> DeliveryResult:
-        """A render or a screenshot, so he can judge it on the phone."""
+        """A render or a screenshot, so he can judge it on the phone; `detail` is its message id."""
         application = self._application
         if self._loop is None or application is None:
             return DeliveryResult(NAME, delivered=False, detail="not started")
@@ -329,11 +363,11 @@ class TelegramChannel:
                     call = bot.send_video(self._chat_id, handle, caption=caption[:1000])
                 else:
                     call = bot.send_document(self._chat_id, handle, caption=caption[:1000])
-                asyncio.run_coroutine_threadsafe(call, self._loop).result(UPLOAD_TIMEOUT)
+                sent = asyncio.run_coroutine_threadsafe(call, self._loop).result(UPLOAD_TIMEOUT)
         except (TelegramError, TimeoutError, RuntimeError, OSError) as exc:
             log.warning("telegram upload failed: %s", exc)
             return DeliveryResult(NAME, delivered=False, detail=str(exc))
-        return DeliveryResult(NAME, delivered=True)
+        return DeliveryResult(NAME, delivered=True, detail=str(getattr(sent, "message_id", "")))
 
 
 def addressed_text(text: str, username: str) -> str | None:
@@ -367,11 +401,13 @@ def _buttons(approvals: tuple[str, ...], feedback: str = "") -> InlineKeyboardMa
             ]
         )
     rows: list[list[InlineKeyboardButton]] = []
+    several = len(ids) > 1  # the id on the button only when one message asks about several
     for i in ids[:4]:
+        mark = f" {i}" if several else ""
         rows.append(
             [
-                InlineKeyboardButton(f"Approve {i}", callback_data=f"approve {i}"),
-                InlineKeyboardButton("Reject", callback_data=f"deny {i}"),
+                InlineKeyboardButton(f"✅ Approve{mark}", callback_data=f"approve {i}"),
+                InlineKeyboardButton(f"❌ Decline{mark}", callback_data=f"deny {i}"),
             ]
         )
         rows.append([InlineKeyboardButton("Request changes", callback_data=f"changes {i}")])

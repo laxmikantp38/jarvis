@@ -370,26 +370,16 @@ def install_autostart() -> int:
 
     The Startup folder needs no administrator and no stored password, and it
     runs inside the interactive session - which is what lets screenshots and
-    on-screen notifications work. The loop restarts the service if it dies;
-    the single-instance lock makes a second copy exit at once, so the loop
-    cannot pile copies up.
+    on-screen notifications work. The script (aos.desktop.keeper) restarts the
+    service if it dies, and stops restarting it after a quit.
     """
     if os.name != "nt":
         fail("Autostart is Windows-only for now.")
-    quote = chr(34) * 2
-    command = f"{quote}{venv_python()}{quote} {quote}{ROOT / 'run.py'}{quote} --env live"
-    script = "\r\n".join(
-        [
-            'Set shell = CreateObject("WScript.Shell")',
-            f'shell.CurrentDirectory = "{ROOT}"',
-            "Do",
-            f'  shell.Run "{command}", 0, True',
-            "  WScript.Sleep 30000",
-            "Loop",
-        ]
-    )
+    sys.path.insert(0, str(ROOT / "src"))  # the generator is standard library only
+    from aos.desktop.keeper import keeper_script
+
     _startup_folder().mkdir(parents=True, exist_ok=True)
-    _launcher().write_text(script + "\r\n", encoding="utf-8")
+    _launcher().write_text(keeper_script(venv_python(), ROOT), encoding="utf-8", newline="")
     say(f"installed: {_launcher()}")
     say("it starts hidden at every login. Logs are in logs/live.")
     say("for the app window, also run: python run.py app --install")
@@ -435,7 +425,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--remove-autostart", action="store_true", help="stop starting at login")
     parser.add_argument(
-        "operator_command", nargs=argparse.REMAINDER, help="eval|say|telegram-login|app"
+        "operator_command", nargs=argparse.REMAINDER, help="eval|say|telegram-login|growth-report|app"
     )
     return parser
 
@@ -490,7 +480,7 @@ def main() -> int:
     for flag, command in flags.items():
         if getattr(args, flag):
             return start(environment, CLI, [command])
-    if args.operator_command[:1] in (["eval"], ["say"], ["telegram-login"]):
+    if args.operator_command[:1] in (["eval"], ["say"], ["telegram-login"], ["growth-report"]):
         return start(environment, CLI, args.operator_command)
     return start(environment, SERVICE, [])
 

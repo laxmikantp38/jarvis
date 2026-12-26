@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { CommandBar } from "../components/CommandBar";
 import { HandsFree } from "../components/HandsFree";
+import { OwnerMenu } from "../components/OwnerMenu";
 import { PowerSwitch } from "../components/PowerSwitch";
 import { ScreenGlow } from "../components/ScreenGlow";
 import { StatusPill } from "../components/StatusPill";
@@ -48,7 +49,7 @@ function Mark({ size = 44 }: { size?: number }) {
 
 /** Sidebar order from designs 07 and 08; "Workspaces" is a group between Virtual Office and Projects. */
 const NAV_BEFORE = ["", "office"];
-const NAV_AFTER = ["projects", "team", "tasks", "social", "creator", "content", "calendar", "dev", "reports", "activity", "ai", "alarms", "automations", "notifications", "settings"];
+const NAV_AFTER = ["projects", "team", "tasks", "social", "chiku", "creator", "content", "calendar", "dev", "reports", "activity", "ai", "alarms", "automations", "notifications", "settings"];
 /** The workspace tile colours of design 07. */
 const TILE: Record<string, string> = { ghumr: "#E8445A", bazaar: "#F58A1F", railzy: "#19B5C8", etu: "#8A5CF6" };
 const NAV_LABEL: Record<string, string> = { office: "Virtual Office (3D)", team: "AI Team" };
@@ -199,34 +200,6 @@ function Bell({ badge }: { badge: number }) {
   );
 }
 
-/** The owner's picture from the design; initials if it cannot load. */
-function OwnerPhoto({ owner }: { owner: string }) {
-  const [broken, setBroken] = useState(false);
-  if (!broken) {
-    return <img src="/assets/studio/design/owner.webp" alt="" onError={() => setBroken(true)} className="h-11 w-11 rounded-full object-cover ring-2 ring-white/80" />;
-  }
-  return (
-    <span className="grid h-11 w-11 place-items-center rounded-full font-display text-sm font-bold text-white" style={{ background: "radial-gradient(circle at 30% 25%, #00BFFF, #895CFF 80%)", boxShadow: "0 0 0 2px #00BFFF88, 0 0 14px #00BFFF55" }}>
-      {owner.slice(0, 1).toUpperCase()}
-    </span>
-  );
-}
-
-function Owner() {
-  const { overview } = useLive();
-  const owner = overview?.owner ?? "Owner";
-  return (
-    <div className="hidden items-center gap-3 rounded-2xl border border-cyan/30 bg-[#0b1a2e]/80 py-1.5 pl-2 pr-3 shadow-[0_0_14px_rgba(0,191,255,0.15)] md:flex">
-      <OwnerPhoto owner={owner} />
-      <span className="leading-tight">
-        <span className="block text-sm font-semibold">{owner}</span>
-        <span className="block text-xs text-ink-dim">Owner</span>
-      </span>
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="text-ink-dim" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
-    </div>
-  );
-}
-
 function greetingWord(hour: number): string {
   if (hour < 12) return "Good Morning";
   if (hour < 17) return "Good Afternoon";
@@ -337,7 +310,7 @@ function TopBar({
         <HandsFree />
         <MachineMeter />
         <Bell badge={badge} />
-        <Owner />
+        <OwnerMenu />
       </div>
     </header>
   );

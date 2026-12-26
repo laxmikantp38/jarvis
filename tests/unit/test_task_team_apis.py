@@ -331,7 +331,7 @@ def test_every_employee_has_a_card_with_counts_and_todays_spend(world) -> None: 
         stuff(jobs, f"q{n}", "ghumr", status, finished_at=utc_now())
     body = web.get("/api/team").json()
     cards = {m["key"]: m for m in body["members"]}
-    assert list(cards) == ["chief", "assistant", "engineer", "qa", "manager", "producer"]
+    assert list(cards) == ["chief", "assistant", "engineer", "qa", "manager", "producer", "growth"]
     dev = cards["engineer"]
     assert (dev["done"], dev["failed"], dev["success_rate"]) == (2, 1, 67)
     qa = cards["qa"]

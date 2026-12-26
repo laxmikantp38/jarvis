@@ -231,6 +231,12 @@ def load_logo(path: Path | None, max_size: tuple[int, int]) -> Image.Image | Non
     return logo.resize(target, Image.Resampling.LANCZOS) if scale < 1 else logo
 
 
+def site_host(site: str) -> str:
+    """'https://www.ghumr.in/' -> 'ghumr.in': the address as a shopper would type it."""
+    host = urllib.parse.urlparse(site if "//" in site else f"//{site}").netloc or site
+    return host.removeprefix("www.")
+
+
 def fetch(source: str, cache: Path) -> Path:
     """A local copy of an image: a path as given, a URL downloaded once and kept."""
     parsed = urllib.parse.urlparse(source)

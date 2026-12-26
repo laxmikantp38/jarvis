@@ -12,10 +12,13 @@ def team_status(team: Team | None) -> str:
     if team is None:
         return "The team is not running."
     lines = []
+    shown = getattr(team, "states", None)
+    states = shown() if callable(shown) else {}
     for member in team.members:
         now = team.presence.presence(member.key)
         doing = f" - {now.doing[:60]}" if now.doing else ""
-        lines.append(f"{member.name} ({member.title}): {now.state.value}{doing}")
+        state = states.get(member.key, now.state)
+        lines.append(f"{member.name} ({member.title}): {state.value}{doing}")
     return "\n".join(lines)
 
 

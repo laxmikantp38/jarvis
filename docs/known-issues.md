@@ -15,6 +15,7 @@ were written are left out.
 | WhatsApp channel | WhatsApp Business API verification, a second number and approved templates (backlog). | Not built. |
 | Owner decisions on ON/OFF | Skip held scheduler firings on ON, or catch them up (current)? Hold team job results and approval asks while OFF? Persist held messages? | See [permissions.md](permissions.md#onoff-switch). |
 | Telegram bot | The account-messaging spec keeps the bot as the fallback, because the PRD requires it. Removing it needs the owner's confirmation. | Both stay. |
+| No remote quit (by design, 2026-12-08) | Quit stops the service, and Telegram runs inside the service, so nothing could start it again from the phone. | Quit only from the PC: the app's owner menu or the voice there. Telegram has no quit command, and the voice on a Telegram call refuses and points to the app. After a quit the PC is off until the app is opened or the next login ([deployment.md](deployment.md#quit-and-start-again)). |
 
 ## Work in progress (specs not closed)
 

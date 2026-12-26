@@ -8,18 +8,14 @@ import { RANGES, change, compact, money, rangeOf, reportUrl } from "../lib/repor
 import type { ReportDoc } from "../lib/reports";
 import { OfficeBackdrop } from "../components/OfficeBackdrop";
 import { ICON, Svg } from "./command/parts";
-import { Goals } from "./reports/Goals";
-import { Decisions, Experiments, Review } from "./reports/Judgement";
-import { Money } from "./reports/Money";
+import { Review } from "./reports/Judgement";
+import { Growth } from "./reports/Growth";
 import { TopPerformers, TrendChart, WorkspaceDonut } from "./reports/Charts";
 
 const TABS = [
   ["overview", "Overview"],
-  ["goals", "Goals"],
-  ["money", "Money"],
-  ["decisions", "Decisions"],
-  ["experiments", "Experiments"],
   ["review", "Weekly review"],
+  ["growth", "Growth"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -113,7 +109,7 @@ function Overview({ days, project }: { days: number; project: string }) {
   );
 }
 
-/** Reports & Analytics: the range and workspace for the numbers, and the old money and judgement pages as tabs. */
+/** Reports & Analytics: the range and workspace for the numbers, and the weekly review as a tab. */
 export function Reports() {
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab");
@@ -157,14 +153,13 @@ export function Reports() {
       <p className="text-sm text-ink-dim">
         {tab === "overview"
           ? `Work, quality and cost for ${projectName ?? "all workspaces"}, from real jobs and model calls.`
-          : "Goals, money, decisions and experiments, from your own records."}
+          : tab === "growth"
+            ? "The growth officer's read of ghumr.in: real numbers, what they cannot say, and what he recommends."
+            : "What the past week showed, and three things for next week."}
       </p>
       {tab === "overview" && <Overview days={days} project={project} />}
-      {tab === "goals" && <Goals />}
-      {tab === "money" && <Money />}
-      {tab === "decisions" && <Decisions />}
-      {tab === "experiments" && <Experiments />}
       {tab === "review" && <Review />}
+      {tab === "growth" && <Growth />}
     </div>
     </>
   );

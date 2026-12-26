@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from aos.adapters.media.nvidia_cosmos import CosmosVideo
 from aos.adapters.media.nvidia_probes import NvidiaProbes
@@ -390,10 +391,22 @@ class TestCosmosAndProbes:
             video = base64.b64encode(b"mp4-bytes").decode()
             return 200, {}, json.dumps({"b64_video": video}).encode()
 
+        still = tmp_path / "img.png"
+        Image.new("RGB", (40, 60), (200, 40, 40)).save(still)
         cosmos = CosmosVideo(lambda: SECRET, lambda: True, exchange)
-        made = cosmos.animate("img.png", "a lantern sways", tmp_path / "c.mp4", seconds=5)
+        made = cosmos.animate(str(still), "a lantern sways", tmp_path / "c.mp4", seconds=5)
         assert made.generator == "nvidia-cosmos" and made.path.read_bytes() == b"mp4-bytes"
-        assert set(seen[0]) == {"model_mode", "prompt", "resolution", "num_frames", "fps", "seed"}
+        body = seen[0]
+        assert set(body) == {
+            "model_mode",
+            "prompt",
+            "input_reference",
+            "resolution",
+            "num_frames",
+            "fps",
+        }  # no seed: the endpoint answers 422 to it
+        assert body["model_mode"] == "image2video" and body["resolution"] == "720_9_16"
+        assert str(body["input_reference"]).startswith("data:image/jpeg;base64,")
 
     def test_cosmos_polls_a_queued_request_and_never_leaks_the_key(self, tmp_path: Path) -> None:
         replies = iter(
@@ -405,8 +418,10 @@ class TestCosmosAndProbes:
         cosmos = CosmosVideo(
             lambda: SECRET, lambda: True, lambda *a: next(replies), sleep=lambda _s: None
         )
+        still = tmp_path / "i.png"
+        Image.new("RGB", (40, 60), (200, 40, 40)).save(still)
         with pytest.raises(MediaError) as raised:
-            cosmos.animate("i", "p", tmp_path / "c.mp4")
+            cosmos.animate(str(still), "p", tmp_path / "c.mp4")
         assert "500" in str(raised.value)
 
     def test_a_404_probe_means_video_is_disabled(self) -> None:

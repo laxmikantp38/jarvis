@@ -11,7 +11,7 @@ from collections.abc import Callable
 from typing import Any
 
 from aos.domain.scheduling.automation import Automation, Notify, automation_of
-from aos.domain.team.job import Job, JobStatus
+from aos.domain.team.job import Job
 
 
 class QuietAutomations:
@@ -41,7 +41,7 @@ class QuietAutomations:
 
     def reply(self, origin: str, text: str, files: tuple[str, ...], job_id: str) -> None:
         found = self._job(job_id) if job_id else None
-        ok = found is None or found.status is JobStatus.COMPLETED
+        ok = found is None or found.status.succeeded
         if not self._wanted(origin, ok=ok):
             return
         rated = getattr(self._inner, "reply", None)

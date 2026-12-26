@@ -9,26 +9,35 @@ publishes by itself. Personal creator material has no place here.
 from __future__ import annotations
 
 import json
+import logging
+import time
 import urllib.parse
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi import Request as HttpRequest
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
+from aos.adapters.media.ffmpeg_video import NO_MUSIC, music_tracks
 from aos.app.marketing.studio import StudioError
+from aos.app.marketing.video_style import STYLES, chosen_style, default_style
 from aos.app.team.shared import TeamError
 from aos.domain.marketing.asset import Asset, AssetKind
 from aos.domain.work.project import Division, Project
 from aos.entrypoints.api.floor import _asset_action
 from aos.entrypoints.api.guard import json_body, local_only, text
 from aos.entrypoints.api.overview_pages import ALL, _selection
+from aos.entrypoints.service.media_wiring import music_folder
 from aos.ports.web import WebError
 
 if TYPE_CHECKING:
     from aos.entrypoints.service.wiring import Runtime
 
+log = logging.getLogger(__name__)
+
 NO_STORE = {"Cache-Control": "no-store"}
+SETTLE_EVERY = 60.0  # seconds between read-backs of posts a platform was still processing
 ASSET_SCAN = 200
 PRODUCTS_SHOWN = 24
 MAX_SCENES = 8
@@ -36,19 +45,33 @@ MIN_SECONDS, MAX_SECONDS, DEFAULT_SECONDS = 1.0, 15.0, 3.0
 MAX_TOTAL_SECONDS = 90.0
 """Reels and Shorts run to 90 seconds."""
 VIDEO_EDITOR = "producer"
+NO_VOICE = "none"
+"""The wizard's voice value for a video without its voiceover."""
+AUDIO_TYPES = {
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".m4a": "audio/mp4",
+    ".mp4": "audio/mp4",
+    ".ogg": "audio/ogg",
+    ".aac": "audio/aac",
+}
 
 BRIEF = (
     "Make one 9:16 video for {brand} with marketing.make_video.\n"
     "brand: {key}\n"
     "product_url: {url}\n"
     "title: {title}\n"
+    "style: {style}\n"
     "scenes (pass exactly this JSON as the scenes input): {scenes}\n"
     "voiceover: {voiceover}\n"
+    "voice: {voice}\n"
+    "music: {music}\n"
     "end_card: {end_card}\n"
     "Concept: {concept}\n\n"
     "When it is made, look at the result and remake it if anything is clipped or off-brand, then "
-    "write the caption with marketing.caption. Do not publish: it waits for the owner's approval "
-    "in the Content Studio."
+    "write the caption with marketing.caption. Pass voice and music to marketing.make_video "
+    "exactly as given, and leave either out when it says default. Do not publish: it waits for "
+    "the owner's approval in the Content Studio."
 )
 
 
@@ -91,7 +114,7 @@ def _empty_studio(selected: str) -> dict[str, Any]:
         "videos": [],
         "images": [],
         "brands": [],
-        "makers": {"animates": False},
+        "makers": {"animates": False, "higgsfield": "not_set_up"},
     }
 
 
@@ -107,6 +130,7 @@ def studio_of(runtime: Runtime, asked: str = ALL) -> dict[str, Any]:
     else:
         chosen = next((p for p in business if p.key == selected), None)
         brands = {chosen.brand} if chosen else set()
+    _settle_posts(studio)
     made = [a for a in studio.assets.recent(ASSET_SCAN) if a.brand in brands]
     return {
         "project": selected,
@@ -134,8 +158,41 @@ def studio_of(runtime: Runtime, asked: str = ALL) -> dict[str, Any]:
             }
             for key, brand in studio.brands.items()
         ],
-        "makers": {"animates": bool(studio.makers.animator and studio.makers.animator.available)},
+        "makers": {
+            "animates": bool(studio.makers.animator and studio.makers.animator.available),
+            "higgsfield": _paid(runtime).status() if _paid(runtime) else "not_set_up",
+        },
     }
+
+
+_last_settle = [0.0]
+
+
+def _settle_posts(studio: Any) -> None:
+    """Read back posts a platform was still processing, at most once a minute."""
+    now = time.monotonic()
+    if now - _last_settle[0] < SETTLE_EVERY:
+        return
+    _last_settle[0] = now
+    try:
+        studio.publishing.reconcile()
+    except Exception:  # the page still shows; the daily run settles it too
+        log.warning("could not read back in-flight posts", exc_info=True)
+
+
+def _paid(runtime: Runtime) -> Any:
+    """The paid-video service, when the post flow is wired (it is not in some test runtimes)."""
+    return getattr(getattr(runtime, "posts", None), "videos", None)
+
+
+def engine_of(runtime: Runtime, brand: str, url: str, style: str) -> dict[str, Any]:
+    """Which engine the wizard's video would use, its cost, and the style it would have."""
+    look = chosen_style(style, runtime.studio.product(url), brand)
+    paid = _paid(runtime)
+    if paid is None:
+        return {"engine": "free", "label": "Free edit · ₹0", "usd": 0.0, "style": look}
+    found: dict[str, Any] = paid.engine(brand, url, look)
+    return found | {"style": look}
 
 
 def _title_of(url: str) -> str:
@@ -149,11 +206,21 @@ def products_of(runtime: Runtime, brand: str, words: str, offset: int) -> dict[s
     wanted = [w for w in words.lower().split() if w]
     found = [u for u in urls if all(w in u.lower() for w in wanted)]
     page = found[max(offset, 0) : max(offset, 0) + PRODUCTS_SHOWN]
+    images = _images(runtime, kit.site)
     return {
         "brand": brand,
         "total": len(found),
-        "products": [{"url": u, "title": _title_of(u)} for u in page],
+        "products": [{"url": u, "title": _title_of(u), "image": images.get(u, "")} for u in page],
     }
+
+
+def _images(runtime: Runtime, site: str) -> dict[str, str]:
+    """Product pictures from the sitemap; none when the store lists none or cannot be read."""
+    read = getattr(runtime.studio.catalogue, "product_images", None)
+    try:
+        return dict(read(site)) if read else {}
+    except WebError:
+        return {}
 
 
 def _host(name: str | None) -> str:
@@ -242,13 +309,21 @@ def create_video(runtime: Runtime, body: dict[str, Any]) -> tuple[dict[str, Any]
     except (ValueError, StudioError) as refusal:
         return {"ok": False, "message": str(refusal)}, 400
     title = text(body, "title").strip()[:120] or _title_of(url)
+    style = text(body, "style").strip().lower()
+    voice = text(body, "voice").strip()[:120]
+    voiceover = "" if voice == NO_VOICE else text(body, "voiceover").strip()[:1500]
+    music = text(body, "music").strip()[:200]
+    music = NO_MUSIC if music.lower() == NO_MUSIC else music or "default"
     brief = BRIEF.format(
         brand=workspace.name,
         key=workspace.brand,
         url=url,
         title=title,
+        style=style if style in STYLES else "chosen from the product",
         scenes=json.dumps(scenes, ensure_ascii=False),
-        voiceover=text(body, "voiceover").strip()[:1500] or "none (silent)",
+        voiceover=voiceover or "none (silent)",
+        voice=voice if voiceover and voice else "default",
+        music=music,
         end_card=text(body, "end_card").strip()[:120] or "none",
         concept=text(body, "concept").strip()[:1000] or "none given",
     )
@@ -263,6 +338,11 @@ def create_video(runtime: Runtime, body: dict[str, Any]) -> tuple[dict[str, Any]
         "job": job.id,
         "message": f"Video brief sent to the Video Editor: {title}",
     }, 200
+
+
+def _music(runtime: Runtime) -> list[Path]:
+    settings = getattr(runtime, "settings", None)
+    return music_tracks(music_folder(settings)) if settings is not None else []
 
 
 def register_studio_api(app: FastAPI, runtime: Runtime) -> None:
@@ -307,9 +387,46 @@ def register_studio_api(app: FastAPI, runtime: Runtime) -> None:
                 "category": found.category,
                 "description": found.description[:400],
                 "images": list(found.images[:4]),
+                "style": default_style(found, brand),
             },
             headers=NO_STORE,
         )
+
+    @app.get("/api/studio/engine")
+    def engine(brand: str, url: str, style: str = "") -> JSONResponse:
+        running()
+        try:
+            found = engine_of(runtime, brand, _own_product(runtime, brand, url), style)
+        except (ValueError, StudioError) as refusal:
+            return JSONResponse({"ok": False, "message": str(refusal)}, status_code=400)
+        except WebError as down:
+            return JSONResponse({"ok": False, "message": f"{down}"}, status_code=502)
+        return JSONResponse(found, headers=NO_STORE)
+
+    @app.post("/api/studio/higgsfield/topped-up", dependencies=guard)
+    def topped_up() -> JSONResponse:
+        paid = _paid(runtime)
+        if paid is None:
+            return JSONResponse(
+                {"ok": False, "message": "Paid video is not wired."}, status_code=503
+            )
+        return JSONResponse(
+            {"ok": True, "message": paid.handle("higgsfield topped up", "local-ui")}
+        )
+
+    @app.get("/api/studio/music")
+    def music() -> JSONResponse:
+        """The tracks in the music library, by file name."""
+        return JSONResponse({"tracks": [t.name for t in _music(runtime)]}, headers=NO_STORE)
+
+    @app.get("/api/studio/music/{name}")
+    def track(name: str) -> FileResponse:
+        """One track from the library: only a file directly inside the folder, by its exact name."""
+        found = [t for t in _music(runtime) if t.name == name]
+        if not found:
+            raise HTTPException(404, "no such track in the music library")
+        kind = AUDIO_TYPES.get(found[0].suffix.lower(), "application/octet-stream")
+        return FileResponse(found[0], media_type=kind, headers=NO_STORE)
 
     @app.post("/api/studio/videos", dependencies=guard)
     async def videos(http: HttpRequest) -> JSONResponse:
@@ -318,10 +435,14 @@ def register_studio_api(app: FastAPI, runtime: Runtime) -> None:
 
     @app.post("/api/studio/assets/{asset_id}/{verb}", dependencies=guard)
     def act(asset_id: str, verb: str) -> JSONResponse:
-        if verb not in {"reject", "publish"}:
+        if verb not in {"reject", "publish", "delete"}:
             raise HTTPException(404)
         running()
         try:
+            if verb == "delete":
+                gone = runtime.studio.delete(asset_id)
+                said = f'Deleted "{gone.title or gone.id}".'
+                return JSONResponse({"ok": True, "message": said})
             return JSONResponse(_asset_action(runtime, asset_id, verb))
         except StudioError as refusal:
             return JSONResponse({"ok": False, "message": str(refusal)}, status_code=404)

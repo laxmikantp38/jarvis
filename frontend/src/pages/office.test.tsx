@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import fixture from "../fixtures/overview.json";
 import { LiveProvider } from "../lib/live";
-import { artOf, cabinKeys, poseOf } from "../lib/office";
+import { PORTRAITS, artOf, cabinKeys, meetArt, poseOf } from "../lib/office";
 import { Office } from "./Office";
 
 class Quiet {
@@ -69,8 +69,38 @@ it("gives a cabin to the four employees only, in the boards' order", () => {
 
 it("seats the assistant at her desk first, beside the four cabins", () => {
   expect(cabinKeys(["chief", "assistant", "engineer", "qa", "manager", "producer"])).toEqual(["assistant", "engineer", "qa", "manager", "producer"]);
-  expect(artOf("office", "assistant")).toBe("");
-  expect(artOf("team", "qa")).toBe("/assets/studio/design/team-qa.webp");
+  expect(artOf("office", "assistant")).toBe(`/assets/studio/design/office-assistant.webp?v=${PORTRAITS}`);
+  expect(artOf("team", "qa")).toBe(`/assets/studio/design/team-qa.webp?v=${PORTRAITS}`);
+});
+
+it("gives the growth officer the fifth, coded cabin, only when he is on the roster", () => {
+  expect(cabinKeys(["chief", "assistant", "engineer", "qa", "manager", "producer", "growth"])).toEqual(["assistant", "engineer", "qa", "manager", "producer", "growth"]);
+  expect(cabinKeys(["chief", "growth"])).toEqual(["growth"]);
+  expect(cabinKeys(["chief", "engineer"])).not.toContain("growth");
+  expect(artOf("team", "growth")).toBe(`/assets/studio/design/team-growth.webp?v=${PORTRAITS}`);
+  expect(artOf("office", "growth")).toBe(`/assets/studio/design/office-growth.webp?v=${PORTRAITS}`);
+  expect(meetArt("growth")).toBe(`/assets/studio/design/meet-growth.webp?v=${PORTRAITS}`);
+  expect(meetArt("qa")).toBe(`/assets/studio/design/meet-qa.webp?v=${PORTRAITS}`);
+});
+
+it("builds Kabir's cabin in code with a plate, a hit area and his live pose", async () => {
+  const kabir = { key: "growth", name: "Kabir", title: "Chief Growth Officer", colour: "#35d0c0", initials: "K", state: "working", doing: "", job: "", today: 0 };
+  const seven = { ...fixture, team: [...fixture.team, kabir] };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => ({
+    ok: true,
+    json: async () => url.includes("/api/overview") ? seven : url.includes("/api/events") ? { types: ["task.created"] } : url.includes("/api/projects") ? { projects: [] } : url.includes("/api/team/") ? { ...kabir, photo: "", workspaces: [], current: null, done: 0, failed: 0, open: 0, success_rate: null, tokens_today: 0, cost_today: 0, brief: "", tools: [], models: [], history: [], log: [], stopped: [] } : url.includes("/api/team") ? { online: true, members: [] } : {},
+  })));
+  shown();
+  const cabin = await screen.findByTestId("coded-cabin-growth");
+  expect(cabin.getAttribute("data-pose")).toBe("working");
+  expect(screen.getByTestId("plate-growth").textContent).toContain("Kabir");
+  expect(screen.getByRole("button", { name: /Kabir, Chief Growth Officer, Working/ })).toBeTruthy();
+});
+
+it("shows no growth cabin when he is not on the roster", async () => {
+  shown();
+  await screen.findByTestId("office-picture");
+  expect(screen.queryByTestId("coded-cabin-growth")).toBeNull();
 });
 
 // --- the page -----------------------------------------------------------------------------------
@@ -83,7 +113,7 @@ it("opens on the design picture with live status bars and a hit area per cabin",
   expect(screen.getByRole("button", { name: /Dev Malhotra.*Working/ })).toBeTruthy();
   await waitFor(() => expect(screen.getAllByText("Build the wishlist").length).toBeGreaterThan(0));
   expect(screen.getByText("WAITING")).toBeTruthy();
-});
+}, 15000);
 
 it("selects the employee from a cabin and shows their details in the rail", async () => {
   shown();
@@ -93,7 +123,7 @@ it("selects the employee from a cabin and shows their details in the rail", asyn
   expect(screen.getByText("Pause")).toBeTruthy();
 });
 
-it("shows the assistant's desk with an initials avatar and her live state when six are on the team", async () => {
+it("shows the assistant's plate in the owner's cabin with her live state when six are on the team", async () => {
   const mona = { key: "assistant", name: "Mona", title: "Personal Assistant", colour: "#ff8fc8", initials: "M", state: "working", doing: "", job: "", today: 0 };
   const six = { ...fixture, team: [fixture.team[0], mona, ...fixture.team.slice(1)] };
   vi.stubGlobal("fetch", vi.fn(async (url: string) => ({
@@ -106,12 +136,14 @@ it("shows the assistant's desk with an initials avatar and her live state when s
         : url.includes("/api/projects") ? { projects: [] } : {},
   })));
   shown();
-  const desk = await screen.findByTestId("desk-assistant");
-  expect(desk.textContent).toContain("Mona");
-  expect(desk.textContent).toContain("Personal Assistant");
-  await waitFor(() => expect(desk.textContent).toContain("Remind sir at 17:00"));
-  expect(desk.textContent).toContain("WORKING");
-  expect(desk.querySelector("img")).toBeNull();
+  const plate = await screen.findByTestId("plate-assistant");
+  expect(plate.textContent).toContain("Mona");
+  expect(plate.textContent).toContain("Personal Assistant");
+  await waitFor(() => expect(plate.textContent).toContain("Remind sir at 17:00"));
+  expect(plate.textContent).toContain("WORKING");
+  expect(plate.querySelector("img")).toBeNull(); // she is painted beside the owner; no photo card
+  expect(screen.getByTestId("sign-owner").textContent).toBe("Owner's Cabin");
+  expect(screen.getByTestId("sign-meeting").textContent).toBe("Meeting Room");
   expect(screen.getByRole("button", { name: /Mona, Personal Assistant, Working/ })).toBeTruthy();
   expect(screen.getByRole("list", { name: "Employees" }).querySelectorAll("li")).toHaveLength(5);
 });

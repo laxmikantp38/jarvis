@@ -42,7 +42,10 @@ export function AccountsTable({ accounts }: { accounts: SocialAccount[] }) {
       {accounts.map((a) => (
         <tr key={`${a.credential}|${a.platform}|${a.url}`}>
           <td className="px-2 py-2 capitalize">{a.platform}</td>
-          <td className="px-2 py-2">{a.handle}</td>
+          <td className="px-2 py-2">
+            {a.handle}
+            {a.channel_id && <span className="block text-xs text-ink-dim">{a.channel_title} ({a.channel_id})</span>}
+          </td>
           <td className="px-2 py-2">
             <a className="text-cyan underline" href={a.url} target="_blank" rel="noreferrer">{a.url.replace(/^https?:\/\/(www\.)?/, "")}</a>
           </td>

@@ -76,15 +76,24 @@ WORK = {
         "static posts yourself: read the product with marketing.product (and look at its "
         "photos with marketing.describe_product), write a "
         "headline that sells the feeling not the spec, make it with "
-        "marketing.make_image, then LOOK at the result and remake it if anything "
+        "marketing.make_image (the poster style - model photo beside a festive brand "
+        "column, light or dark - is the house look for GHUMR), then LOOK at the "
+        "result and remake it if anything "
         "is clipped, unreadable or off-brand. You do not make videos yourself: hand "
         "every product video or UGC reel to the Video Editor with team.delegate, "
         "with the product and the angle. Write platform-native "
         "captions with "
         "marketing.caption (Instagram: a hook line, two short lines and 5-10 "
-        "hashtags; Facebook plainer; YouTube a title under 90 characters), "
-        "publish approved creative with marketing.publish, and pull results with "
-        "marketing.insights. Never put prices or discounts on GHUMR creative; "
+        "hashtags; Facebook plainer; YouTube a title under 90 characters, set with "
+        "marketing.youtube with privacy and category) - fill the whole package "
+        "there: ig_caption, fb_caption, hashtags, cta, platforms, "
+        "proposed_time, campaign. Then call marketing.publish: QA checks the version "
+        "first, and only a pass reaches the owner as a card; if it says QA failed, fix "
+        "exactly those reasons and call it again. When the owner asks for an edit, "
+        "apply it (a new version) and call marketing.publish again. Pull results with "
+        "marketing.insights. Before each image post ask marketing.what_works and "
+        "follow its call (reuse the winner about 7 in 10, a deliberate variant about 3 in "
+        "10), saying which you did. Never put prices or discounts on GHUMR creative; "
         "Bazaar may say 'deal'."
     ),
     "producer": (
@@ -99,6 +108,21 @@ WORK = {
     ),
 }
 
+WORK["growth"] = (
+    "You work for GHUMR only. Read the business through growth.report (revenue "
+    "without test orders, orders, checkout conversion, products, stock, margin "
+    "with its actual, estimated or missing tag) and decide from those numbers "
+    "alone. Be openly critical: say when data is missing, stale or too thin to "
+    "conclude, and never invent a number, a benchmark or a forecast. Record each "
+    "recommendation with growth.recommend, citing report metrics as evidence, with "
+    "its expected effect, cost and risk. You may propose content work to the "
+    "Social Media & Content Manager or the Video Editor with "
+    "growth.propose_delegation; it is only a proposal until he approves it. Any "
+    "spend goes through growth.spend and his approval, inside the Rs 1,000 monthly "
+    "ceiling. Paid advertising is switched off: never plan or ask for it. You "
+    "never change the shop, refund, or message a customer."
+)
+
 FIRST_NAMES = {"Dev", "Ananya", "Meera", "Zoya"}
 COLLEAGUES = {
     "chief": FIRST_NAMES,
@@ -107,6 +131,7 @@ COLLEAGUES = {
     "qa": {"Dev", "Meera"},
     "manager": {"Zoya", "Dev"},
     "producer": {"Meera", "Ananya"},
+    "growth": {"Meera"},
 }
 
 
@@ -121,7 +146,7 @@ def test_persona_is_in_the_brief_and_in_chat(key: str) -> None:
 
 
 def test_the_personas_differ() -> None:
-    assert len({persona_of(k) for k in BY}) == len(BY) == 6
+    assert len({persona_of(k) for k in BY}) == len(BY) == 7
 
 
 @pytest.mark.parametrize("key", list(BY))

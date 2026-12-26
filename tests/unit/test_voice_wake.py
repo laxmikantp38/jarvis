@@ -11,6 +11,7 @@ import pytest
 
 from aos.domain.team.members import roster
 from aos.voice_app import transcribe
+from aos.voice_app.standby import MAX_MINUTES, minutes_of, resumes
 from aos.voice_app.transcribe import whisper_language
 from aos.voice_app.wake import (
     BLOCK_SAMPLES,
@@ -58,7 +59,7 @@ def test_one_utterance_makes_one_segment() -> None:
     audio = tone(1.0, 40) + tone(1.2, 8000) + tone(1.0, 40)
     found = segments_of(audio)
     assert len(found) == 1
-    assert 1.2 <= found[0] <= 1.8  # the speech plus a little pre-roll
+    assert 1.2 <= found[0] <= 2.2  # the speech plus pre-roll and a short tail
 
 
 def test_any_chunk_size_gives_the_same_segment() -> None:
@@ -232,3 +233,74 @@ def test_whisper_gets_the_vocabulary_and_language_and_other_languages_are_no_wak
     assert f'name="prompt"\r\n\r\n{prompt}\r\n' in body
     assert whisper_language("hi") == "hi"
     assert whisper_language("en") == "en"
+
+
+def test_a_hissing_mic_is_not_speech_and_a_soft_ending_is_kept() -> None:
+    hiss = 1550  # a sine of this amplitude has an RMS of about 1100, like the owner's mic
+    word = tone(0.2, 5000) + tone(0.3, 2700)  # a loud syllable, then a soft one ("-na", "-vis")
+    found = segments_of(tone(3.0, hiss) + word + tone(1.5, hiss))
+    assert len(found) == 1  # no six-second "utterance" of hiss after the start
+    assert found[0] >= 0.5 + 0.3  # the whole word, the soft part included, plus some tail
+
+
+def test_a_name_written_in_devanagari_still_wakes() -> None:
+    assert parse_wake("मार्विस, सुनो", NAME, PEOPLE) is not None
+    direct = {"mona": "assistant"}
+    wake = parse_wake("मोना", NAME, WITH_MONA, direct=direct)
+    assert wake is not None and wake.member == "assistant"
+
+
+def test_a_busy_transcriber_is_tried_once_more(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[int] = []
+
+    def urlopen(request: urllib.request.Request, timeout: float) -> _Answer:
+        calls.append(1)
+        if len(calls) == 1:
+            raise transcribe.urllib.error.HTTPError(request.full_url, 429, "busy", {}, None)  # type: ignore[arg-type]
+        return _Answer({"text": "Hey Mona", "language": "english"})
+
+    monkeypatch.setattr(transcribe.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(transcribe.time, "sleep", lambda _s: None)
+    assert transcribe.GroqTranscriber("k").transcribe(tone(0.5, 8000)) == "Hey Mona"
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize(
+    "heard",
+    [
+        f"{NAME}, I'm back",
+        f"Hey {NAME}, the call is over",
+        f"okay {NAME} meeting over, you can talk now",
+        f"{NAME} wapas aa gaya",
+        f"{NAME}, call khatam ho gaya",
+        f"{NAME} ab bolo",
+        "मार्विस, कॉल ख़त्म हो गया",
+        "मार्विस मैं वापस आ गया",
+        "मार्विस आई एम बैक",
+    ],
+)
+def test_the_name_with_a_resume_phrase_ends_do_not_disturb(heard: str) -> None:
+    assert resumes(heard, NAME)
+
+
+@pytest.mark.parametrize(
+    "heard",
+    [
+        NAME,
+        f"{NAME} team Zoya",
+        "I'm back",
+        "the call is over, thanks everyone",
+        f"{NAME} what's up",
+    ],
+)
+def test_the_name_alone_or_a_phrase_alone_does_not(heard: str) -> None:
+    assert not resumes(heard, NAME)
+
+
+def test_stand_by_minutes_are_a_positive_number_or_none() -> None:
+    assert minutes_of(30) == 30.0
+    assert minutes_of("45") == 45.0
+    assert minutes_of(None) is None
+    assert minutes_of("call ends") is None
+    assert minutes_of(0) is None
+    assert minutes_of(10_000) == MAX_MINUTES

@@ -61,9 +61,24 @@ def accounts_json(runtime: Runtime, key: str) -> list[dict[str, Any]]:
             "url": a.url,
             "connected": a.connected,
             "credential": a.credential,
+            **(_channel(runtime, key) if a.platform == "youtube" else {}),
         }
         for a in repository.for_project(key)
     ]
+
+
+def _channel(runtime: Runtime, key: str) -> dict[str, str]:
+    """The connected YouTube channel's name and id (no secrets), when there is one."""
+    project = runtime.projects.get(key) if getattr(runtime, "projects", None) else None
+    watch = getattr(getattr(runtime, "social_health", None), "youtube", None)
+    brand = getattr(project, "brand", "") or key
+    entry = watch.get(brand) if watch is not None else None
+    if not entry:
+        return {}
+    return {
+        "channel_title": entry.get("channel_title", ""),
+        "channel_id": entry.get("channel_id", ""),
+    }
 
 
 def jobs_of(runtime: Runtime, key: str) -> tuple[list[Any], list[Any]]:

@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Action } from "../../components/Action";
-import { ago } from "../../components/kit";
+import { PillTabs } from "../../components/PillTabs";
+import { BUTTON, ago } from "../../components/kit";
 import { Badge, Card, Empty } from "../../components/ui";
 import { change } from "../../lib/api";
 import { STATUS_TONE, canAct } from "../../lib/studio";
@@ -8,8 +10,16 @@ import type { BrandKit, StudioAsset } from "../../lib/studio";
 /** Says what a video is: edited stills are never presented as AI footage. */
 export function GeneratorBadge({ generator }: { generator: string }) {
   if (generator === "template") return <p className="mt-1"><Badge tone="warn">Template video (not AI footage)</Badge></p>;
+  if (generator === "motion-edit") return <p className="mt-1"><Badge tone="warn">Edited from product photos (not AI footage)</Badge></p>;
   if (generator === "nvidia-cosmos") return <p className="mt-1"><Badge tone="cyan">AI footage (NVIDIA Cosmos)</Badge></p>;
+  if (generator === "higgsfield-seedance") return <p className="mt-1"><Badge tone="cyan">AI footage (Higgsfield Seedance)</Badge></p>;
   return null;
+}
+
+/** Deleting is final; a post already live stays on the platform, so say that first. */
+function deleteWarning(asset: StudioAsset, isLive: boolean): string {
+  const base = `Delete "${asset.title}" completely? Its file, scheduled posts and results are removed and cannot be brought back.`;
+  return isLive ? `${base}\n\nIt is already live on ${Object.keys(asset.published).join(", ")}: those posts stay there; remove them on the platform if you want them gone.` : base;
 }
 
 function AssetCard({ asset, done }: { asset: StudioAsset; done: (message: string) => void }) {
@@ -36,39 +46,71 @@ function AssetCard({ asset, done }: { asset: StudioAsset; done: (message: string
             Live on <a className="text-cyan underline" href={url} target="_blank" rel="noreferrer">{platform}</a>
           </p>
         ))}
+        {asset.status === "partial" && <p className="mt-1 text-xs text-warn">Not on every account yet: Approve &amp; publish sends it only where it is missing.</p>}
         {failed.map(([platform, why]) => <p key={platform} className="mt-1 text-xs text-bad">{platform}: {why}</p>)}
       </div>
-      {canAct(asset.status) && (
-        <div className="mt-auto flex flex-wrap gap-2">
-          <Action
-            label="Approve & publish"
-            confirm={`Publish "${asset.title}" to ${asset.brand_name}'s connected accounts?`}
-            run={() => change("POST", `/api/studio/assets/${encodeURIComponent(asset.id)}/publish`)}
-            done={done}
-          />
-          <Action
-            label="Reject"
-            run={() => change("POST", `/api/studio/assets/${encodeURIComponent(asset.id)}/reject`)}
-            done={done}
-          />
-        </div>
-      )}
+      <div className="mt-auto flex flex-wrap gap-2">
+        {canAct(asset.status) && (
+          <>
+            <Action
+              label="Approve & publish"
+              confirm={`Publish "${asset.title}" to ${asset.brand_name}'s connected accounts?`}
+              run={() => change("POST", `/api/studio/assets/${encodeURIComponent(asset.id)}/publish`)}
+              done={done}
+            />
+            <Action
+              label="Reject"
+              run={() => change("POST", `/api/studio/assets/${encodeURIComponent(asset.id)}/reject`)}
+              done={done}
+            />
+          </>
+        )}
+        <Action
+          label="Delete"
+          className={`${BUTTON} text-bad`}
+          confirm={deleteWarning(asset, live.length > 0)}
+          run={() => change("POST", `/api/studio/assets/${encodeURIComponent(asset.id)}/delete`)}
+          done={done}
+        />
+      </div>
     </li>
   );
 }
 
+const FILTERS = [
+  ["todo", "To publish"],
+  ["published", "Published"],
+] as const;
+type Filter = (typeof FILTERS)[number][0];
+
+/** Published means live on every connected account; everything else is still on his list. */
+const isDone = (asset: StudioAsset): boolean => asset.status === "published";
+
 export function Gallery({ title, assets, none, done, note }: {
   title: string; assets: StudioAsset[]; none: string; done: (message: string) => void; note?: string;
 }) {
+  const [filter, setFilter] = useState<Filter>("todo");
+  const published = assets.filter(isDone);
+  const todo = assets.filter((a) => !isDone(a));
+  const shown = filter === "published" ? published : todo;
+  const counts: Record<Filter, number> = { todo: todo.length, published: published.length };
   return (
     <Card title={title}>
       {note && <p className="mb-3 text-sm text-ink-dim">{note}</p>}
-      {assets.length ? (
+      <div className="mb-4">
+        <PillTabs
+          label={`${title} filter`}
+          tabs={FILTERS.map(([id, text]) => [id, `${text} (${counts[id]})`] as const)}
+          value={filter}
+          onPick={setFilter}
+        />
+      </div>
+      {shown.length ? (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-          {assets.map((a) => <AssetCard key={a.id} asset={a} done={done} />)}
+          {shown.map((a) => <AssetCard key={a.id} asset={a} done={done} />)}
         </ul>
       ) : (
-        <Empty>{none}</Empty>
+        <Empty>{filter === "published" ? "Nothing is live on every account yet." : assets.length ? "Everything here is published." : none}</Empty>
       )}
     </Card>
   );

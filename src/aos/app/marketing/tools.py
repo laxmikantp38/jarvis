@@ -11,14 +11,17 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
+from aos.app.execution.approval_context import running_approval
+from aos.app.marketing import package_tools, youtube_post
 from aos.app.marketing.destinations import OWNER, owner_is_publishing
 from aos.app.marketing.post_snapshot import platforms_of
+from aos.app.marketing.reel_words import parse_lines
 from aos.app.marketing.studio import Studio, StudioError
 from aos.domain.marketing.asset import Asset, PlanItem
 from aos.ports.execution import ToolResult
-from aos.ports.media import MediaError, PostDesign, Scene, VideoBrief
+from aos.ports.media import MediaError, Scene, VideoBrief
 from aos.ports.web import WebError
 
 Handler = Callable[[dict[str, str]], dict[str, str]]
@@ -41,7 +44,20 @@ class StudioTool:
             return ToolResult(
                 ok=False, error=str(failure) or type(failure).__name__, stage="studio"
             )
-        return ToolResult(ok=True, outputs=outputs, landed=(outputs.get("landed", ""),))
+        error = outputs.pop("error", "")
+        missed = tuple(line for line in outputs.pop("not_landed", "").splitlines() if line)
+        if missed:  # a publish: one landed line per platform that went out
+            landed = tuple(line for line in outputs.get("landed", "").splitlines() if line)
+        else:
+            landed = (outputs.get("landed", ""),)
+        return ToolResult(
+            ok=not error,
+            outputs=outputs,
+            landed=landed,
+            not_landed=missed,
+            error=error,
+            stage="publish" if error else "",
+        )
 
 
 Scope = Callable[[], tuple[str, str]]
@@ -64,12 +80,18 @@ def studio_tools(
         "marketing.describe_video": lambda i: {
             "description": studio.understand_video(i["asset_id"], i.get("question", ""))
         },
-        "marketing.make_image": lambda i: _make_image(studio, i),
+        "marketing.make_image": lambda i: package_tools.make_image(studio, i, _asset_out),
         "marketing.make_video": lambda i: _make_video(studio, i),
-        "marketing.caption": lambda i: _caption(studio, i, open_approvals),
+        "marketing.caption": lambda i: package_tools.caption(
+            studio, i, _asset_out, open_approvals, studio.now().astimezone()
+        ),
+        "marketing.youtube": lambda i: youtube_post.set_details(
+            studio, i, _asset_out, open_approvals, studio.now()
+        ),
         "marketing.publish": lambda i: _publish(studio, i, scope),
         "marketing.assets": lambda i: _assets(studio, i),
         "marketing.insights": lambda i: {"metrics": json.dumps(studio.insights(i["asset_id"]))},
+        "marketing.what_works": lambda i: {"report": studio.what_works(i["brand"])},
         "marketing.reject": lambda i: _asset_out(studio, studio.reject(i["asset_id"])),
         "marketing.plan_save": lambda i: _plan_save(studio, i),
         "marketing.plans": lambda i: _plans(studio, i),
@@ -94,18 +116,6 @@ def _product(studio: Studio, inputs: dict[str, str]) -> dict[str, str]:
     }
 
 
-def _make_image(studio: Studio, inputs: dict[str, str]) -> dict[str, str]:
-    design = PostDesign(
-        headline=inputs["headline"],
-        subline=inputs.get("subline", ""),
-        cta=inputs.get("cta", ""),
-        badge=inputs.get("badge", ""),
-        layout=inputs.get("layout") or "portrait",
-        style=inputs.get("style") or "editorial",
-    )
-    return _asset_out(studio, studio.make_image(inputs["brand"], inputs["product_url"], design))
-
-
 def _make_video(studio: Studio, inputs: dict[str, str]) -> dict[str, str]:
     raw = json.loads(inputs["scenes"])
     if not isinstance(raw, list) or not raw:
@@ -115,6 +125,8 @@ def _make_video(studio: Studio, inputs: dict[str, str]) -> dict[str, str]:
             caption=str(s.get("caption", "")),
             seconds=float(s.get("seconds", 3)),
             prompt=str(s.get("prompt", "")),
+            headline=str(s.get("headline", "")),
+            tagline=str(s.get("tagline", "")),
         )
         for s in raw
         if isinstance(s, dict)
@@ -124,6 +136,10 @@ def _make_video(studio: Studio, inputs: dict[str, str]) -> dict[str, str]:
         scenes=scenes,
         voiceover=inputs.get("voiceover", ""),
         end_card_text=inputs.get("end_card", ""),
+        style=inputs.get("style", "").strip().lower(),
+        voice=inputs.get("voice", "").strip(),
+        music=inputs.get("music", "").strip(),
+        headlines=parse_lines(inputs.get("headlines", "")),
     )
     animate = inputs.get("animate", "yes").lower() not in {"no", "false", "0"}
     return _asset_out(
@@ -131,37 +147,44 @@ def _make_video(studio: Studio, inputs: dict[str, str]) -> dict[str, str]:
     )
 
 
-def _caption(
-    studio: Studio, inputs: dict[str, str], open_approvals: OpenApprovals | None
-) -> dict[str, str]:
-    """Allowed even after a publish was approved; that approval then no longer matches."""
-    asset = studio.caption(inputs["asset_id"], inputs["caption"], inputs.get("title", ""))
-    out = _asset_out(studio, asset)
-    stale = open_approvals(asset.id) if open_approvals else []
-    if stale:
-        out["note"] = (
-            f"publish approval {', '.join(stale)} was for the earlier caption and will be "
-            "refused; ask for a new approval before publishing"
-        )
-    return out
-
-
 def _publish(studio: Studio, inputs: dict[str, str], scope: Scope | None) -> dict[str, str]:
+    """Every platform's outcome, honestly: the tool fails when no platform went out."""
     platforms = platforms_of(inputs.get("platforms", ""))
     project, member = scope() if scope else ("", "")
     if not (project or member) and owner_is_publishing():
         member = OWNER
-    asset = studio.publish(
+    approval = running_approval()
+    results = studio.publishing.publish(
         inputs["asset_id"],
         platforms,
+        approval.id if approval else "",
+        approved_by=approval.decided_by.value if approval and approval.decided_by else "",
         project=project,
         member=member,
         workspace=inputs.get("workspace", ""),
+        scheduled_for=_when(inputs.get("scheduled_for", "")),
     )
-    out = _asset_out(studio, asset)
-    out["live"] = "\n".join(f"{p}: {u.split('|')[0]}" for p, u in asset.published.items())
-    out["errors"] = "\n".join(f"{p}: {e}" for p, e in asset.errors.items())
+    out = _asset_out(studio, studio.assets.get(inputs["asset_id"].strip()) or _missing(inputs))
+    out["results"] = "\n".join(r.line() for r in results)
+    out["live"] = "\n".join(r.line() for r in results if r.ok)
+    out["errors"] = "\n".join(r.line() for r in results if not r.ok)
+    out["landed"] = "\n".join(r.line() for r in results if r.settled)
+    out["not_landed"] = "\n".join(r.line() for r in results if not r.settled)
+    if not any(r.settled for r in results):
+        out["error"] = "nothing was published: " + "; ".join(r.line() for r in results)
     return out
+
+
+def _when(text: str) -> datetime | None:
+    """The time he picked on the card (ISO, with its zone); empty means now."""
+    if not text.strip():
+        return None
+    moment = datetime.fromisoformat(text.strip())
+    return moment if moment.tzinfo else moment.astimezone()
+
+
+def _missing(inputs: dict[str, str]) -> Asset:
+    raise StudioError(f"there is no asset {inputs.get('asset_id', '')!r}")
 
 
 def _assets(studio: Studio, inputs: dict[str, str]) -> dict[str, str]:

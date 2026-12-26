@@ -39,6 +39,11 @@ class AssetRepository(Protocol):
 
     def recent(self, limit: int = 60, brand: str = "") -> list[Asset]: ...
 
+    def delete(self, asset_id: str) -> None:
+        """Remove the asset and everything kept about its posts: publications, their
+        numbers and its QA checks."""
+        ...
+
 
 class PlanRepository(Protocol):
     def save(self, plan: Plan) -> None: ...

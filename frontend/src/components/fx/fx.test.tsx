@@ -57,9 +57,8 @@ it("a rested office shows only idle breathing: no work screens, no pulses", () =
   expect(container.querySelector('[data-screen="code"]')).toBeNull();
   expect(container.querySelector('[data-screen="tests"]')).toBeNull();
   expect(container.querySelector("[data-glow]")).toBeNull();
-  expect(container.querySelectorAll(".fx-rest-body, .fx-lean-back").length).toBe(4);
-  expect(container.querySelectorAll('[data-fx="phone"], [data-fx="coffee"], [data-fx="music"]').length).toBeGreaterThan(0);
-  expect(container.querySelectorAll(".fx-hands").length).toBe(0);
+  expect(container.querySelectorAll('[data-activity="rest"]').length).toBe(4);
+  expect(container.querySelectorAll('[data-fx="cabin-portrait"], [data-fx="empty-chair"]').length).toBe(0);
 });
 
 it("clicking a cabin shows the door glow on that cabin", () => {

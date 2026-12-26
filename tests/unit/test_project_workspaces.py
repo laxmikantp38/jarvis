@@ -313,6 +313,16 @@ class TestPagesAndApi:
         c.delete(f"/api/workspaces/ghumr/memory/{entry.id}", headers=SAME)
         assert memory.entries("ghumr") == []
 
+    def test_the_memory_can_be_searched_per_workspace(self) -> None:
+        memory, log = memory_with_bus()
+        memory.remember("ghumr", "No discounts on the Varanasi drop")
+        memory.remember("bazaar", "No discounts on Kakiso")
+        c = client(memory, log)
+        found = c.get("/api/workspaces/ghumr/memory", params={"q": "discounts"}).json()
+        assert [e["text"] for e in found["entries"]] == ["No discounts on the Varanasi drop"]
+        newest = c.get("/api/workspaces/ghumr/memory").json()["entries"]
+        assert len(newest) == 1
+
     def test_a_request_for_another_projects_entry_changes_nothing(self) -> None:
         memory, log = memory_with_bus()
         entry = memory.remember("ghumr", "keep me")

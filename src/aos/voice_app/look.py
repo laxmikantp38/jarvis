@@ -17,6 +17,8 @@ class State(StrEnum):
     THINKING = "thinking"
     SPEAKING = "speaking"
     MUTED = "muted"
+    DND = "dnd"
+    """Do not disturb: the mic is open but only "<name>, I'm back" is answered."""
     ERROR = "error"
     OFF = "off"
 
@@ -27,6 +29,7 @@ COLOURS: dict[State, str] = {
     State.THINKING: "#ff6b00",
     State.SPEAKING: "#20d98a",
     State.MUTED: "#ff3366",
+    State.DND: "#ff9500",
     State.ERROR: "#ff3355",
     State.OFF: "#3a4a5a",
 }
@@ -48,7 +51,8 @@ def status_text(state: State, name: str, member: str = "", detail: str = "") -> 
         State.WAKE: f"Heard you{f' — {member}' if member else ''}",
         State.THINKING: f"{member or name} is working on it…",
         State.SPEAKING: f"{member or name} is speaking",
-        State.MUTED: "Muted",
+        State.MUTED: detail or "Muted",
+        State.DND: f"Do not disturb — say '{name}, I'm back'",
         State.ERROR: detail or "Voice unavailable",
         State.OFF: f"{name} is off",
     }

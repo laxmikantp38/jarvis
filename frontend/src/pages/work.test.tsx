@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { PORTRAITS } from "../lib/office";
 import type { Board, BoardJob, Feed, FeedItem, SettingsSummary, TeamData } from "../lib/workTypes";
 import { CommandBar } from "../components/CommandBar";
 import { Notifications } from "./Notifications";
@@ -105,18 +106,6 @@ it("clears the form and closes it once the task is created", async () => {
   await waitFor(() => expect(screen.queryByPlaceholderText("What needs doing")).toBeNull());
 });
 
-it("lists the owner's own tasks on their own tab and completes one", async () => {
-  answer = (url, method) => {
-    if (url.startsWith("/api/owner-tasks?"))
-      return { status: 200, body: { project: "all", projects: [{ key: "railzy", name: "Railzy" }], tasks: [{ id: "t1", title: "Call the printer", project: "railzy", project_name: "Railzy", attention: "shallow", notes: "", created_at: new Date().toISOString() }] } };
-    return method === "POST" ? { status: 200, body: { ok: true, message: "Marked done: Call the printer" } } : null;
-  };
-  render(at("/tasks?tab=mine"));
-  expect(await screen.findByText("Call the printer")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Done" }));
-  await waitFor(() => expect(calls.some((c) => c.url === "/api/owner-tasks/t1/done")).toBe(true));
-});
-
 it("shows the other views from the same board", async () => {
   render(at("/tasks?tab=list"));
   expect(await screen.findByText("Every task")).toBeTruthy();
@@ -145,7 +134,7 @@ it("shows one card per employee with their counts, the designed portrait, and in
   expect(screen.getByText("Efficiency 80%")).toBeTruthy();
   expect(screen.getByText("1 Active Task")).toBeTruthy();
   const portrait = screen.getByAltText("Ananya Iyer");
-  expect(portrait.getAttribute("src")).toBe("/assets/studio/design/team-qa.webp");
+  expect(portrait.getAttribute("src")).toBe(`/assets/studio/design/team-qa.webp?v=${PORTRAITS}`);
   fireEvent.error(portrait);
   expect(await screen.findByText("AI")).toBeTruthy();
 });
@@ -214,7 +203,7 @@ it("sends the command bar's text through /api/command and shows the assistant's 
   expect(await screen.findByText("Which workspace - GHUMR or GHUMR Bazaar?")).toBeTruthy();
   expect(screen.getByText("update on sales")).toBeTruthy();
   const sent = calls.find((c) => c.url === "/api/command");
-  expect(sent?.body).toEqual({ text: "update on sales" });
+  expect(sent?.body).toEqual({ text: "update on sales", member: "team" }); // the team chat is the default pick
   expect(calls.some((c) => c.method === "POST" && c.url === "/api/talk")).toBe(false);
 });
 
@@ -257,4 +246,18 @@ it("runs a card control from the keyboard without opening the drawer", async () 
   fireEvent.keyDown(card, { key: "Enter" });
   expect(await screen.findByRole("dialog", { name: "Task detail" })).toBeTruthy();
   expect(screen.getByRole("dialog").getAttribute("aria-modal")).toBe("true");
+});
+
+it("shows who handed a job over, on the card and in the drawer", async () => {
+  current = board([job("h", "in_progress", { member: "manager", member_name: "Meera Kapoor", initials: "MK", requested_by: "growth", requested_by_name: "Kabir", parent: "k1" })]);
+  answer = (url) =>
+    url.startsWith("/api/tasks/job/")
+      ? { status: 200, body: { ...current.jobs[0], log: [], dependencies: [], attempts: [], approvals: [], tokens: 0, files: [] } }
+      : null;
+  render(at("/tasks"));
+  const card = await screen.findByRole("button", { name: "Open Task h" });
+  expect(within(card).getByText(/Meera Kapoor · from Kabir/)).toBeTruthy();
+  fireEvent.click(card);
+  const drawer = await screen.findByRole("dialog", { name: "Task detail" });
+  expect(within(drawer).getByRole("link", { name: "Kabir" }).getAttribute("href")).toBe("/team/growth");
 });

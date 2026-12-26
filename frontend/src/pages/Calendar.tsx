@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link } from "react-router-dom";
 import { OfficeBackdrop } from "../components/OfficeBackdrop";
 import { Card, Empty } from "../components/ui";
@@ -10,6 +10,7 @@ import type { View } from "../lib/workspaces";
 import { useZone } from "../lib/zone";
 import type { CalendarDoc, CalendarItem } from "../lib/workspaceTypes";
 import { PlatformIcon } from "./calendar/Platform";
+import { Reschedule } from "./social/parts";
 
 const VIEWS: View[] = ["day", "week", "month"];
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -50,14 +51,24 @@ function Chip({ item, zone, wide = false }: { item: CalendarItem; zone: string; 
   );
 }
 
-function Grid({ view, from, to, items, today, anchor, zone, open }: {
+function Grid({ view, from, to, items, today, anchor, zone, open, moved }: {
   zone: string; view: View; from: string; to: string; items: CalendarItem[]; today: string; anchor: string; open: (day: string) => void;
+  moved: (message: string) => void;
 }) {
   const days = daysIn(from, to);
   const grouped = byDay(items);
   if (view === "day") {
     const list = grouped.get(anchor) ?? [];
-    return list.length ? <ul className="space-y-2">{list.map((i) => <Chip key={i.id} item={i} zone={zone} wide />)}</ul> : <Empty>Nothing scheduled this day.</Empty>;
+    return list.length ? (
+      <ul className="space-y-2">
+        {list.map((i) => (
+          <Fragment key={i.id}>
+            <Chip item={i} zone={zone} wide />
+            {i.publication && i.can_reschedule && <li className="pl-2"><Reschedule publication={i.publication} done={moved} /></li>}
+          </Fragment>
+        ))}
+      </ul>
+    ) : <Empty>Nothing scheduled this day.</Empty>;
   }
   const month = parseDay(anchor).getMonth();
   return (
@@ -136,7 +147,8 @@ export function Calendar() {
   const anchor = pinned || today;
   const range = anchor ? rangeFor(view, anchor) : null;
   const url = range ? `/api/calendar?from=${range.from}&to=${range.to}&workspace=${encodeURIComponent(project)}` : null;
-  const { data, error } = useResource<CalendarDoc>(url, changeCue(lastEvent), 120_000);
+  const { data, error, reload } = useResource<CalendarDoc>(url, changeCue(lastEvent), 120_000);
+  const [moved, setMoved] = useState("");
   if (error && !data) return <Unavailable what="The calendar" error={error} />;
   const all = itemsFor(data?.items ?? [], project);
   const hidden = all.filter(isRoutine).length;
@@ -185,7 +197,9 @@ export function Calendar() {
                 <p role="status" className="mb-3 text-sm text-warn">Only the newest {data.truncated.join(" and ")} were checked; this view may be missing older items.</p>
               )}
               {items.length === 0 && <p className="mb-3 text-sm text-ink-dim">Nothing on the calendar for this range{!routines && hidden > 0 ? " (routines are hidden)" : ""}{project !== "all" ? " in this workspace" : ""}.</p>}
-              <Grid view={view} from={data.from} to={data.to} items={items} today={today} anchor={anchor} zone={zone} open={(day) => { setAnchor(day); setView("day"); }} />
+              {moved && <p role="status" className="mb-3 text-sm text-ok">{moved}</p>}
+              <Grid view={view} from={data.from} to={data.to} items={items} today={today} anchor={anchor} zone={zone}
+                open={(day) => { setAnchor(day); setView("day"); }} moved={(m) => { setMoved(m); reload(); }} />
             </>
           )}
         </Card>

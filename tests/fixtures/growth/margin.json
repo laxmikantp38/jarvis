@@ -1,0 +1,73 @@
+{
+ "ok": true,
+ "generated_at": "2026-12-14T08:00:00+05:30",
+ "period": {
+  "from": "2026-12-07T00:00:00+05:30",
+  "to": "2026-12-14T00:00:00+05:30",
+  "to_exclusive": true,
+  "timezone": "Asia/Kolkata",
+  "days": 7
+ },
+ "source": "ghumr-db",
+ "data": {
+  "gateway_fee_pct": 2,
+  "totals": {
+   "orders": 4,
+   "net_revenue_ex_tax": {
+    "amount": "6072.00",
+    "basis": "actual"
+   },
+   "product_cost": {
+    "amount": "4900.00",
+    "basis": "actual"
+   },
+   "shipping_cost": {
+    "amount": "0.00",
+    "basis": "actual"
+   },
+   "gateway_fee": {
+    "amount": "127.44",
+    "basis": "estimated",
+    "estimated": true
+   },
+   "supplier_shipping": {
+    "amount": null,
+    "basis": "missing"
+   },
+   "return_cost": {
+    "amount": null,
+    "basis": "missing"
+   },
+   "discounts_in_price": {
+    "amount": "0.00",
+    "basis": "actual"
+   },
+   "contribution_margin": {
+    "amount": "1044.56",
+    "basis": "estimated"
+   },
+   "contribution_pct": 17.2
+  },
+  "missing": [
+   {
+    "item": "gateway_fee",
+    "basis": "estimated",
+    "note": "Payment gateway fees are not stored: estimated at 2% of each order total."
+   },
+   {
+    "item": "supplier_shipping",
+    "basis": "missing",
+    "note": "A supplier's own shipping charge on drop-ship orders is not stored."
+   },
+   {
+    "item": "return_cost",
+    "basis": "missing",
+    "note": "Return, RTO and exchange costs are not stored."
+   }
+  ],
+  "orders": []
+ },
+ "warnings": [
+  "Orders belong to the period they were created in (IST), as on the admin dashboard."
+ ]
+}

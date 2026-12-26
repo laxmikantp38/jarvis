@@ -4,12 +4,12 @@ No model paints anything here, so the garment in the post is the garment on
 the site - which is the point for a shop. Three looks share one typesetter:
 editorial (photo full-bleed, a paper fade carrying the words), bold (a brand
 colour block with the photo framed) and minimal (paper, a rounded card, air).
+The fourth, poster (the model beside a festive brand column), lives in poster.py.
 """
 
 from __future__ import annotations
 
 import logging
-import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -37,10 +37,12 @@ from aos.adapters.media.canvas import (
     paste_round,
     rgb,
     rounded,
+    site_host,
     tracked_width,
     width_of,
     wrap,
 )
+from aos.adapters.media.poster import is_model_shot, poster
 from aos.ports.media import BrandKit, MediaError, PostDesign, Product, Rendered
 
 log = logging.getLogger(__name__)
@@ -51,6 +53,7 @@ JPEG_QUALITY = 92
 MARGIN = 72
 BUTTON_HEIGHT = 78
 STORY_HEIGHT = 1600
+POSTER_CANDIDATES = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,8 +97,23 @@ class PostCompositor:
         if not product.images:
             msg = f"{product.title or product.url} has no image to compose"
             raise MediaError(msg)
-        photo = fetch(product.images[0], out.parent / ".cache")
+        cache = out.parent / ".cache"
+        photo = fetch(product.images[0], cache)
+        if design.style == "poster":
+            photo = _model_shot(product.images, cache) or photo
         return compose_on(photo, design, kit, out)
+
+
+def _model_shot(images: tuple[str, ...], cache: Path) -> Path | None:
+    """The first of a product's photos that shows the garment worn, full height."""
+    for source in images[:POSTER_CANDIDATES]:
+        try:
+            path = fetch(source, cache)
+            if is_model_shot(open_image(path)):
+                return path
+        except MediaError as failure:
+            log.debug("poster photo %s skipped: %s", source, failure)
+    return None
 
 
 def compose_on(image_path: Path, design: PostDesign, kit: BrandKit, out: Path) -> Rendered:
@@ -110,17 +128,16 @@ def compose_on(image_path: Path, design: PostDesign, kit: BrandKit, out: Path) -
         notes.append(f"unknown style {design.style!r}; used editorial")
         style = STYLES["editorial"]
     if not design.cta:
-        design = replace(design, cta=f"Shop at {site_host(kit.site)}")
+        lead = "Shop Now at" if style is poster else "Shop at"
+        design = replace(design, cta=f"{lead} {site_host(kit.site)}")
     page = style(open_image(image_path), design, kit, size)
     out.parent.mkdir(parents=True, exist_ok=True)
+    if out.suffix.lower() == ".png":
+        page.convert("RGB").save(out, "PNG", optimize=True)
+        return Rendered(out, NAME, "image/png", tuple(notes))
     # 4:4:4 chroma keeps thin red serifs from bleeding into the paper.
     page.convert("RGB").save(out, "JPEG", quality=JPEG_QUALITY, subsampling=0, optimize=True)
     return Rendered(out, NAME, "image/jpeg", tuple(notes))
-
-
-def site_host(site: str) -> str:
-    host = urllib.parse.urlparse(site if "//" in site else f"//{site}").netloc or site
-    return host.removeprefix("www.")
 
 
 def render_card(
@@ -383,4 +400,9 @@ def _minimal(
 
 type Style = Callable[[Image.Image, PostDesign, BrandKit, tuple[int, int]], Image.Image]
 
-STYLES: dict[str, Style] = {"editorial": _editorial, "bold": _bold, "minimal": _minimal}
+STYLES: dict[str, Style] = {
+    "editorial": _editorial,
+    "bold": _bold,
+    "minimal": _minimal,
+    "poster": poster,
+}

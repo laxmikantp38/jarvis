@@ -50,6 +50,7 @@ class SqliteApprovalRepository:
             row.outcome = request.outcome.value
             row.decided_at = request.decided_at
             row.decided_by = request.decided_by.value if request.decided_by else None
+            row.chosen = json.dumps(dict(request.chosen)) if request.chosen else ""
 
     def get(self, request_id: str) -> Request | None:
         with self._sessions() as session:
@@ -140,7 +141,21 @@ def _to_request(row: ApprovalRow) -> Request:
         outcome=Outcome(row.outcome),
         decided_at=_utc(row.decided_at),
         decided_by=Channel(row.decided_by) if row.decided_by else None,
+        chosen=_chosen(row.chosen),
     )
+
+
+def _chosen(text: str | None) -> tuple[tuple[str, str], ...]:
+    """What he fixed when deciding, stored as a JSON object; anything unreadable is nothing."""
+    if not text:
+        return ()
+    try:
+        found = json.loads(text)
+    except ValueError:
+        return ()
+    if not isinstance(found, dict):
+        return ()
+    return tuple((str(k), str(v)) for k, v in found.items())
 
 
 def _to_action(row: ActionRow) -> Action:

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from aos.app.marketing.package import version_of
 from aos.app.marketing.studio import Studio, StudioError
 from aos.domain.execution.approval import Outcome
 from aos.domain.execution.brief import CHECK_PREFIX, EXTRA_MARK, POST_MARK
@@ -31,6 +32,14 @@ FIELDS = (
     "title",
     "hashtags",
     "scheduled_for",
+    "ig_caption",
+    "fb_caption",
+    "cta",
+    "link",
+    "format",
+    "campaign",
+    "proposed_time",
+    "version",
 )
 """What the approval pins, in the order a change is named."""
 CAPTION_SHOWN = 300
@@ -44,6 +53,14 @@ _LABELS = {
     "title": "the title",
     "hashtags": "the hashtags",
     "scheduled_for": "the scheduled time",
+    "ig_caption": "the Instagram caption",
+    "fb_caption": "the Facebook caption",
+    "cta": "the call to action",
+    "link": "the link",
+    "format": "the format",
+    "campaign": "the campaign",
+    "proposed_time": "the proposed time",
+    "version": "the content",
 }
 _RECENT = 200
 
@@ -58,15 +75,21 @@ def hashtags(caption: str) -> list[str]:
     return list(dict.fromkeys(_HASHTAG.findall(caption)))
 
 
-def snapshot(
+def snapshot(  # noqa: PLR0913 - the post's facts; the version is keyword-only
     asset: Asset,
     file_path: Path,
     platforms: Sequence[str],
     accounts: Mapping[str, str],
     scheduled_for: str = "",
+    *,
+    version: str = "",
 ) -> dict[str, str]:
-    """Everything about one post that an approval stands for. Empty `scheduled_for` means now."""
+    """Everything about one post that an approval stands for. Empty `scheduled_for` means now.
+
+    `version` is the content version over the whole package and its media: any edit moves it.
+    """
     chosen = sorted(dict.fromkeys(p.strip().lower() for p in platforms if p.strip()))
+    tags = asset.hashtags or tuple(hashtags(asset.caption))
     return {
         "asset": asset.id,
         "kind": asset.kind.value,
@@ -76,8 +99,16 @@ def snapshot(
         "accounts": ",".join(f"{p}={accounts.get(p, '')}" for p in chosen),
         "caption": asset.caption,
         "title": asset.title,
-        "hashtags": " ".join(hashtags(asset.caption)),
+        "hashtags": " ".join(tags),
         "scheduled_for": scheduled_for.strip(),
+        "ig_caption": asset.ig_caption,
+        "fb_caption": asset.fb_caption,
+        "cta": asset.cta,
+        "link": asset.link,
+        "format": asset.post_format,
+        "campaign": asset.campaign,
+        "proposed_time": asset.proposed_time,
+        "version": version,
     }
 
 
@@ -105,6 +136,14 @@ def describe(snap: Mapping[str, str]) -> str:
         f"  caption: {caption or '(none)'}",
         f"  hashtags: {snap.get('hashtags') or 'none'}",
     ]
+    for name, label in (("ig_caption", "instagram"), ("fb_caption", "facebook")):
+        own = " ".join(snap.get(name, "").split())
+        if own:
+            lines.append(f"  {label} caption: {own[: CAPTION_SHOWN - 3]}")
+    if snap.get("link"):
+        lines.append(f"  link: {snap['link']}")
+    if snap.get("version"):
+        lines.append(f"  version: {snap['version'][:8]}")
     if snap.get("title"):
         lines.append(f"  title: {' '.join(snap['title'].split())}")
     lines.append(f"  scheduled: {snap.get('scheduled_for') or 'now'}")
@@ -133,6 +172,8 @@ def diff(approved: str, current: Mapping[str, str]) -> str | None:
         return "the approval was given without the post's details"
     now = digests(current)
     changed = [f for f in FIELDS if then.get(f) != now[f]]
+    if len(changed) > 1 and "version" in changed:  # the version moves with any other field
+        changed.remove("version")
     if not changed:
         return None
     names = [_label(f, current) for f in changed]
@@ -161,6 +202,7 @@ class PostSnapshots:
             platforms,
             accounts,
             inputs.get("scheduled_for", ""),
+            version=version_of(self.studio.root, asset),
         )
 
     def describe(self, snap: Mapping[str, str]) -> str:
