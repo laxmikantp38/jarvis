@@ -3,6 +3,7 @@
 ## Needs
 
 - Python 3.12 or newer from [python.org](https://www.python.org/downloads/).
+- Apple's command line tools (`xcode-select --install`), for the microphone at login.
 - Node.js, only to rebuild the interface; without it the last build is used.
 - About 5 GB free on a Mac that needs the small Linux system for calls (see below).
 
@@ -31,7 +32,10 @@ Closing the window leaves the service, voice and Telegram running.
 ## What start at login writes
 
 - `~/Library/LaunchAgents/local.aos.service.plist`: runs the service.
-- `~/.aos/aos-keeper.sh`: the script it runs. It starts the service again 30 s after it ends, and stops for a
+- `~/.aos/Service.app`: a small app the LaunchAgent starts, built from `platforms/mac/service_app.m`. macOS gives
+  the microphone to an app, and Python from python.org may not ask for it, so a service started without this
+  app hears only silence. It is not rebuilt unless it changes, because the permission belongs to that build.
+- `~/.aos/aos-keeper.sh`: the script that app runs. It starts the service again 30 s after it ends, and stops for a
   Quit or when another copy is running (exit code 2). It holds the project's full path, so install again after
   moving the folder.
 - `~/Library/LaunchAgents/local.aos.<name>.plist` and `<name>.app`: the app window.
@@ -40,7 +44,8 @@ The log is `logs/autostart.log`; the service's own logs are in `logs/live/`.
 
 ## Permissions macOS asks for
 
-System Settings > Privacy & Security. They are asked for "Python" (or the terminal that started it):
+System Settings > Privacy & Security. They are asked in the assistant's name when it starts at login, and in
+the terminal's or editor's name when it was started there:
 
 - **Microphone:** voice.
 - **Accessibility:** typing into other apps.
@@ -73,5 +78,5 @@ Remove it with `~/.local/bin/limactl delete -f calls`. Calls then arrive as voic
 |---|---|
 | `CERTIFICATE_VERIFY_FAILED` | Python from python.org has no certificates. The service uses the ones from `certifi` (`machine.prepare`); your own scripts need `SSL_CERT_FILE=$(.venv/bin/python -m certifi)` |
 | Telegram log says `Conflict: terminated by other getUpdates request` | Another computer is running it. Stop that one |
-| Voice hears nothing | Allow the microphone (above), then restart the service |
+| Voice hears nothing | `logs/autostart.log` says `microphone: allowed` or `not allowed` at each start. If not allowed, switch it on in System Settings > Privacy & Security > Microphone, then restart. If that line is missing, run `xcode-select --install`, then `run.py --install-autostart` |
 | `calling needs kurigram ...` | Run `scripts/mac/setup.sh` again |
