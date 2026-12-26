@@ -203,3 +203,7 @@ def _process_name(pid: int) -> str:
         return str(psutil.Process(pid).name())
     except (psutil.Error, OSError):
         return ""
+
+
+def create() -> LinuxDesktop:
+    return LinuxDesktop()

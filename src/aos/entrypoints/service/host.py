@@ -7,9 +7,7 @@ nobody opens (FR-97).
 
 from __future__ import annotations
 
-import ctypes
 import logging
-import os
 import signal
 import threading
 from dataclasses import dataclass
@@ -32,6 +30,7 @@ from aos.domain.work.social import default_accounts
 from aos.entrypoints.api.app import create_app
 from aos.entrypoints.api.server import LocalInterface
 from aos.entrypoints.service.wiring import Runtime, build
+from aos.platforms import part
 from aos.ports.channel import InboundMessage, OutboundMessage
 
 log = logging.getLogger(__name__)
@@ -65,7 +64,6 @@ class ServiceHost:
         self._stop = threading.Event()
         self._clean = threading.Event()
         """Set once the clean stop has finished; a shutdown handler waits for it."""
-        self._console_handler: object | None = None
         self._usage_pruned = ""
         self._events_pruned = ""
 
@@ -462,32 +460,7 @@ class ServiceHost:
 
         for sig in (signal.SIGINT, signal.SIGTERM, getattr(signal, "SIGBREAK", signal.SIGINT)):
             signal.signal(sig, handle)
-        if os.name == "nt":
-            self._watch_windows_shutdown()
-
-    def _watch_windows_shutdown(self) -> None:
-        """Treat closing the console, logging off and shutting down as a clean stop.
-
-        Windows sends these to a console process as control events, not as signals, and kills
-        it a few seconds later. The handler asks the main thread to stop and waits for the stop
-        to finish, so an ordinary shutdown of the PC is not reported as a crash next morning.
-        """
-        close, logoff, shutdown = 2, 5, 6
-
-        @ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_uint)  # type: ignore[attr-defined,untyped-decorator,unused-ignore]
-        def handler(event: int) -> int:
-            if event not in {close, logoff, shutdown}:
-                return 0  # ctrl-c and ctrl-break stay with Python's own handling
-            log.info("windows control event %s, shutting down", event)
-            self._stop.set()
-            self._clean.wait(CLEAN_STOP_WAIT)
-            return 1
-
-        try:
-            ctypes.windll.kernel32.SetConsoleCtrlHandler(handler, True)  # type: ignore[attr-defined,unused-ignore]
-            self._console_handler = handler  # kept: a collected callback would crash the process
-        except Exception:
-            log.warning("could not watch for windows shutdown events", exc_info=True)
+        part("shutdown").watch(self._stop, self._clean, CLEAN_STOP_WAIT)
 
     def _require_runtime(self) -> Runtime:
         if self._runtime is None:  # pragma: no cover - programmer error

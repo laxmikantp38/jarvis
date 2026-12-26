@@ -93,6 +93,7 @@ ignore = [
 "src/aos/voice_app/*" = ["PLC0415"]         # heavy modules load on first use, to stay light
 "src/aos/entrypoints/service/voice_wiring.py" = ["PLC0415"]  # the voice loads only if enabled
 "src/aos/desktop/*" = ["PLC0415"]           # pywebview loads only when the window opens
+"src/aos/platforms/*" = ["PLC0415"]         # each system's own libraries load only when used
 "src/aos/desktop/__main__.py" = ["T20", "PLC0415"]  # the app window's own entrypoint
 "src/aos/adapters/notification/*" = ["T20"] # a console notifier prints; that is the job
 "src/aos/adapters/channel/stub.py" = ["T20"]  # the dev channel prints instead of sending

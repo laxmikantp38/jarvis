@@ -22,7 +22,9 @@ from typing import Any
 
 import psutil  # type: ignore[import-untyped,unused-ignore]
 
-from aos.adapters.desktop.win32_parts import (
+from aos.platforms.process import SHORT_TIMEOUT_SECONDS
+from aos.platforms.windows.machine import run_script as run_powershell
+from aos.platforms.windows.win32_parts import (
     INPUT_KEYBOARD,
     KEYEVENTF_KEYUP,
     VK_MENU,
@@ -38,7 +40,6 @@ from aos.adapters.desktop.win32_parts import (
     _type_of,
     _win32,
 )
-from aos.adapters.execution.system_tools import SHORT_TIMEOUT_SECONDS, run_powershell
 from aos.ports.desktop import (
     MAXIMISED,
     MINIMISED,
@@ -410,3 +411,7 @@ class WindowsDesktop:
         if sent != len(events):
             msg = f"only {sent} of {len(events)} key events went through"
             raise OSError(msg)
+
+
+def create() -> WindowsDesktop:
+    return WindowsDesktop()

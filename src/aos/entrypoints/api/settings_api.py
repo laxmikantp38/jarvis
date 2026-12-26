@@ -20,6 +20,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from aos.common import paths
+from aos.platforms import part
 
 if TYPE_CHECKING:
     from aos.entrypoints.service.wiring import Runtime
@@ -29,8 +30,6 @@ log = logging.getLogger(__name__)
 NO_STORE = {"Cache-Control": "no-store"}
 BACKUPS_SHOWN = 10
 AUDIT_LIMIT = 100
-LAUNCHER_NAME = "PersonalAgentOS.vbs"
-"""The Startup-folder script `run.py --install-autostart` writes."""
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 ENV_HELP = "Set it in .env and restart."
 CONFIG_HELP = "Edit config.toml and restart."
@@ -79,11 +78,7 @@ def _backups(environment: str) -> list[dict[str, Any]]:
 
 
 def _start_at_login() -> bool:
-    appdata = os.environ.get("APPDATA")
-    if not appdata:
-        return False
-    startup = Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
-    return (startup / LAUNCHER_NAME).is_file()
+    return part("startup").installed() is not None
 
 
 def _telegram(runtime: Runtime) -> dict[str, Any]:

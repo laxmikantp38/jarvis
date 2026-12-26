@@ -16,7 +16,6 @@ import os
 import shlex
 import shutil
 import subprocess
-import sys
 import webbrowser
 from dataclasses import dataclass
 from datetime import datetime
@@ -25,70 +24,28 @@ from pathlib import Path
 from aos.adapters.execution.filesystem import Confined
 from aos.adapters.execution.system_tools import (
     SHORT_TIMEOUT_SECONDS,
-    powershell_args,
-    run_powershell,
     run_process,
     trimmed,
-    with_env,
 )
+from aos.platforms import part
 from aos.ports.execution import ToolResult
 
 log = logging.getLogger(__name__)
 
-if sys.platform == "win32":
-    _DETACHED = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-else:
-    _DETACHED = 0
-
-SHUTDOWN_DELAY_SECONDS = 60
-NOTIFY_SECONDS = 10
-
-_POWER: dict[str, list[str]] = {
-    "lock": ["rundll32.exe", "user32.dll,LockWorkStation"],
-    # With hibernation enabled Windows hibernates instead; both wake the same way.
-    "sleep": ["rundll32.exe", "powrprof.dll,SetSuspendState", "0,1,0"],
-    "restart": ["shutdown.exe", "/r", "/t", str(SHUTDOWN_DELAY_SECONDS)],
-    "shutdown": ["shutdown.exe", "/s", "/t", str(SHUTDOWN_DELAY_SECONDS)],
-    "cancel": ["shutdown.exe", "/a"],
-}
-# These return only after the machine wakes or unlocks, so they are not waited on.
-_FIRE_AND_FORGET = frozenset({"lock", "sleep"})
-
-# The text arrives through the environment so nothing the model wrote is ever
-# parsed as PowerShell.
-_BALLOON = f"""
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName System.Drawing
-$icon = New-Object System.Windows.Forms.NotifyIcon
-$icon.Icon = [System.Drawing.SystemIcons]::Information
-$icon.BalloonTipTitle = $env:AOS_NOTIFY_TITLE
-$icon.BalloonTipText = $env:AOS_NOTIFY_TEXT
-$icon.Visible = $true
-$icon.ShowBalloonTip({NOTIFY_SECONDS * 1000})
-Start-Sleep -Seconds {NOTIFY_SECONDS}
-$icon.Dispose()
-"""
+machine = part("machine")
 
 
 def _spawn(args: list[str], env: dict[str, str] | None = None) -> None:
     """Start and walk away. Raises OSError if it cannot start at all."""
     subprocess.Popen(  # noqa: S603 - list args, no shell; approved upstream
         args,
-        creationflags=_DETACHED,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         close_fds=True,
         env=env,
+        **machine.DETACHED,
     )
-
-
-def _shell_open(target: str) -> None:
-    """Whatever Windows would do on a double-click, including App Paths lookups."""
-    if sys.platform == "win32":
-        os.startfile(target)  # noqa: S606 - opening is the tool's whole purpose
-    else:
-        webbrowser.open(target)
 
 
 def _opened(what: str, verb: str = "opened") -> ToolResult:
@@ -117,7 +74,7 @@ class OpenThing:
                 path = Confined(self.roots).resolve(target)
                 if not path.exists():
                     return ToolResult(ok=False, error=f"{path} does not exist", stage="open")
-                _shell_open(str(path))
+                machine.shell_open(str(path))
                 return _opened(str(path))
             return _launch(target, inputs.get("args", ""))
         except PermissionError as refusal:
@@ -128,12 +85,12 @@ class OpenThing:
 
 def _launch(app: str, raw_args: str) -> ToolResult:
     """Detached, so the app outlives the call and never ties up the tick loop."""
+    args = shlex.split(raw_args, posix=os.name != "nt") if raw_args else []
     exe = shutil.which(app)
     if exe is None:
-        # Not on PATH, but Windows may still know it (chrome, excel) via App Paths.
-        _shell_open(app)
+        # Not on PATH, but the system may still know it by name (chrome, excel, Safari).
+        machine.open_app(app, args)
         return _opened(app, "started")
-    args = shlex.split(raw_args, posix=False) if raw_args else []
     _spawn([exe, *args])
     return _opened(exe, "started")
 
@@ -174,13 +131,13 @@ class Power:
 
     def invoke(self, inputs: dict[str, str]) -> ToolResult:
         action = inputs.get("action", "").strip().lower()
-        args = _POWER.get(action)
+        args = machine.POWER.get(action)
         if args is None:
-            known = "|".join(_POWER)
+            known = "|".join(machine.POWER)
             return ToolResult(ok=False, error=f"action must be one of {known}", stage="inputs")
 
         log.warning("power action: %s", action)
-        if action in _FIRE_AND_FORGET:
+        if action in machine.FIRE_AND_FORGET:
             try:
                 _spawn(args)
             except OSError as failure:
@@ -190,7 +147,7 @@ class Power:
         result = run_process(args, timeout=SHORT_TIMEOUT_SECONDS)
         if not result.ok:
             return result
-        undo = f"in {SHUTDOWN_DELAY_SECONDS}s; send action=cancel to stop it"
+        undo = f"in {machine.SHUTDOWN_DELAY_SECONDS}s; send action=cancel to stop it"
         note = {
             "cancel": "pending shutdown or restart cancelled",
             "restart": f"restarting {undo}",
@@ -210,15 +167,10 @@ class Notify:
         if not text:
             return ToolResult(ok=False, error="no text given", stage="inputs")
         title = inputs.get("title", "").strip() or "Assistant"
-        env = with_env(AOS_NOTIFY_TEXT=text[:250], AOS_NOTIFY_TITLE=title[:60])
         try:
-            _spawn(powershell_args(_BALLOON), env=env)
-        except OSError:
-            # No PowerShell is unlikely, but msg.exe is a cruder way to the same end.
-            try:
-                _spawn(["msg.exe", "*", f"{title}: {text}"])
-            except OSError as failure:
-                return ToolResult(ok=False, error=f"no way to notify: {failure}", stage="spawn")
+            machine.notify(title[:60], text[:250])
+        except OSError as failure:
+            return ToolResult(ok=False, error=f"no way to notify: {failure}", stage="spawn")
         return ToolResult(ok=True, outputs={"shown": text[:250]}, landed=("notification shown",))
 
 
@@ -232,12 +184,9 @@ class Clipboard:
 
     def invoke(self, inputs: dict[str, str]) -> ToolResult:
         text = inputs.get("text", "")
+        result: ToolResult
         if text:
-            result = run_powershell(
-                "Set-Clipboard -Value $env:AOS_CLIPBOARD",
-                timeout=SHORT_TIMEOUT_SECONDS,
-                env=with_env(AOS_CLIPBOARD=text),
-            )
+            result = machine.write_clipboard(text)
             if not result.ok:
                 return result
             return ToolResult(
@@ -246,7 +195,7 @@ class Clipboard:
                 landed=(f"copied {len(text)} chars to the clipboard",),
             )
 
-        result = run_powershell("Get-Clipboard -Raw", timeout=SHORT_TIMEOUT_SECONDS)
+        result = machine.read_clipboard()
         if not result.ok:
             return result
         content = result.outputs.get("stdout", "").removesuffix("\r\n").removesuffix("\n")

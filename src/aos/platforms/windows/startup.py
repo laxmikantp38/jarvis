@@ -16,7 +16,11 @@ Standard library only: `run.py` writes the script before any dependency exists.
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from pathlib import Path
+from typing import Any
 
 from aos.common.paths import QUIT_FLAG
 
@@ -65,3 +69,76 @@ def keeper_script(python: Path, root: Path, environment: str = "live") -> str:
         "End Function",
     ]
     return "\r\n".join(lines) + "\r\n"
+
+
+def folder() -> Path:
+    appdata = os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming"))
+    return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
+
+
+def installed() -> Path | None:
+    """The login script, when it is there."""
+    found = folder() / LAUNCHER
+    return found if found.is_file() else None
+
+
+def install(python: Path, root: Path) -> Path:
+    """The Startup folder needs no administrator and no stored password, and it runs inside the
+    interactive session, which is what lets screenshots and on-screen notifications work."""
+    target = folder() / LAUNCHER
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(keeper_script(python, root), encoding="utf-8", newline="")
+    return target
+
+
+def remove() -> bool:
+    (folder() / "PersonalAgentOS-App.vbs").unlink(missing_ok=True)  # the old browser opener
+    found = installed()
+    if found is None:
+        return False
+    found.unlink()
+    return True
+
+
+def command(launcher: Path) -> list[str]:
+    """Runs the installed keeper now, as login does."""
+    return ["wscript.exe", str(launcher)]
+
+
+def spawn_options() -> dict[str, Any]:
+    """Hidden, and not ended by a Ctrl-C meant for the starter."""
+    if sys.platform != "win32":
+        return {}
+    return {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
+
+
+def local_paths(text: str, root: Path, home: Path) -> str:
+    """The example config already has Windows folders."""
+    del root, home
+    return text
+
+
+def boot_help(python: Path, root: Path, task: str) -> list[str]:
+    """Task Scheduler, not NSSM: NSSM has had no stable release in over a decade."""
+    quote = chr(34)
+    escaped = chr(92) + quote
+    target = escaped + str(python) + escaped
+    script = escaped + str(root / "run.py") + escaped
+    user = os.environ.get("USERNAME", "%USERNAME%")
+    line = (
+        f"schtasks /Create /TN {quote}{task}{quote} /SC ONSTART /RL HIGHEST /F "
+        f"/TR {quote}{target} {script} --env live{quote} "
+        f"/RU {quote}{user}{quote} /RP *"
+    )
+    return [
+        "Run this once, in an ELEVATED terminal:",
+        "",
+        f"  {line}",
+        "",
+        "It prompts for your Windows password. That is what lets the task run when",
+        "nobody is logged in, which is what makes the 06:00 nudge fire after an",
+        "overnight reboot. Windows stores it, this project never sees it.",
+        "",
+        "Prefer not to store it? Use /SC ONLOGON and drop /RU and /RP. The trade is",
+        "that nudges only fire once you have logged in.",
+    ]

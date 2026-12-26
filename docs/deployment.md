@@ -1,13 +1,15 @@
 # Deployment
 
+For a first setup on any system, follow [setup/](setup/README.md). This document has the details, mostly for
+Windows.
+
 The system runs on the owner's Windows PC as one Python service, started hidden at login. `run.py` is the
 only supported way to set it up and start it. It uses only the standard library, so it works before any
 dependency is installed, and it is safe to run again: it does only what is missing.
 
 ## Requirements
 
-- Windows 10 or 11 (startup and desktop control are Windows-first; the app window and voice also have Linux
-  and macOS paths, see [desktop-app.md](desktop-app.md)).
+- Windows 10 or 11, macOS or Linux (see [setup/](setup/README.md) for what differs).
 - Python 3.12 or newer. `uv` is used for installs when present, plain `pip` otherwise.
 - Node.js and npm, to build the interface. Without Node the last build in `frontend/dist` is served.
 - A microphone and speaker for the voice (optional).
@@ -71,7 +73,7 @@ $env:AOS_ENVIRONMENT = "live"; .venv\Scripts\python.exe -m aos.entrypoints.cli s
 
 **The service.** `python run.py --install-autostart` writes
 `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\PersonalAgentOS.vbs` (the text comes from
-`src/aos/desktop/keeper.py`; run the command again after an update to rewrite it). At every login it runs, hidden:
+`src/aos/platforms/windows/startup.py`; run the command again after an update to rewrite it). At every login it runs, hidden:
 
 ```
 flag = <repo>\data\live\state\quit-requested

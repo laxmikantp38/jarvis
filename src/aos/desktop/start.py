@@ -1,8 +1,8 @@
 """Opening the app starts everything again: the quit flag is cleared and a stopped service started.
 
-The service is started the way login starts it: on Windows, the installed keeper script
-(`aos.desktop.keeper`) under wscript, which runs `run.py --env <env>` hidden and restarts it.
-Without that script (not installed, or not Windows) `run.py` is started on its own, hidden.
+The service is started the way login starts it: the installed keeper script
+(`aos.platforms.<os>.startup`), which runs `run.py --env <env>` hidden and restarts it.
+Without that script `run.py` is started on its own, hidden.
 Nothing is started while the service answers, or while a keeper or a service process is
 already running (it may still be setting up, which takes minutes after an update).
 """
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import re
 import subprocess
 import sys
 from collections.abc import Callable, Iterable
@@ -18,10 +19,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from aos.desktop.keeper import LAUNCHER
+from aos.platforms import part
 
 log = logging.getLogger(__name__)
 
+KEEPERS = ("personalagentos.vbs", "aos-keeper.sh")
 UP = "up"
 STARTING = "starting"
 STARTED = "started"
@@ -42,11 +44,11 @@ def clear_quit(flag: Path) -> bool:
 def is_service(args: list[str]) -> bool:
     """A command line that is the service or its keeper (not the app, not a one-off command)."""
     line = " ".join(args).lower()
-    if LAUNCHER.lower() in line:
+    if any(keeper in line for keeper in KEEPERS):
         return True
     if "aos.entrypoints.service" in line:
         return True
-    names = [Path(a).name.lower() for a in args]
+    names = [re.split(r"[/\\]", a)[-1].lower() for a in args]
     return "run.py" in names and "--env" in names and "app" not in names
 
 
@@ -66,13 +68,6 @@ def already_running(lines: Callable[[], Iterable[list[str]]] = _command_lines) -
     return any(is_service(args) for args in lines())
 
 
-def _console_python() -> Path:
-    """python.exe beside pythonw.exe: the service runs in a hidden console, as at login."""
-    here = Path(sys.executable)
-    console = here.with_name("python.exe")
-    return console if sys.platform == "win32" and console.exists() else here
-
-
 def start_service(root: Path, environment: str, launcher: Path | None, spawn: Spawn) -> str:
     """Start the keeper (or the service alone); returns STARTED or FAILED."""
     quiet: dict[str, Any] = {
@@ -81,15 +76,14 @@ def start_service(root: Path, environment: str, launcher: Path | None, spawn: Sp
         "stdout": subprocess.DEVNULL,
         "stderr": subprocess.DEVNULL,
     }
-    if sys.platform == "win32":
-        quiet["creationflags"] = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
-    else:
-        quiet["start_new_session"] = True
+    startup = part("startup")
+    quiet |= startup.spawn_options()
     try:
-        if sys.platform == "win32" and launcher is not None and launcher.is_file():
-            spawn(["wscript.exe", str(launcher)], **quiet)
+        if launcher is not None and launcher.is_file():
+            spawn(startup.command(launcher), **quiet)
         else:
-            spawn([str(_console_python()), str(root / "run.py"), "--env", environment], **quiet)
+            python = part("window").console_python(Path(sys.executable))
+            spawn([str(python), str(root / "run.py"), "--env", environment], **quiet)
     except OSError:
         log.warning("could not start the service", exc_info=True)
         return FAILED

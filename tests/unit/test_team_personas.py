@@ -15,8 +15,10 @@ from aos.domain.team.personas import (
     VETERAN,
     persona_of,
 )
+from aos.platforms import part
 
 CHIEF_NAME = "Zed"
+MACHINE = part("machine")
 TEAM = roster(CHIEF_NAME)
 BY = {m.key: m for m in TEAM}
 
@@ -30,8 +32,10 @@ WORK = {
         "CTO, testing and quality to the QA Manager, business marketing, plans and "
         "posts to the Social Media & Content Manager, and product or UGC videos to the "
         "Video Editor. His personal channel, Explore The Unmapped, you handle "
-        "yourself and never give to a business colleague. You run his Windows PC "
-        "yourself: files, apps, processes, PowerShell, screenshots, power. Prefer the "
+        "yourself and never give to a business colleague. You run his "
+        f"{MACHINE.COMPUTER} "
+        f"yourself: files, apps, processes, {MACHINE.SCRIPT_LANGUAGE}, screenshots, power. "
+        "Prefer the "
         "narrow system.* tool over a raw shell, and before anything destructive say "
         "what it will do. When the CTO finishes a code change, have the QA Manager "
         "verify it before you call it done, naming the repo and what changed. Wait "

@@ -10,45 +10,15 @@ from __future__ import annotations
 
 import contextlib
 import os
-import sys
 from pathlib import Path
 from types import TracebackType
 from typing import IO, Self
 
+from aos.platforms import part
+
 
 class AlreadyRunning(RuntimeError):
     """Another copy holds the lock."""
-
-
-if sys.platform == "win32":
-    import msvcrt
-
-    def _try_lock(handle: IO[bytes]) -> bool:
-        try:
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        except OSError:
-            return False
-        return True
-
-    def _unlock(handle: IO[bytes]) -> None:
-        with contextlib.suppress(OSError):
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-
-else:
-    import fcntl
-
-    def _try_lock(handle: IO[bytes]) -> bool:
-        try:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            return False
-        return True
-
-    def _unlock(handle: IO[bytes]) -> None:
-        with contextlib.suppress(OSError):
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
 class SingleInstance:
@@ -60,7 +30,7 @@ class SingleInstance:
     def __enter__(self) -> Self:
         self.lock_path.parent.mkdir(parents=True, exist_ok=True)
         handle = self.lock_path.open("a+b")
-        if not _try_lock(handle):
+        if not part("lock").try_lock(handle):
             handle.close()
             raise AlreadyRunning(str(self.lock_path))
         handle.seek(0)
@@ -81,7 +51,7 @@ class SingleInstance:
         handle, self._handle = self._handle, None
         if handle is None:
             return
-        _unlock(handle)
+        part("lock").unlock(handle)
         handle.close()
 
     def nudge(self) -> None:

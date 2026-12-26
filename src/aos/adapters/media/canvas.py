@@ -17,6 +17,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
+from aos.platforms import part
 from aos.ports.media import MediaError
 
 log = logging.getLogger(__name__)
@@ -25,7 +26,9 @@ type Font = ImageFont.FreeTypeFont | ImageFont.ImageFont
 type RGB = tuple[int, int, int]
 type Box = tuple[int, int, int, int]
 
-FONT_DIRS = (Path("C:/Windows/Fonts"), Path("/usr/share/fonts/truetype/dejavu"))
+_machine = part("machine")
+FONT_DIRS: tuple[Path, ...] = _machine.FONT_DIRS
+FONT_NAMES: dict[str, str] = _machine.FONT_NAMES
 SERIF_BOLD = ("georgiab.ttf", "palab.ttf", "cambriab.ttf", "timesbd.ttf", "DejaVuSerif-Bold.ttf")
 SERIF = ("georgia.ttf", "pala.ttf", "times.ttf", "DejaVuSerif.ttf")
 SANS_BOLD = ("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf")
@@ -40,7 +43,7 @@ SUPERSAMPLE = 4
 @functools.lru_cache(maxsize=64)
 def font(family: tuple[str, ...], size: int) -> Font:
     """The first installed face in `family`, or Pillow's own at that size."""
-    for name in family:
+    for name in (FONT_NAMES.get(each, each) for each in family):
         for candidate in (*(str(folder / name) for folder in FONT_DIRS), name):
             try:
                 return ImageFont.truetype(candidate, size)

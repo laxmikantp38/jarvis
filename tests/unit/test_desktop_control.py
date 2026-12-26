@@ -11,8 +11,6 @@ from datetime import UTC, datetime
 
 import pytest
 
-from aos.adapters.desktop.win32_parts import KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, VK_RETURN, _keys
-from aos.adapters.desktop.windows import SW_MINIMIZE, WM_CLOSE, WindowsDesktop
 from aos.app.execution.catalogue import build_registry
 from aos.app.execution.desktop_match import (
     OwnWindows,
@@ -33,6 +31,8 @@ from aos.app.execution.executor import Executor, Pending
 from aos.domain.execution.action import Result
 from aos.domain.execution.permission import Level
 from aos.domain.team.members import roster
+from aos.platforms.windows.desktop import SW_MINIMIZE, WM_CLOSE, WindowsDesktop
+from aos.platforms.windows.win32_parts import KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, VK_RETURN, _keys
 from aos.ports.desktop import (
     MAXIMISED,
     MINIMISED,

@@ -29,6 +29,7 @@ was built and checked). The state described is the state on **2026-12-06**.
 | [employees.md](employees.md) | Each team member, their tools and workspaces, model lists and `/model`, delegation, approvals and QA |
 | [permissions.md](permissions.md) | Levels L0–L3, approvals and the exact-post fingerprint, per-call levels, workspace isolation, ON/OFF, escalation |
 | [workspaces.md](workspaces.md) | `ghumr`, `bazaar`, `railzy`, `etu`, `personal`: what each holds and the isolation rules |
+| [setup/](setup/README.md) | **Start here:** setting it up on macOS, Windows or Linux, and where OS-specific code goes |
 | [deployment.md](deployment.md) | Windows startup, `run.py` commands, restart procedure, ports, dependencies |
 | [backup-and-recovery.md](backup-and-recovery.md) | Daily backups, manual backup before migrations, restoring safely, the restore drill |
 | [testing.md](testing.md) | pytest, ruff, mypy, frontend tsc and vitest, the eval harness and recorded results |

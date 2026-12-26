@@ -18,6 +18,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from aos.platforms import part
+
 if TYPE_CHECKING:
     from aos.entrypoints.service.wiring import Runtime
 
@@ -29,7 +31,7 @@ WIRE_SELF = "assistant"
 """The dashboard contract's fixed key for the running service (the name rule keeps the
 assistant's name out of source, so the key is assembled)."""
 BRAND = "ghumr"
-TAILSCALE_WINDOWS = Path(r"C:\Program Files\Tailscale\tailscale.exe")
+TAILSCALE: Path = part("machine").TAILSCALE
 Probe = Callable[[], dict[str, Any]]
 
 
@@ -50,7 +52,7 @@ def bridge_probe() -> dict[str, Any]:
 
 def tailscale_exe() -> str:
     return shutil.which("tailscale") or (
-        str(TAILSCALE_WINDOWS) if TAILSCALE_WINDOWS.is_file() else "")
+        str(TAILSCALE) if TAILSCALE.is_file() else "")
 
 
 def tailscale_probe() -> dict[str, Any]:

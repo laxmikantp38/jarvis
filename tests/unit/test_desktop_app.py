@@ -243,13 +243,17 @@ def test_the_starter_starts_only_what_is_not_running(tmp_path: Path) -> None:
     if sys.platform == "win32":
         assert spawned == [["wscript.exe", str(launcher)]]  # the keeper, as at login
     else:
-        assert spawned[0][-3:] == [str(tmp_path / "run.py"), "--env", "live"]
+        assert spawned == [["/bin/sh", str(launcher)]]
+    launcher.unlink()  # not installed: the service alone
+    assert starter(up=False, running=False)() == start.STARTED
+    assert spawned[-1][-3:] == [str(tmp_path / "run.py"), "--env", "live"]
 
 
 def test_what_counts_as_the_service_already_running(tmp_path: Path) -> None:
     from aos.desktop.start import clear_quit, is_service
 
     assert is_service(["wscript.exe", r"C:\Startup\PersonalAgentOS.vbs"])
+    assert is_service(["/bin/sh", "/Users/him/.aos/aos-keeper.sh"])
     assert is_service(["python.exe", r"D:\repo\run.py", "--env", "live"])
     assert is_service(["python.exe", "-m", "aos.entrypoints.service"])
     assert not is_service(["pythonw.exe", "-m", "aos.desktop"])

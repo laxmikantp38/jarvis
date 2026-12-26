@@ -10,7 +10,6 @@ import pytest
 from PIL import Image
 
 from aos.desktop.autostart import (
-    BROWSER_OPENER,
     Launch,
     install,
     paths_of,
@@ -19,6 +18,7 @@ from aos.desktop.autostart import (
     slug,
     uninstall,
 )
+from aos.platforms.windows.app_install import BROWSER_OPENER
 
 NAME = "Marvis"
 
@@ -168,7 +168,7 @@ def test_an_install_removes_the_browser_window_opener(tmp_path: Path, launch: La
 
 
 def test_the_keeper_restarts_the_service_until_a_quit_or_another_copy(tmp_path: Path) -> None:
-    from aos.desktop.keeper import keeper_script
+    from aos.platforms.windows.startup import keeper_script
 
     root = tmp_path / "repo"
     python = root / ".venv" / "Scripts" / "python.exe"
@@ -190,11 +190,12 @@ def test_the_keeper_restarts_the_service_until_a_quit_or_another_copy(tmp_path: 
 def test_install_autostart_writes_the_keeper(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from tests.unit.test_bootstrap import _load_bootstrap
+    from aos.platforms.windows import startup
 
-    boot = _load_bootstrap()
-    monkeypatch.setattr(boot.os, "name", "nt")
-    monkeypatch.setattr(boot, "_startup_folder", lambda: tmp_path / "Startup")
-    assert boot.install_autostart() == 0
+    monkeypatch.setattr(startup, "folder", lambda: tmp_path / "Startup")
+    assert startup.installed() is None
+    written_to = startup.install(tmp_path / "python.exe", tmp_path)
+    assert startup.installed() == written_to
     written = (tmp_path / "Startup" / "PersonalAgentOS.vbs").read_bytes()
     assert b"quit-requested" in written and b"\r\nLoop\r\n" in written
+    assert startup.remove() is True and startup.installed() is None

@@ -52,7 +52,7 @@ def state_dir(environment: str) -> Path:
 
 
 def quit_flag(environment: str) -> Path:
-    """Present from a quit until the app is opened again (see `aos.desktop.keeper`)."""
+    """Present from a quit until the app is opened again (see `aos.platforms.<os>.startup`)."""
     return state_dir(environment) / QUIT_FLAG
 
 

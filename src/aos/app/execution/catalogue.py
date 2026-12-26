@@ -25,8 +25,10 @@ from aos.app.notification.important_tool import SPECS as ESCALATION
 from aos.app.notification.send_file_tool import SPECS as SEND_FILE
 from aos.domain.execution.permission import Level
 from aos.domain.execution.registry import Registry, ToolSpec
+from aos.platforms import part
 
 L0, L1, L2, L3 = Level.OBSERVE, Level.SAFE, Level.APPROVAL, Level.HIGH_RISK
+_MACHINE = part("machine")
 _MINE = {"reads_untrusted_content": False}
 
 
@@ -231,7 +233,7 @@ def _machine(trusted: bool) -> tuple[ToolSpec, ...]:
         ),
         _spec(
             "system.powershell",
-            "run a PowerShell script on the PC",
+            f"run a {_MACHINE.SCRIPT_LANGUAGE} script on the {_MACHINE.COMPUTER}",
             "anything a script can do, including deleting data",
             risky,
             "script",

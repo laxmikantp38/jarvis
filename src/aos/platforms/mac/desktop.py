@@ -150,3 +150,7 @@ class MacDesktop:
     def read(self, window: Window, limit: int) -> str:
         msg = f"reading a window is {UNSUPPORTED}"
         raise DesktopUnavailable(msg)
+
+
+def create() -> MacDesktop:
+    return MacDesktop()

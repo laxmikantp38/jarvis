@@ -1,8 +1,8 @@
 """A noise the machine makes, because a silent notification is not a wake-up.
 
 Uses whatever the platform already has rather than shipping an audio stack for
-one beep. On Windows that is winsound, which is in the standard library; on
-anything else it falls back to the terminal bell.
+one beep (`aos.platforms`: winsound on Windows, a system sound elsewhere), and
+falls back to the terminal bell.
 
 It runs on its own thread and can always be stopped. An alarm that has to run
 to completion is one he will kill the process to escape, and then nothing
@@ -16,10 +16,7 @@ import sys
 import threading
 import time
 
-if sys.platform == "win32":  # pragma: no cover - platform specific
-    import winsound
-else:  # pragma: no cover - platform specific
-    winsound = None  # type: ignore[assignment]
+from aos.platforms import part
 
 log = logging.getLogger(__name__)
 
@@ -67,13 +64,8 @@ class SystemAlarm:
 
 def _beep() -> None:
     """Best effort. A machine that cannot beep must not take the system down."""
-    if winsound is not None:
-        try:
-            winsound.Beep(FREQUENCY_HZ, BEEP_MS)
-        except RuntimeError as failure:  # pragma: no cover - no audio device
-            log.debug("winsound failed: %s", failure)
-        else:
-            return
+    if part("machine").beep(FREQUENCY_HZ, BEEP_MS):
+        return
 
     # The terminal bell. Quiet, and silent under some configurations, which is
     # why it is the fallback rather than the mechanism.

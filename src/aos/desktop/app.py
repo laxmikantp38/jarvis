@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import html
 import logging
-import sys
 import threading
 import time
 import urllib.error
@@ -27,10 +26,10 @@ from pathlib import Path
 from typing import Any
 
 from aos.desktop.instance import SingleInstance
+from aos.platforms import part
 
 log = logging.getLogger(__name__)
 SAME_ZOOM = 0.01
-GUI_PYTHON = "pythonw.exe"
 
 RETRY_S = 2.0
 ENSURE_S = 20.0
@@ -155,8 +154,8 @@ def watch(  # noqa: PLR0913 - the window's helper thread takes everything it wat
             return
         if not dressed and getattr(window, "native", None) is not None:
             dressed = True
-            if sys.platform == "win32" and spec.icon.is_file():
-                set_windows_icon(window, spec.icon, spec.title)
+            if spec.icon.is_file():
+                part("window").dress(window, spec.icon, spec.title)
         if loaded:
             apply_zoom(window, spec.zoom)
         if not loaded and time.monotonic() - tried >= RETRY_S:
@@ -218,86 +217,7 @@ def open_window(
     return 0
 
 
-def set_windows_icon(window: Any, icon: Path, name: str = "") -> None:
-    """Put the .ico on the native form, so the title bar and taskbar show it, not Python's.
-
-    pywebview's Windows backend takes no icon option; the form underneath does.
-    """
-    try:
-        import clr  # type: ignore[import-untyped]  # pythonnet, which pywebview's backend uses
-
-        clr.AddReference("System.Drawing")
-        from System.Drawing import Icon  # type: ignore[import-not-found]
-
-        form = window.native
-        loaded = Icon(str(icon))
-
-        def apply() -> None:
-            form.Icon = loaded
-
-        if form.InvokeRequired:
-            from System import Action  # type: ignore[import-not-found]
-
-            form.Invoke(Action(apply))
-        else:
-            apply()
-        stamp_taskbar_identity(int(form.Handle.ToInt64()), icon, name)
-    except Exception:  # a missing icon must never break the window
-        log.debug("could not set the window icon", exc_info=True)
-
-
-def app_user_model_id(name: str) -> str:
-    """The one Windows app id the process, the window and the shortcuts share."""
-    return f"local.aos.{name.lower().replace(' ', '-')}.app"
-
-
-def stamp_taskbar_identity(hwnd: int, icon: Path, name: str = "") -> None:
-    """Tell the taskbar what this window is: its app id and the icon to show and relaunch with.
-
-    Without this Windows groups the window under pythonw.exe and shows Python's icon.
-    Needs pywin32; without it the window keeps whatever the taskbar picks.
-    """
-    try:
-        from win32com.propsys import propsys, pscon  # type: ignore[import-untyped]
-    except ImportError:
-        log.info("pywin32 is not installed; the taskbar may show Python's icon")
-        return
-    title = name or "app"
-    store = propsys.SHGetPropertyStoreForWindow(hwnd, propsys.IID_IPropertyStore)
-    store.SetValue(pscon.PKEY_AppUserModel_ID, propsys.PROPVARIANTType(app_user_model_id(title)))
-    store.SetValue(
-        pscon.PKEY_AppUserModel_RelaunchIconResource, propsys.PROPVARIANTType(f"{icon},0")
-    )
-    store.SetValue(
-        pscon.PKEY_AppUserModel_RelaunchDisplayNameResource, propsys.PROPVARIANTType(title)
-    )
-    store.SetValue(
-        pscon.PKEY_AppUserModel_RelaunchCommand,
-        propsys.PROPVARIANTType(
-            f'"{Path(sys.executable).with_name("pythonw.exe")}" -m aos.desktop'
-        ),
-    )
-    store.Commit()
-
-
 def apply_zoom(window: Any, zoom: float) -> None:
-    """Zoom like a browser does: the web engine's own zoom factor, not CSS (which leaves
-    viewport-sized layouts half empty). Windows (WebView2) only; elsewhere the page is 100%."""
-    if abs(zoom - 1.0) < SAME_ZOOM or sys.platform != "win32":
-        return
-    try:
-        form = window.native
-        control = form.browser.webview  # the WebView2 WinForms control under pywebview
-
-        def apply() -> None:
-            if abs(float(control.ZoomFactor) - zoom) >= SAME_ZOOM:
-                control.ZoomFactor = zoom
-
-        if form.InvokeRequired:
-            from System import Action
-
-            form.Invoke(Action(apply))
-        else:
-            apply()
-    except Exception:  # the control may not be ready yet; the next tick tries again
-        log.debug("could not zoom the page", exc_info=True)
+    """Zoom like a browser does, where this system's web engine can."""
+    if abs(zoom - 1.0) >= SAME_ZOOM:
+        part("window").zoom(window, zoom)

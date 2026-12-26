@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from aos.adapters.channel.telegram_live_call import Bridge, live_stream
+from aos.platforms import part
 from aos.ports.caller import Caller, CallOutcome, CallResult, StartTalk
 
 log = logging.getLogger(__name__)
@@ -94,7 +95,8 @@ class TelegramCaller:
     @contextlib.asynccontextmanager
     async def _line(self) -> AsyncIterator[tuple[Any, int]]:
         """Signed in for one call, the call library started and the target resolved."""
-        ensure_ffprobe()
+        if self._library is importlib.import_module:  # a call placed elsewhere has its own
+            ensure_ffprobe()
         pyrogram = self._library("pyrogram")
         pytgcalls = self._library("pytgcalls")
         client = pyrogram.Client(
@@ -184,7 +186,8 @@ def caller_from(secrets: Secrets, target: str, *, enabled: bool) -> Caller | Non
     api_id, api_hash, session = (secrets.get(name) or "" for name in (API_ID, API_HASH, SESSION))
     if not (api_id.strip().isdigit() and api_hash and session):
         return None
-    return TelegramCaller(int(api_id), api_hash, session, target)
+    library = part("calls").library()
+    return TelegramCaller(int(api_id), api_hash, session, target, library=library)
 
 
 # --- the one-time login ------------------------------------------------------------------------
@@ -269,14 +272,7 @@ def ensure_ffprobe() -> None:
     has an old PATH, so look in the usual install places and add the first one found."""
     if shutil.which("ffprobe"):
         return
-    home = Path.home()
-    candidates = [
-        *sorted((home / "AppData/Local/Microsoft/WinGet/Packages").glob("*FFmpeg*/*/bin")),
-        Path("C:/ffmpeg/bin"),
-        Path("C:/Program Files/ffmpeg/bin"),
-        Path("/usr/local/bin"),
-        Path("/opt/homebrew/bin"),
-    ]
+    candidates: list[Path] = part("machine").ffprobe_folders()
     for folder in candidates:
         if (folder / "ffprobe.exe").is_file() or (folder / "ffprobe").is_file():
             os.environ["PATH"] = f"{folder}{os.pathsep}{os.environ.get('PATH', '')}"

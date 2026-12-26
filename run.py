@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tomllib
 from pathlib import Path
+from types import ModuleType
 
 ROOT = Path(__file__).resolve().parent
 VENV = ROOT / ".venv"
@@ -202,7 +203,9 @@ def ensure_config() -> bool:
         return False
     if not CONFIG_EXAMPLE.exists():
         fail("config.example.toml is missing; cannot scaffold configuration.")
-    shutil.copyfile(CONFIG_EXAMPLE, CONFIG)
+    example = CONFIG_EXAMPLE.read_text(encoding="utf-8")
+    local = this_os("startup").local_paths(example, ROOT, Path.home())
+    CONFIG.write_text(local, encoding="utf-8")
     say(f"created {CONFIG.name} from the example - review it when you get a moment")
     # Said once, at setup, because it is the one limitation that will otherwise
     # look like a bug at 06:00 one morning (NFR-20).
@@ -310,34 +313,23 @@ def report(environment: str) -> int:
     return 0 if all(ok for _, ok in checks) else 1
 
 
-def _startup_command() -> str:
-    quote = chr(34)
-    escaped = chr(92) + quote
-    target = escaped + str(venv_python()) + escaped
-    script = escaped + str(ROOT / "run.py") + escaped
-    user = os.environ.get("USERNAME", "%USERNAME%")
-    return (
-        f"schtasks /Create /TN {quote}{TASK_NAME}{quote} /SC ONSTART /RL HIGHEST /F "
-        f"/TR {quote}{target} {script} --env live{quote} "
-        f"/RU {quote}{user}{quote} /RP *"
-    )
+def this_os(name: str) -> ModuleType:
+    """This computer's version of a module, from `src/aos/platforms/<mac|windows|linux>`.
+
+    Only the ones written in the standard library alone: no dependency may exist yet.
+    """
+    if str(ROOT / "src") not in sys.path:
+        sys.path.insert(0, str(ROOT / "src"))
+    from aos.platforms import part
+
+    module: ModuleType = part(name)
+    return module
 
 
 def register_startup() -> int:
-    """Windows Task Scheduler, not NSSM: NSSM has had no stable release in over a decade."""
-    if os.name != "nt":
-        fail("Startup registration is Windows-only for now.")
     print()
-    say("Run this once, in an ELEVATED terminal:")
-    print()
-    print(f"    {_startup_command()}")
-    print()
-    say("It prompts for your Windows password. That is what lets the task run when")
-    say("nobody is logged in, which is what makes the 06:00 nudge fire after an")
-    say("overnight reboot. Windows stores it, this project never sees it.")
-    print()
-    say("Prefer not to store it? Use /SC ONLOGON and drop /RU and /RP. The trade is")
-    say("that nudges only fire once you have logged in.")
+    for line in this_os("startup").boot_help(venv_python(), ROOT, TASK_NAME):
+        say(line)
     print()
     return 0
 
@@ -356,45 +348,20 @@ def start(environment: str, module: str, extra: list[str]) -> int:
     return result.returncode
 
 
-def _startup_folder() -> Path:
-    appdata = os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming"))
-    return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
-
-
-def _launcher() -> Path:
-    return _startup_folder() / f"{TASK_NAME}.vbs"
-
-
 def install_autostart() -> int:
     """Start at login, hidden, in his own desktop session.
 
-    The Startup folder needs no administrator and no stored password, and it
-    runs inside the interactive session - which is what lets screenshots and
-    on-screen notifications work. The script (aos.desktop.keeper) restarts the
-    service if it dies, and stops restarting it after a quit.
+    It restarts the service if it dies, and stops restarting it after a quit. How each system
+    does that is in `src/aos/platforms/<os>/startup.py`.
     """
-    if os.name != "nt":
-        fail("Autostart is Windows-only for now.")
-    sys.path.insert(0, str(ROOT / "src"))  # the generator is standard library only
-    from aos.desktop.keeper import keeper_script
-
-    _startup_folder().mkdir(parents=True, exist_ok=True)
-    _launcher().write_text(keeper_script(venv_python(), ROOT), encoding="utf-8", newline="")
-    say(f"installed: {_launcher()}")
+    say(f"installed: {this_os('startup').install(venv_python(), ROOT)}")
     say("it starts hidden at every login. Logs are in logs/live.")
     say("for the app window, also run: python run.py app --install")
     return 0
 
 
-def _app_opener() -> Path:
-    """The old browser window opener: only removed now, the desktop app replaced it."""
-    return _startup_folder() / f"{TASK_NAME}-App.vbs"
-
-
 def remove_autostart() -> int:
-    _app_opener().unlink(missing_ok=True)
-    if _launcher().exists():
-        _launcher().unlink()
+    if this_os("startup").remove():
         say("removed. It will not start at login any more.")
     else:
         say("it was not installed.")
@@ -425,7 +392,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--remove-autostart", action="store_true", help="stop starting at login")
     parser.add_argument(
-        "operator_command", nargs=argparse.REMAINDER, help="eval|say|telegram-login|growth-report|app"
+        "operator_command",
+        nargs=argparse.REMAINDER,
+        help="eval|say|telegram-login|growth-report|app",
     )
     return parser
 

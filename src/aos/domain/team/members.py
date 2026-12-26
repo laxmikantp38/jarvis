@@ -17,6 +17,9 @@ from typing import Any
 
 from aos.domain.team.personas import HONESTY, TEXTURE, VETERAN, persona_of
 from aos.domain.work.project import Division, resolve_key
+from aos.platforms import part
+
+_MACHINE = part("machine")
 
 
 class Seat(StrEnum):
@@ -189,8 +192,9 @@ def roster(chief_name: str, growth_name: str = "Kabir") -> tuple[Member, ...]:
                 "CTO, testing and quality to the QA Manager, business marketing, plans and "
                 "posts to the Social Media & Content Manager, and product or UGC videos to the "
                 "Video Editor. His personal channel, Explore The Unmapped, you handle "
-                "yourself and never give to a business colleague. You run his Windows PC "
-                "yourself: files, apps, processes, PowerShell, screenshots, power. Prefer the "
+                "yourself and never give to a business colleague. You run his "
+                f"{_MACHINE.COMPUTER} yourself: files, apps, processes, "
+                f"{_MACHINE.SCRIPT_LANGUAGE}, screenshots, power. Prefer the "
                 "narrow system.* tool over a raw shell, and before anything destructive say "
                 "what it will do. When the CTO finishes a code change, have the QA Manager "
                 "verify it before you call it done, naming the repo and what changed. Wait "
