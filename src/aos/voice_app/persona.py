@@ -78,16 +78,20 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "set_reminder",
-        "description": "Set an alarm or reminder for the owner (the assistant saves it); "
-        "returns the saved time, or unverified when it was not confirmed.",
+        "description": "Set an alarm or reminder for the owner; returns the saved time and date "
+        "(say them), the reason it was refused, or unverified when it was not confirmed.",
         "parameters": {
             "type": "object",
             "properties": {
                 "text": {"type": "string", "description": "what to remind him of, e.g. wake up"},
                 "when": {
                     "type": "string",
-                    "description": "in his own words: 6:30 am, tomorrow 8, in 10 minutes, "
-                    "every day 7:30",
+                    "description": "only the time, with am or pm: 6:30 am, tomorrow 8 pm, "
+                    "in 10 minutes, every day 7:30 am, monday 5 pm",
+                },
+                "call": {
+                    "type": "boolean",
+                    "description": "true when he asked to be called or woken at that time",
                 },
             },
             "required": ["text", "when"],

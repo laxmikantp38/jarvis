@@ -15,6 +15,8 @@ from fastapi.responses import JSONResponse
 
 from aos.app.events.bus import announcer
 from aos.app.scheduling.alarms import SNOOZE_MINUTES, AlarmError, AlarmService, flag
+from aos.app.scheduling.routine_tools import Day
+from aos.app.scheduling.spoken import NotUnderstood, save_spoken
 from aos.common.timeutil import utc_now
 from aos.entrypoints.api.guard import json_body, local_only
 
@@ -64,6 +66,22 @@ def register_alarms_api(app: FastAPI, runtime: Runtime) -> None:
     async def create(http: HttpRequest) -> JSONResponse:
         body = await json_body(http)
         return _answer(lambda: service.create(body), "Alarm added.")
+
+    @app.post("/api/reminders/spoken", dependencies=guard)
+    async def spoken(http: HttpRequest) -> JSONResponse:
+        """A reminder in his own words. A refusal is an answer (200): the voice says why."""
+        body = await json_body(http)
+        day = Day(alarms=service, zone=runtime.zone, now=utc_now)
+        text, when = str(body.get("text") or ""), str(body.get("when") or "")
+        try:
+            saved = save_spoken(day, text, when, call=body.get("call") is True)
+        except NotUnderstood:
+            return JSONResponse({"ok": False, "understood": False})
+        except AlarmError as refusal:
+            return JSONResponse({"ok": False, "understood": True, "message": str(refusal)})
+        return JSONResponse(
+            {"ok": True, "item": saved.item, "already": saved.already, "note": saved.note}
+        )
 
     @app.post("/api/alarms/{key}", dependencies=guard)
     async def edit(key: str, http: HttpRequest) -> JSONResponse:
