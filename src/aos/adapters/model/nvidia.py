@@ -216,7 +216,8 @@ def _assistant(blocks: list[Block]) -> Block:
         if b.get("type") == "tool_use"
     ]
     # Thinking and server-tool blocks (from an earlier Claude turn) are dropped.
-    message: Block = {"role": "assistant", "content": text or None}
+    # Never null: Cloudflare refuses the whole request (400) when a tool-call turn has no text.
+    message: Block = {"role": "assistant", "content": text}
     if calls:
         message["tool_calls"] = calls
     return message

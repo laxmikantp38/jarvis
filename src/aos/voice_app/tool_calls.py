@@ -158,11 +158,16 @@ class ToolRunner:
         return find_member(word, self.parts.people) or CHIEF
 
     async def set_reminder(self, args: dict[str, Any]) -> Result:
-        """ask_team to the assistant; done only when her reply confirms the saved item."""
+        """Saved directly by the service; wording it cannot read goes to the assistant, and
+        is then done only when her reply confirms the saved item."""
         text = str(args.get("text", "")).strip()
         when = str(args.get("when", "")).strip()
         if not (text and when):
             return failed(reason="the reminder needs both what and when")
+        call = args.get("call") is True
+        saved = await asyncio.to_thread(self.parts.tools.remind, text, when, call)
+        if saved is not None:
+            return saved
         request = {"member": REMINDERS, "request": reminder_request(text, when)}
         return await self.ask_team(request, tool="set_reminder", check=reminder_saved)
 

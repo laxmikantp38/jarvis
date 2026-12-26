@@ -66,6 +66,8 @@ def reminder_request(text: str, when: str) -> str:
 
 def reminder_saved(result: Result) -> Result:
     """Done only when her reply confirms a saved item; anything else is unverified."""
+    if result.get("status") == "failed":  # her model can fail after the item was saved
+        return {**result, "note": "it may still have been saved: he can check the Alarms page"}
     if result.get("status") != "done":
         return result
     reply = str(result.get("reply", ""))
@@ -188,6 +190,11 @@ class ServiceApi:
         body = {"confirm": True, "source": "voice"}
         return str(self.post("/api/system/quit", body).get("message", ""))
 
+    def remind(self, text: str, when: str, call: bool) -> dict[str, Any]:
+        """Save a reminder in his own words, with no model involved."""
+        body = {"text": text, "when": when, "call": call}
+        return dict(self.post("/api/reminders/spoken", body))
+
     def alarms(self) -> dict[str, Any]:
         return dict(self.get("/api/alarms"))
 
@@ -215,11 +222,32 @@ class Clock:
 
 
 class Tools:
-    """The tools, each one plain call to the service (set_reminder is ask_team to the assistant)."""
+    """The tools, each one plain call to the service."""
 
     def __init__(self, api: ServiceApi, clock: Clock | None = None) -> None:
         self.api = api
         self.clock = clock or Clock()
+
+    def remind(self, text: str, when: str, call: bool) -> Result | None:
+        """Saved directly by the service; None when the wording needs the assistant."""
+        try:
+            answer = self.api.remind(text, when, call)
+        except ServiceSlow:
+            return unverified(note="the service is slow: do not say it is set, or that it failed")
+        except Refused as refusal:
+            return failed(reason=str(refusal)[:200])
+        except ServiceDown:
+            return failed(reason="the service is not running")
+        if answer.get("ok"):
+            facts = {"saved": str(answer.get("item", ""))}
+            if answer.get("already"):
+                facts["already"] = "it was already set; nothing was added"
+            if answer.get("note"):
+                facts["note"] = str(answer["note"])
+            return done(**facts)
+        if answer.get("understood"):
+            return failed(reason=str(answer.get("message", "refused")))
+        return None
 
     def start_job(self, member: str, request: str) -> Started:
         answer = self.api.command(f"@{member} {request.strip()}")

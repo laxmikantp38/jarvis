@@ -447,6 +447,11 @@ def test_a_slow_job_answers_still_running_then_passes_the_reply_on() -> None:
 
 
 class MonaApi(FakeApi):
+    """The direct save does not understand the wording, so the assistant is asked."""
+
+    def remind(self, _text: str, _when: str, _call: bool) -> dict[str, Any]:
+        return {"ok": False, "understood": False}
+
     def __init__(self, reply: str) -> None:
         super().__init__()
         self.reply = reply
@@ -496,6 +501,41 @@ def test_a_reply_that_confirms_nothing_is_not_reported_as_set() -> None:
     assert "do not say it is set" in result["note"]
     _api, asked = reminder_turn("6:30 has already passed today. Do you mean tomorrow?")
     assert asked["status"] == "unverified"
+
+
+class DirectApi(MonaApi):
+    def __init__(self, answer: dict[str, Any]) -> None:
+        super().__init__("")
+        self.answer = answer
+
+    def remind(self, _text: str, _when: str, _call: bool) -> dict[str, Any]:
+        return self.answer
+
+
+def direct_turn(answer: dict[str, Any]) -> tuple[DirectApi, dict[str, Any]]:
+    api = DirectApi(answer)
+    engine, connector, _api, _view, _speaker = make(
+        api=api, connector=FakeConnector(reply=wake_reply)
+    )
+
+    async def script() -> None:
+        engine.talk("chief")
+        await until(lambda: bool(connector.sessions and connector.sessions[0].results))
+
+    asyncio.run(running(engine, script))
+    return api, connector.sessions[0].results[0][1]
+
+
+def test_a_plain_reminder_is_saved_without_asking_the_team() -> None:
+    api, result = direct_turn({"ok": True, "item": "wake me up: next Sun 6 Dec, 06:30"})
+    assert not api.commands
+    assert result["status"] == "done" and "06:30" in result["saved"]
+
+
+def test_a_refused_reminder_says_why_and_does_not_ask_the_team() -> None:
+    api, result = direct_turn({"ok": False, "understood": True, "message": "already passed"})
+    assert not api.commands
+    assert result == {"status": "failed", "reason": "already passed"}
 
 
 def test_the_voice_must_call_a_tool_before_claiming_a_reminder() -> None:
