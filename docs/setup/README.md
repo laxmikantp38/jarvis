@@ -61,4 +61,6 @@ on Windows. macOS cannot do those three, and Linux cannot click or read.
 
 `python -m pytest -q` runs everything. As of 2026-12-27 these fail in the committed code, on a Mac, and are not
 about the operating system: the eight tests in `test_telegram_webhook.py` that need its fake bot, one more in
-the same file, and `test_chiku_api.py::test_jobs_list_shape_and_order`, whose sample date has passed.
+the same file, and `test_chiku_api.py::test_jobs_list_shape_and_order`, whose sample date has passed. One more fails now
+and then on a busy computer:
+`test_persistent_conversation.py::test_a_new_conversation_archives_without_deleting`.
