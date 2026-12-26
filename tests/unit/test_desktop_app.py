@@ -242,6 +242,8 @@ def test_the_starter_starts_only_what_is_not_running(tmp_path: Path) -> None:
     assert starter(up=False, running=False)() == start.STARTED
     if sys.platform == "win32":
         assert spawned == [["wscript.exe", str(launcher)]]  # the keeper, as at login
+    elif sys.platform == "darwin":
+        assert "launchctl kickstart" in spawned[0][-1]  # so its own app starts it
     else:
         assert spawned == [["/bin/sh", str(launcher)]]
     launcher.unlink()  # not installed: the service alone

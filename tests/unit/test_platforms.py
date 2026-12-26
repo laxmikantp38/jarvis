@@ -131,11 +131,29 @@ def test_mac_login_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     from aos.platforms.mac import startup
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(startup, "build_app", lambda _root: tmp_path / "service")
     assert startup.installed() is None and startup.remove() is False
     agent = plistlib.loads(startup.install(tmp_path / "python", tmp_path).read_bytes())
     assert agent["RunAtLoad"] is True
-    assert agent["ProgramArguments"] == ["/bin/sh", str(startup.installed())]
+    assert agent["ProgramArguments"] == [str(tmp_path / "service"), str(startup.installed())]
     assert startup.remove() is True and startup.installed() is None
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="builds a Mac app")
+def test_the_mac_service_app_asks_for_the_microphone_and_is_built_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from aos.platforms.mac import startup
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    (tmp_path / ".env").write_text("# name\nAOS_AGENT_NAME=Marvis\n")
+    program = startup.build_app(tmp_path)
+    if program is None:
+        pytest.skip("no compiler here")
+    info = plistlib.loads((startup.app_folder() / "Contents" / "Info.plist").read_bytes())
+    assert info["CFBundleName"] == "Marvis" and "Marvis" in info["NSMicrophoneUsageDescription"]
+    built = program.stat().st_mtime_ns
+    assert startup.build_app(tmp_path) == program and program.stat().st_mtime_ns == built
 
 
 def test_linux_login_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

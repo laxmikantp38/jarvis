@@ -31,12 +31,14 @@ if [ -f "$flag" ]; then
   # A quit from before this start of the computer is over; one from this session still counts.
   if [ "$({modified} "$flag")" -lt "$({boot_seconds})" ]; then rm -f "$flag"; else exit 0; fi
 fi
+stop=""
+trap 'stop=1' TERM INT  # the service gets the same signal and is waited for
 while :; do
   "{root}/.venv/bin/python" "{root}/run.py" --env {environment}
   code=$?
-  if [ -f "$flag" ] || [ "$code" -eq 2 ]; then break; fi
+  if [ -n "$stop" ] || [ -f "$flag" ] || [ "$code" -eq 2 ]; then break; fi
   sleep {RESTART_S}
-  if [ -f "$flag" ]; then break; fi
+  if [ -n "$stop" ] || [ -f "$flag" ]; then break; fi
 done
 """
 
