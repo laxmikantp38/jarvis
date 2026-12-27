@@ -1,4 +1,4 @@
-"""What the owner picked in the interface for the voice: microphone and name sensitivity.
+"""What the owner picked in the interface for the voice: microphone, camera and name sensitivity.
 
 Kept in the environment's state folder like the other runtime choices, over the settings;
 config.toml is never edited.
@@ -35,6 +35,17 @@ class VoiceChoices:
         with self._lock:
             found = self._data.get("input_device")
         return found if isinstance(found, str) else default
+
+    def camera(self, default: bool = True) -> bool:
+        """Whether he wants the camera on."""
+        with self._lock:
+            found = self._data.get("camera")
+        return found if isinstance(found, bool) else default
+
+    def set_camera(self, on: bool) -> None:
+        with self._lock:
+            self._data["camera"] = on
+            self._save()
 
     def talk(self) -> dict[str, Any]:
         """The picks about talking (interruption, follow-up time, sounds, quiet hours)."""

@@ -76,6 +76,8 @@ class FakeApp:
         self.view, self.engine, self.mic = view, engine, mic
         self.closed = False
 
+    def open_camera(self) -> None: ...
+
     def open_mic(self) -> bool:
         if not self.mic.ok:
             self.view.mic(False)

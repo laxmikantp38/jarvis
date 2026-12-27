@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 
 from aos.app.team.facts import live_block
 from aos.voice_app import activity as mark
-from aos.voice_app import computer_tools, local_wake, manner, stopwords
+from aos.voice_app import computer_tools, eyes, local_wake, manner, stopwords
 from aos.voice_app.activity import short
 from aos.voice_app.listening import TURN_GRACE_S, Listening
 from aos.voice_app.live import (
@@ -130,7 +130,7 @@ class Conversation(Listening):
             persona, f"{self.name} ({title})" if title else self.name, self.parts.owner, memory
         )
         facts = await asyncio.to_thread(live_block)  # holds back private work by itself
-        full = "\n\n".join(p for p in (full, facts, manner.addition(self)) if p)
+        full = "\n\n".join(p for p in (full, facts, manner.addition(self), eyes.note(self)) if p)
         if self.switched_from:
             full = f"{full}\n\n{self._handover()}"
         return Setup(
@@ -233,8 +233,9 @@ class Conversation(Listening):
                     self._count_connected()
                     if not await self._speaker_up():
                         return
-                    if await self.pump(session, setup):
-                        return
+                    async with eyes.seeing(self, session):
+                        if await self.pump(session, setup):
+                            return
             except Quiet:
                 return
             except Switch as to:

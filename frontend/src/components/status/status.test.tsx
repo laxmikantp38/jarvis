@@ -58,3 +58,20 @@ it("says unknown, never NaN or a false off, when a value is missing", async () =
   expect(screen.getByTestId("machine-meter").textContent).toBe("CPUn/aRAMn/aDiskn/a");
   expect(container.textContent).not.toContain("NaN");
 });
+
+it("turns the camera off from its chip, and says when none is connected", async () => {
+  const fetched = serve({ "/api/identity/camera": { on: true, wanted: true, problem: "" } });
+  render(<MemoryRouter><CameraChip /></MemoryRouter>);
+  await waitFor(() => expect(screen.getByTestId("camera-status").textContent).toBe("CameraOn"));
+  fireEvent.click(screen.getByTestId("camera-status"));
+  fireEvent.click(screen.getByRole("button", { name: "Turn camera off" }));
+  await waitFor(() => expect(fetched.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true));
+  const post = fetched.mock.calls.find(([, init]) => init?.method === "POST")!;
+  expect(post[0]).toBe("/api/identity/camera");
+  expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ on: false });
+  cleanup();
+
+  serve({ "/api/identity/camera": { on: false, wanted: true, problem: "No camera was found." } });
+  render(<MemoryRouter><CameraChip /></MemoryRouter>);
+  await waitFor(() => expect(screen.getByTestId("camera-status").textContent).toBe("CameraMissing"));
+});

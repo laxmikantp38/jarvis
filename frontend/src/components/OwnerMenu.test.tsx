@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { OwnerMenu, quitConfirm } from "./OwnerMenu";
+import { OwnerMenu } from "./OwnerMenu";
+import { quitConfirm } from "./shutdown";
 
 vi.mock("../lib/live", () => ({ useLive: () => ({ overview: { owner: "Laxmi", name: "Marvis" } }) }));
 

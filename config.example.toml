@@ -332,6 +332,8 @@ wake_engine = "local"      # "local": names are heard on this computer, nothing 
 wake_sound = true          # a short sound the moment a name is heard
 wake_sensitivity = 0.5     # 0 strict ... 1 eager; tune with: python run.py voice-test
 name_sensitivity = {}      # per name, e.g. { name = 0.7 }; Settings > Voice wins over it
+camera = true              # the camera is on so the personal assistant can see you in a talk;
+                           # the camera icon turns it off and wins over this
 input_device = ""          # microphone name; empty = the system default (pick in Settings > Voice)
 live_model = "models/gemini-3.1-flash-live-preview"   # the models/ prefix is required
 follow_up_s = 15           # after a reply, go on without the name for this long (5-60)

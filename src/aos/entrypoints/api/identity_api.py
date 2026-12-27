@@ -1,6 +1,8 @@
 """Settings > People and voices: who has enrolled, enrolling, testing and forgetting.
 
 GET    /api/identity                    -> status, the people (never their templates)
+GET    /api/identity/camera             -> {on, wanted, problem}
+POST   /api/identity/camera             {on: bool}: the camera icon
 POST   /api/identity/enrol              {name, role, consent: {given_by, version, voice, face}}
 POST   /api/identity/enrol/phrase       records one phrase from the service's own microphone
 POST   /api/identity/enrol/face         takes one picture, where there is a camera
@@ -171,6 +173,10 @@ def register_identity_api(
 
     read, write = [Depends(local_host(runtime))], [Depends(local_only(runtime))]
 
+    def camera_state() -> dict[str, Any]:
+        state = {"on": False, "wanted": False, "problem": "", **runtime.voice_live.camera()}
+        return {**state, "on": bool(state["on"]) or made().engine.camera.on}
+
     async def current(message: str = "") -> JSONResponse:
         body = await run_in_threadpool(
             lambda: overview(
@@ -185,9 +191,17 @@ def register_identity_api(
 
     @app.get("/api/identity/camera", dependencies=read)
     async def camera() -> JSONResponse:
-        """The top bar's camera chip: whether a picture is being taken right now."""
-        on = await run_in_threadpool(lambda: made().engine.camera.on)
-        return JSONResponse({"on": on}, headers=NO_STORE)
+        """The top bar's camera chip: whether the camera is open right now."""
+        return JSONResponse(await run_in_threadpool(camera_state), headers=NO_STORE)
+
+    @app.post("/api/identity/camera", dependencies=write)
+    async def set_camera(http: HttpRequest) -> JSONResponse:
+        on = (await json_body(http)).get("on")
+        if not isinstance(on, bool):
+            raise HTTPException(400, "send on: true or false")
+        if not await run_in_threadpool(runtime.voice_live.set_camera, on):
+            raise HTTPException(409, "The voice is not running, so the camera cannot be changed.")
+        return JSONResponse(await run_in_threadpool(camera_state), headers=NO_STORE)
 
     _register_enrolment(app, made, write, current)
 

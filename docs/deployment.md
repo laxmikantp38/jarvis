@@ -100,7 +100,8 @@ missing. The window is a separate light process: closing it leaves the service r
 
 ## Quit and start again
 
-**Quit.** Owner menu (top right, the owner's name) > **Quit <name>**, then confirm "Stop <name> completely?
+**Quit.** **System** chip in the top bar > **Shut down <name> completely** (or the owner
+menu, top right > **Shut down <name>**), then confirm "Stop <name> completely?
 Voice, team work, Telegram and reminders stop until you open <name> again." By voice: "shut down", "quit"
 or "band karo completely"; the voice asks once "Shut down everything, sir?" and quits only after a yes in
 the next turn ("Shutting down, sir."). Not on a Telegram call, and not from Telegram at all (see

@@ -3,6 +3,7 @@ import { change } from "../lib/api";
 import { systemHealth } from "../lib/health";
 import { useLive } from "../lib/live";
 import { useResource } from "../lib/resource";
+import { ShuttingDown, useShutdown } from "./shutdown";
 import { Chip, ITEM, type Tone } from "./status/Chip";
 import { emergencyStop } from "./status/emergency";
 import { StatusPill } from "./StatusPill";
@@ -28,11 +29,13 @@ const OFF_CONFIRM =
 const STOP_CONFIRM =
   "Emergency stop: turn off, cancel every open job and silence any ringing alarm. Cancelled jobs cannot be resumed. Continue?";
 
-/** The system's ON / PAUSING / OFF switch and its health: the same pause as Settings > System. */
+/** The system's ON / PAUSING / OFF switch and its health (the same pause as Settings > System), and the full shutdown. */
 export function PowerSwitch() {
   const { overview, connected, error, checks } = useLive();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
+  const name = overview?.name ?? "";
+  const shutdown = useShutdown(name);
   const [state, setState] = useState<PowerState | null>(null);
   // Faster while a job is still finishing its step, so PAUSING turns OFF soon after it parks.
   const power = useResource<PowerBody>("/api/system/power", overview?.paused ?? null, state === "pausing" ? 3000 : 15_000);
@@ -59,8 +62,10 @@ export function PowerSwitch() {
     power.reload();
   };
 
+  if (shutdown.stopped) return <ShuttingDown name={name} />;
+
   return (
-    <Chip caption="System" value={powerLabel(current)} detail={detail} icon={ICON} tone={tone} popup="menu" testid="power-switch" data={{ "data-state": current.state }} said={said} onDismiss={() => setSaid("")}>
+    <Chip caption="System" value={powerLabel(current)} detail={detail} icon={ICON} tone={tone} popup="menu" testid="power-switch" data={{ "data-state": current.state }} said={shutdown.error || said} onDismiss={() => { setSaid(""); shutdown.clearError(); }}>
       {(close) => (
         <>
           <div className="mb-2 flex justify-center">
@@ -68,7 +73,8 @@ export function PowerSwitch() {
           </div>
           {current.state === "on" ? (
             <button type="button" role="menuitem" className={ITEM} disabled={busy} onClick={() => { close(); void act(() => change("POST", "/api/system/power", { state: "off" }), OFF_CONFIRM); }}>
-              Turn off
+              Pause all work
+              <span className="block text-xs text-ink-dim">The app stays open. Turn it back on here.</span>
             </button>
           ) : (
             <button type="button" role="menuitem" className={ITEM} disabled={busy} onClick={() => { close(); void act(() => change("POST", "/api/system/power", { state: "on" })); }}>
@@ -77,6 +83,11 @@ export function PowerSwitch() {
           )}
           <button type="button" role="menuitem" className={`${ITEM} text-bad`} disabled={busy} onClick={() => { close(); void act(emergencyStop, STOP_CONFIRM); }}>
             Emergency stop
+            <span className="block text-xs text-ink-dim">Pause now and cancel every open job.</span>
+          </button>
+          <button type="button" role="menuitem" data-testid="system-shutdown" className={`${ITEM} mt-2 border border-bad/60 bg-bad/15 font-semibold text-bad`} disabled={shutdown.busy || !name} onClick={() => { close(); void shutdown.shutDown(); }}>
+            Shut down {name} completely
+            <span className="block text-xs font-normal text-ink-dim">Closes the app and stops everything until you open it again.</span>
           </button>
         </>
       )}

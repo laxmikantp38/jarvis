@@ -27,6 +27,8 @@ class VoiceAppSettings(BaseModel):
     """The same for one name (name -> 0..1); the interface's picks win over both."""
     input_device: str = ""
     """The microphone's device name; empty is the system default."""
+    camera: bool = True
+    """The camera is on, so the personal assistant can see him in a talk; his icon wins."""
     live_model: str = "models/gemini-3.1-flash-live-preview"
     """Needs the `models/` prefix and the v1beta API, or the server answers 404."""
     follow_up_s: float = Field(default=15.0, ge=5.0, le=60.0)

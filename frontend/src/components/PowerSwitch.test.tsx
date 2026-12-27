@@ -5,7 +5,7 @@ import type { PowerBody } from "./PowerSwitch";
 
 let answer: PowerBody | null = null;
 const reload = vi.fn();
-vi.mock("../lib/live", () => ({ useLive: () => ({ overview: { paused: false, online: true }, connected: true, error: "", checks: [] }) }));
+vi.mock("../lib/live", () => ({ useLive: () => ({ overview: { name: "Marvis", paused: false, online: true }, connected: true, error: "", checks: [] }) }));
 vi.mock("../lib/resource", () => ({ useResource: () => ({ data: answer, error: "", loading: false, updatedAt: 1, reload }) }));
 
 afterEach(() => {
@@ -34,7 +34,7 @@ it("asks before turning off and posts the new state", async () => {
   const fetched = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ ok: true, message: "Paused." }), { status: 200 }));
   render(<PowerSwitch />);
   fireEvent.click(screen.getByTestId("power-switch"));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Turn off" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /Pause all work/ }));
   expect(confirm).toHaveBeenCalled();
   await waitFor(() => expect(fetched).toHaveBeenCalled());
   const [url, init] = fetched.mock.calls[0];
@@ -53,4 +53,23 @@ it("turns on without a confirm when off", async () => {
   expect(confirm).not.toHaveBeenCalled();
   await waitFor(() => expect(fetched).toHaveBeenCalled());
   expect(JSON.parse(String((fetched.mock.calls[0][1] as RequestInit).body))).toEqual({ state: "on" });
+});
+
+it("shuts down completely after a yes, and does nothing after a no", async () => {
+  answer = { state: "on", since: null, running: 0 };
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  vi.spyOn(window, "close").mockImplementation(() => undefined);
+  const fetched = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ ok: true, message: "Shutting down." }), { status: 200 }));
+  render(<PowerSwitch />);
+  fireEvent.click(screen.getByTestId("power-switch"));
+  fireEvent.click(screen.getByTestId("system-shutdown"));
+  expect(confirm).toHaveBeenCalled();
+  expect(fetched).not.toHaveBeenCalled();
+
+  confirm.mockReturnValue(true);
+  fireEvent.click(screen.getByTestId("power-switch"));
+  fireEvent.click(screen.getByTestId("system-shutdown"));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Marvis is shutting down."));
+  expect(fetched.mock.calls[0][0]).toBe("/api/system/quit");
+  expect(JSON.parse(String((fetched.mock.calls[0][1] as RequestInit).body))).toEqual({ confirm: true, source: "app" });
 });

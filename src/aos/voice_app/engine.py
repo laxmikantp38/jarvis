@@ -34,6 +34,7 @@ from aos.voice_app import arbiter, emergency, local_loop, manner
 from aos.voice_app.activity import Activity, short
 from aos.voice_app.clap import ClapDetector
 from aos.voice_app.echo import EchoStage
+from aos.voice_app.eyes import Eyes
 from aos.voice_app.live import Connector
 from aos.voice_app.local_wake import LocalGate, Utterances
 from aos.voice_app.look import State
@@ -106,6 +107,8 @@ class Parts:
     """False once a check heard someone else or an unknown voice (see `manner`)."""
     identity: TalkIdentity | None = None
     """The desk's speaker check and enrolment phrases; None on a call."""
+    eyes: Eyes | None = None
+    """The desk's camera; None on a call."""
     turn: WakeTurn = field(default_factory=WakeTurn)
     """Which of his computers answers; asks nobody while no other one is paired."""
 

@@ -7,8 +7,8 @@ Two things, both on the PC the service runs on:
   speaker. No browser, no window needed. The header mic icon mutes it.
 - **The app window.** `python run.py app` opens the dashboard in its own native window instead
   of a browser tab. Closing the window closes only the window: the service, the voice,
-  Telegram and the scheduled work keep running. To stop everything, use **Quit <name>** in
-  the owner menu (top right); opening the app again starts it all. See
+  Telegram and the scheduled work keep running. To stop everything, use
+  **System > Shut down <name> completely** in the top bar (also in the owner menu, top right); opening the app again starts it all. See
   [deployment.md](deployment.md#quit-and-start-again).
 
 ## The voice
@@ -162,6 +162,11 @@ Per OS for the voice:
   for an unknown speaker is ready in the code but speaker recognition does not drive it yet.
 - Greetings on your return after 45 minutes away are off until you turn them on; never in the
   quiet hours, do not disturb, a talk, a call, quiet mode or while muted.
+- **The camera** (`camera = true`, on by default) stays open while the service runs, so the personal
+  assistant can see him in a desk talk. The camera icon in the top bar turns it off at once and is
+  remembered. Only the newest picture is held, in memory; it is never saved and never used to
+  recognise anybody. Pictures go to the live voice model (Gemini) only during a talk with her, one
+  every 2 seconds; other members and phone calls get none. With no camera it looks again each minute.
 - A camera greeting is not built; the rule it would have to pass is off.
 
 ## A wake word in your own voice

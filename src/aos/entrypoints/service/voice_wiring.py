@@ -162,6 +162,16 @@ class VoiceLive:
             app = self._app
         return app is not None and app.pick_talk(picks)
 
+    def camera(self) -> dict[str, Any]:
+        """{on, wanted, problem}; empty while the voice is not running."""
+        app = self._app
+        return app.camera() if app is not None else {}
+
+    def set_camera(self, on: bool) -> bool:
+        with self._lock:
+            app = self._app
+        return app is not None and app.set_camera(on)
+
     def say_something(self) -> bool:
         app = self._app
         return app is not None and app.say_something()
@@ -231,6 +241,7 @@ class VoiceLive:
         with self._lock:
             self._thread = thread
         thread.start()
+        app.open_camera()
         if self._muted:
             app.set_muted(True)
         else:

@@ -183,6 +183,7 @@ def _content_events(content: Any) -> list[Event]:
 class Session(Protocol):
     async def send_audio(self, pcm: bytes) -> None: ...
     async def send_text(self, text: str) -> None: ...
+    async def send_picture(self, jpeg: bytes) -> None: ...
     async def send_tool_result(self, call: ToolCall, result: dict[str, Any]) -> None: ...
     def events(self) -> AsyncIterator[Event]: ...
 
@@ -199,6 +200,11 @@ class GeminiSession:
         from google.genai import types
 
         await self.raw.send_realtime_input(audio=types.Blob(data=pcm, mime_type=INPUT_MIME))
+
+    async def send_picture(self, jpeg: bytes) -> None:
+        from google.genai import types
+
+        await self.raw.send_realtime_input(video=types.Blob(data=jpeg, mime_type="image/jpeg"))
 
     async def send_text(self, text: str) -> None:
         await self.raw.send_realtime_input(text=text)

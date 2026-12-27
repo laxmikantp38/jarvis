@@ -28,6 +28,7 @@ from aos.voice_app.choices import VoiceChoices
 from aos.voice_app.detector import Detector, build_detector
 from aos.voice_app.echo import EchoStage
 from aos.voice_app.engine import Engine, Parts
+from aos.voice_app.eyes import Eyes
 from aos.voice_app.keywords import Name, names_of, sensitivity_of
 from aos.voice_app.live import GeminiConnector
 from aos.voice_app.local_wake import LocalGate
@@ -247,7 +248,27 @@ class App:
             self.engine.mute(False)
             self.open_mic()
 
+    def open_camera(self) -> None:
+        """With the voice, muted or not; nothing when he turned it off."""
+        if self.engine is not None and self.engine.parts.eyes is not None:
+            self.engine.parts.eyes.start()
+
+    def camera(self) -> dict[str, Any]:
+        eyes = self.engine.parts.eyes if self.engine else None
+        return eyes.state() if eyes else {}
+
+    def set_camera(self, on: bool) -> bool:
+        """The camera icon: closed at once when off, and remembered."""
+        eyes = self.engine.parts.eyes if self.engine else None
+        if eyes is None:
+            return False
+        eyes.set(on)
+        self.choices.set_camera(on)
+        return True
+
     def close(self) -> None:
+        if self.engine is not None and self.engine.parts.eyes is not None:
+            self.engine.parts.eyes.close()
         if self.mic is not None:
             self.mic.close()
         if self.engine is not None:
@@ -394,6 +415,7 @@ def build(
         companion=Companion.of(settings.environment),
         speaker_is_owner=identity.may_be_owner if identity else lambda: True,
         identity=identity,
+        eyes=Eyes(app.choices.camera(settings.voice_app.camera), settings.identity.camera),
     )
     engine = app.engine = Engine(parts)
     if identity is not None:

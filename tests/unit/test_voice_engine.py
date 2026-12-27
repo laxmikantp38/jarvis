@@ -150,11 +150,15 @@ class FakeSession:
         self.reply = reply
         self.texts: list[str] = []
         self.audio: list[bytes] = []
+        self.pictures: list[bytes] = []
         self.results: list[tuple[ToolCall, dict[str, Any]]] = []
         self.inbox: asyncio.Queue[Event | BaseException] = asyncio.Queue()
 
     async def send_audio(self, pcm: bytes) -> None:
         self.audio.append(pcm)
+
+    async def send_picture(self, jpeg: bytes) -> None:
+        self.pictures.append(jpeg)
 
     async def send_text(self, text: str) -> None:
         self.texts.append(text)

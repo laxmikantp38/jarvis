@@ -29,6 +29,7 @@ SAME = {"Origin": "http://127.0.0.1:8420"}
 URL = "/api/identity"
 VOICE_ON = {"enabled": True, "muted": False, "mic_ok": True, "member": ""}
 CHANGES = [
+    ("POST", "/camera"),
     ("POST", "/enrol"),
     ("POST", "/enrol/phrase"),
     ("POST", "/enrol/face"),
@@ -56,7 +57,10 @@ def client_of(tmp_path: Path) -> tuple[TestClient, IdentityParts, MemorySecrets,
     parts = IdentityParts(engine, tap, Enrolment(engine, tap), TalkIdentity(engine))  # type: ignore[arg-type]
     web = FastAPI()
     runtime = SimpleNamespace(
-        voice_live=SimpleNamespace(snapshot=lambda: voice), settings=Settings()
+        voice_live=SimpleNamespace(
+            snapshot=lambda: voice, camera=lambda: {}, set_camera=lambda _on: False
+        ),
+        settings=Settings(),
     )
     register_identity_api(web, runtime, parts)  # type: ignore[arg-type]
     return TestClient(web, base_url="http://127.0.0.1:8420"), parts, keys, voice
@@ -77,7 +81,7 @@ def test_every_change_needs_this_interface_and_every_read_this_computer(tmp_path
             assert answer.status_code == 403, (method, path, headers)
     for path in ("", "/camera"):
         assert client.get(URL + path, headers={"Host": "evil.example"}).status_code == 403
-    assert client.get(f"{URL}/camera").json() == {"on": False}
+    assert client.get(f"{URL}/camera").json() == {"on": False, "wanted": False, "problem": ""}
     assert len(parts.engine.people().profiles) == 1
 
 
@@ -92,6 +96,7 @@ def test_every_route_is_in_the_guard_test(tmp_path: Path) -> None:
     assert routes == {
         ("GET", URL),
         ("GET", f"{URL}/camera"),
+        ("POST", f"{URL}/camera"),
         ("POST", f"{URL}/enrol"),
         ("POST", f"{URL}/enrol/{{step}}"),
         ("POST", f"{URL}/test"),

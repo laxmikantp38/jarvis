@@ -1,15 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { change } from "../lib/api";
 import { useLive } from "../lib/live";
-
-/** The desktop window's bridge (pywebview); absent in a browser tab. */
-interface DesktopBridge {
-  pywebview?: { api?: { quit?: () => Promise<unknown> } };
-}
-
-export function quitConfirm(name: string): string {
-  return `Stop ${name} completely? Voice, team work, Telegram and reminders stop until you open ${name} again.`;
-}
+import { ShuttingDown, useShutdown } from "./shutdown";
 
 /** The owner's picture from the design; initials if it cannot load. */
 function OwnerPhoto({ owner }: { owner: string }) {
@@ -24,25 +15,13 @@ function OwnerPhoto({ owner }: { owner: string }) {
   );
 }
 
-/** Close the desktop window; in a browser tab, try to close the tab (allowed only for some tabs). */
-async function closeWindow(): Promise<void> {
-  const bridge = (window as unknown as DesktopBridge).pywebview?.api?.quit;
-  if (bridge) {
-    await bridge();
-    return;
-  }
-  window.close();
-}
-
 /** The owner chip at the top right, with its menu: Shut down, at its end, stops the whole service. */
 export function OwnerMenu() {
   const { overview } = useLive();
   const owner = overview?.owner ?? "Owner";
   const name = overview?.name ?? "";
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState("");
-  const [stopped, setStopped] = useState(false);
+  const { busy, error: said, stopped, shutDown, clearError } = useShutdown(name);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -53,20 +32,6 @@ export function OwnerMenu() {
     document.addEventListener("mousedown", away);
     return () => document.removeEventListener("mousedown", away);
   }, [open]);
-
-  const quit = async () => {
-    setOpen(false);
-    if (busy || !window.confirm(quitConfirm(name))) return;
-    setBusy(true);
-    const result = await change("POST", "/api/system/quit", { confirm: true, source: "app" });
-    setBusy(false);
-    if (!result.ok) {
-      setSaid(result.message);
-      return;
-    }
-    setStopped(true);
-    await closeWindow();
-  };
 
   return (
     <div ref={box} className="relative hidden shrink-0 md:block">
@@ -94,7 +59,7 @@ export function OwnerMenu() {
             {owner}
             <span className="block text-xs font-normal text-ink-dim">Owner &amp; CEO</span>
           </p>
-          <button type="button" role="menuitem" data-testid="shutdown-button" title={`Shut down ${name} completely: this screen, the service and everything it runs`} disabled={busy || !name} onClick={() => void quit()} className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-bad hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40">
+          <button type="button" role="menuitem" data-testid="shutdown-button" title={`Shut down ${name} completely: this screen, the service and everything it runs`} disabled={busy || !name} onClick={() => { setOpen(false); void shutDown(); }} className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-bad hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M12 3v9M6.3 6.3a8 8 0 1011.4 0" /></svg>
             Shut down {name}
           </button>
@@ -103,17 +68,10 @@ export function OwnerMenu() {
       {said && !open && (
         <div role="status" className="absolute right-0 top-full z-30 mt-2 flex w-80 items-start gap-2 rounded-xl border border-cyan/30 bg-[#0b1a2e] p-3 text-xs text-ink shadow-[0_0_18px_rgba(0,191,255,0.25)]">
           <span className="min-w-0 flex-1">{said}</span>
-          <button type="button" aria-label="Dismiss" className="text-ink-dim hover:text-ink" onClick={() => setSaid("")}>×</button>
+          <button type="button" aria-label="Dismiss" className="text-ink-dim hover:text-ink" onClick={clearError}>×</button>
         </div>
       )}
-      {stopped && (
-        <div role="alert" className="fixed inset-0 z-[100] grid place-items-center bg-[#050e1c]/95 text-center">
-          <div>
-            <p className="font-display text-xl font-bold">{name} is shutting down.</p>
-            <p className="mt-2 text-sm text-ink-dim">Open {name} again (desktop icon or Start menu) to start everything.</p>
-          </div>
-        </div>
-      )}
+      {stopped && <ShuttingDown name={name} />}
     </div>
   );
 }
