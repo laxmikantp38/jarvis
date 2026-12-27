@@ -201,8 +201,8 @@ def test_the_client_connects_once_resolves_him_once_and_sends_plain_text() -> No
         ("client", True, True),
         "connect",
         "resolve owner",
-        ("text", 777, "one", "plain"),
-        ("text", 777, "two", "plain"),
+        ("text", 777, "Assistant:- one", "plain"),
+        ("text", 777, "Assistant:- two", "plain"),
         "disconnect",
     ]
 

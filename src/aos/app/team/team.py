@@ -55,8 +55,9 @@ from aos.app.team.shared import (
 )
 from aos.app.team.workforce import Workforce
 from aos.common import service_wait
+from aos.domain.team.introduction import introduces
 from aos.domain.team.job import Job, JobStatus, Step
-from aos.domain.team.members import QA, Member, find, introduces
+from aos.domain.team.members import QA, Member, find
 from aos.domain.work.project import resolve_key
 from aos.platforms import part
 

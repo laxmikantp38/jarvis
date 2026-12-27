@@ -22,7 +22,8 @@ from aos.app.system.presence import idle_seconds
 from aos.common.timeutil import utc_now
 from aos.domain.notification.policy import TimeWindow
 from aos.domain.team.companion import AWAY_S, RETURNED_S, Mode, speaking_style
-from aos.domain.team.members import ASSISTANT
+from aos.domain.team.introduction import introduces_as
+from aos.domain.team.members import ASSISTANT, CHIEF
 from aos.voice_app.tools import ServiceDown
 from aos.voice_app.wake import Wake
 
@@ -46,6 +47,8 @@ def addition(conversation: Conversation) -> str:
         conversation.spoken_as = _mode(conversation, owner)
         conversation.mode_note = ""  # this instruction already says it
         lines.append(_manner(conversation, owner))
+    elif conversation.member == CHIEF:
+        lines.append(introduces_as(conversation.parts.name).strip())
     return "\n\n".join(line for line in lines if line)
 
 

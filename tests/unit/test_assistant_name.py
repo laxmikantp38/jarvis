@@ -14,7 +14,8 @@ from telegram.request import BaseRequest, RequestData
 from aos.adapters.channel.signed_bot import SignedBot
 from aos.common import assistant_name as names
 from aos.common.assistant_name import assistant_name, signed, unsigned
-from aos.domain.team.members import find, introduces, roster
+from aos.domain.team.introduction import introduces
+from aos.domain.team.members import find, roster
 
 FILE = """
 [mac]

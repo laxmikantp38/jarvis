@@ -31,7 +31,6 @@ from aos.adapters.channel.telegram_caller import (
     Library,
     Secrets,
 )
-
 from aos.common.assistant_name import NEUTRAL, signed
 
 log = logging.getLogger(__name__)
