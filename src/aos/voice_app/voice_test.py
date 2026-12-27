@@ -17,10 +17,15 @@ import wave
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from aos.voice_app.detector import Detector, DetectorUnavailable
 from aos.voice_app.keywords import Name
+from aos.voice_app.match import LEAST_SAMPLES
 from aos.voice_app.wake import BLOCK_SAMPLES, FLOOR_RATIO, SAMPLE_RATE, rms, seconds_of
+
+if TYPE_CHECKING:
+    from aos.adapters.system.settings import Settings
 
 SAID = 20
 CALL_S = 90.0
@@ -29,6 +34,7 @@ TALK_S = 120.0
 REFRACTORY_S = 2.0
 LEVELS = (0.2, 0.35, 0.5, 0.65, 0.8, 0.9)
 LEAD_S, TAIL_S = 0.5, 1.0
+LEARN_TAKES, LEARN_S, LEARN_LEVEL = 12, 2.0, 700.0
 CHUNK = BLOCK_SAMPLES * 2
 
 Build = Callable[[float], Detector]
@@ -202,6 +208,73 @@ def keep(recordings: Sequence[Recording], folder: Path) -> None:
     print(f"  kept in {folder}")
 
 
+def say_it(name: str, device: str) -> list[bytes]:
+    """Takes of one word: he presses Enter, says it, and it is taken for two seconds."""
+    from aos.voice_app.audio import Microphone
+
+    held: list[bytes] = []
+    takes: list[bytes] = []
+    mic = Microphone(held.append)
+    mic.open(device)
+    try:
+        while len(takes) < LEARN_TAKES:
+            input(f"  {len(takes) + 1} of {LEARN_TAKES}: press Enter, then say '{name}'. ")
+            held.clear()
+            time.sleep(LEARN_S)
+            audio = b"".join(held)
+            if max((rms(c) for c in chunks_of(audio)), default=0.0) >= LEARN_LEVEL:
+                takes.append(audio)
+            else:
+                print("  Too quiet. Come closer and say it again.")
+    finally:
+        mic.close()
+    return takes
+
+
+def learn(environment: str, word: str, said: Sequence[bytes]) -> int:
+    from aos.voice_app.samples import SamplesLocked, WakeSamples
+
+    if len(said) < LEAST_SAMPLES:
+        print(f"  {len(said)} recordings of it; at least {LEAST_SAMPLES} are needed.")
+        return 1
+    try:
+        WakeSamples.of(environment).learn(word, said)
+    except SamplesLocked as failure:
+        print(f"  {failure}")
+        return 1
+    print(f"  Kept, encrypted on this computer. Restart the service to use them for '{word}'.")
+    return 0
+
+
+def learn_from(settings: Settings, args: argparse.Namespace, keys: Sequence[str], mic: str) -> int:
+    if args.forget:
+        return forget(settings.environment, args.forget.strip().lower())
+    word = args.learn.strip().lower()
+    if word not in keys:
+        print(f"  '{word}' is not listened for. Add it to [voice_app] wake_names first.")
+        return 1
+    if not args.files and listening(settings.voice_app.api_base):
+        print("  Mute the voice (the header mic icon) or stop the service first.")
+        return 1
+    if args.files:
+        said = [t.audio for t in read_folder(args.files, keys) if t.expected == word]
+    else:
+        said = say_it(word, mic)
+    return learn(settings.environment, word, said)
+
+
+def forget(environment: str, word: str) -> int:
+    from aos.voice_app.samples import SamplesLocked, WakeSamples
+
+    try:
+        gone = WakeSamples.of(environment).forget(word)
+    except SamplesLocked as failure:
+        print(f"  {failure}")
+        return 1
+    print(f"  Your recordings of '{word}' are deleted." if gone else "  There are none.")
+    return 0
+
+
 def listening(api_base: str) -> bool:
     """Whether the service's voice has the mic open now."""
     try:
@@ -216,11 +289,13 @@ def main(argv: list[str] | None = None) -> int:
     from aos.adapters.system.settings import Settings
     from aos.common.paths import data_dir
     from aos.voice_app.detector import build_detector
-    from aos.voice_app.wiring import choices_of, names_for, people_of, sensitivities
+    from aos.voice_app.wiring import choices_of, detector_for, names_for, people_of
 
     parser = argparse.ArgumentParser(prog="voice-test", description="Tune the wake word.")
     parser.add_argument("--files", type=Path, help="measure WAV files instead of the mic")
     parser.add_argument("--echo", action="store_true", help="measure the echo through the mic")
+    parser.add_argument("--learn", metavar="NAME", help="keep your recordings of a wake word")
+    parser.add_argument("--forget", metavar="NAME", help="delete your recordings of it")
     args = parser.parse_args(argv)
     settings = Settings()
     if args.echo:
@@ -234,6 +309,9 @@ def main(argv: list[str] | None = None) -> int:
     people, _briefs = people_of(settings)
     names = names_for(settings, people)
     keys = [n.name for n in names]
+    chosen = choices_of(settings).input_device(settings.voice_app.input_device)
+    if args.learn or args.forget:
+        return learn_from(settings, args, keys, chosen)
 
     def build(level: float) -> Detector:
         return build_detector(names, dict.fromkeys(keys, level))
@@ -246,12 +324,11 @@ def main(argv: list[str] | None = None) -> int:
             print("  Mute the voice (the header mic icon) or stop the service first.")
             return 1
         else:
-            chosen = choices_of(settings).input_device(settings.voice_app.input_device)
             takes = guided(names, chosen)
         if not takes:
             print("  nothing to measure")
             return 1
-        now = build_detector(names, sensitivities(settings, names, choices_of(settings)))
+        now = detector_for(settings, names, choices_of(settings))
         rows = judge(now, keys, takes)
         best = suggest(build, keys, takes)
     except DetectorUnavailable as failure:

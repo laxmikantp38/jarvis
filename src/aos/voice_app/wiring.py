@@ -25,7 +25,7 @@ from aos.voice_app.audio import AudioUnavailable, Microphone, Speaker
 from aos.voice_app.call_engine import CallEngine, CallHooks, NoGate, Silent
 from aos.voice_app.choices import FILE as CHOICES_FILE
 from aos.voice_app.choices import VoiceChoices
-from aos.voice_app.detector import build_detector
+from aos.voice_app.detector import Detector, build_detector
 from aos.voice_app.echo import EchoStage
 from aos.voice_app.engine import Engine, Parts
 from aos.voice_app.keywords import Name, names_of, sensitivity_of
@@ -35,6 +35,7 @@ from aos.voice_app.look import State, loudness
 from aos.voice_app.manner import Greeter, speaker_moved
 from aos.voice_app.memory import VoiceMemory
 from aos.voice_app.mic_watch import FALLBACK, LOST, OK, SILENT, MicStatus, MicSupervisor
+from aos.voice_app.samples import SamplesLocked, WakeSamples, with_samples
 from aos.voice_app.tools import ServiceApi, Tools
 from aos.voice_app.transcribe import GroqTranscriber, NoTranscriber, whisper_language
 from aos.voice_app.view import StateView
@@ -113,9 +114,33 @@ class App:
             "wake": state,
             "problem": gate.problem if gate else "",
             "names": names,
+            "learned": self.learned(),
             "last_wake": {"at": last[0].isoformat(), "name": last[1]} if last else None,
             **self.talking(),
         }
+
+    def learned(self) -> list[str]:
+        """The words kept as the owner's own recordings."""
+        if self.settings is None:
+            return []
+        try:
+            return list(WakeSamples.of(self.settings.environment).read())
+        except SamplesLocked:
+            return []
+
+    def forget_samples(self, name: str) -> bool:
+        """Delete his recordings of a word, and stop using them at once."""
+        if self.settings is None:
+            return False
+        try:
+            gone = WakeSamples.of(self.settings.environment).forget(name)
+        except SamplesLocked as failure:
+            log.warning("%s", failure)
+            return False
+        gate = self.engine.parts.local if self.engine else None
+        if gone and gate is not None:
+            gate.rebuild()
+        return gone
 
     def talking(self) -> dict[str, Any]:
         """The talk settings in use, and what the echo canceller and the Groq key allow."""
@@ -280,6 +305,12 @@ def sensitivities(settings: Settings, names: list[Name], choices: VoiceChoices) 
     }
 
 
+def detector_for(settings: Settings, names: list[Name], choices: VoiceChoices) -> Detector:
+    levels = sensitivities(settings, names, choices)
+    store = WakeSamples.of(settings.environment)
+    return with_samples(build_detector(names, levels), store, levels)
+
+
 def gate_of(
     settings: Settings, people: list[Person], choices: VoiceChoices, speaker: AudioPort
 ) -> LocalGate | None:
@@ -290,7 +321,7 @@ def gate_of(
     names = names_for(settings, people)
     return LocalGate(
         names,
-        lambda: build_detector(names, sensitivities(settings, names, choices)),
+        lambda: detector_for(settings, names, choices),
         speaker,
         tail_s=voice.echo_tail_s,
         threshold=voice.vad_threshold,

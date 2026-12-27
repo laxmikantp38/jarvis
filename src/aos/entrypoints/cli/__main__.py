@@ -120,6 +120,8 @@ def main(argv: list[str] | None = None) -> int:
     tuner = sub.add_parser("voice-test", help="tune the wake word (service stopped or muted)")
     tuner.add_argument("--files", help="measure WAV files instead of the mic")
     tuner.add_argument("--echo", action="store_true", help="measure echo cancellation here")
+    tuner.add_argument("--learn", metavar="NAME", help="recognise this wake word in your voice")
+    tuner.add_argument("--forget", metavar="NAME", help="delete your recordings of it")
 
     args = parser.parse_args(argv)
     if args.command == "set-secret":
@@ -139,7 +141,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "voice-test":
         if args.echo:
             return voice_test(["--echo"])
-        return voice_test(["--files", args.files] if args.files else [])
+        picked = {"--files": args.files, "--learn": args.learn, "--forget": args.forget}
+        return voice_test(
+            [part for flag, value in picked.items() if value for part in (flag, value)]
+        )
     if args.command == "telegram-login":
         return telegram_login(KeyringSecretStore())
     return _show_config()

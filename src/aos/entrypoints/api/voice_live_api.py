@@ -12,6 +12,7 @@ GET  /api/voice/setup[?rescan=true] -> microphones, the wake engine, its names, 
 POST /api/voice/setup {input_device?: str, name?: str, sensitivity?: 0..1,
                        talk?: {barge_in?, follow_up_s?, wake_sound?, follow_up_sound?,
                                quiet_hours?}} -> the same
+POST /api/voice/setup/forget {name: str} -> the same, his recordings of that word deleted
 GET  /api/voice/setup/level -> {listening, level: 0..1} (the mic test; nothing is recorded)
 """
 
@@ -66,6 +67,16 @@ def register_voice_live_api(app: FastAPI, runtime: Runtime) -> None:
     @app.get("/api/voice/setup/level", dependencies=[Depends(local_host(runtime))])
     async def voice_level() -> JSONResponse:
         body = await run_in_threadpool(runtime.voice_live.mic_level)
+        return JSONResponse(body, headers=NO_STORE)
+
+    @app.post("/api/voice/setup/forget", dependencies=guard)
+    async def forget_samples(http: HttpRequest) -> JSONResponse:
+        name = (await json_body(http)).get("name")
+        if not isinstance(name, str) or not name:
+            raise HTTPException(400, "send the word's name")
+        if not await run_in_threadpool(runtime.voice_live.forget_samples, name):
+            raise HTTPException(409, "There are no voice samples of that word to delete.")
+        body = await run_in_threadpool(runtime.voice_live.setup, False)
         return JSONResponse(body, headers=NO_STORE)
 
     @app.post("/api/voice/setup", dependencies=guard)

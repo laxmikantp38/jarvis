@@ -41,3 +41,16 @@ it("saves interruption and follow-up picks", async () => {
   fireEvent.blur(screen.getByLabelText("Follow-up time"));
   await waitFor(() => expect(sent).toEqual([{ talk: { barge_in: false } }, { talk: { follow_up_s: 20 } }]));
 });
+
+it("deletes the voice samples of a wake word once confirmed", async () => {
+  const sent: string[] = [];
+  const setup = { enabled: true, devices: [], input_device: "", engine: "local", wake: "ready", names: [], learned: ["nova"] };
+  vi.stubGlobal("confirm", vi.fn(() => true));
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method === "POST") sent.push(`${url} ${String(init.body)}`);
+    return new Response(JSON.stringify(setup), { status: 200 });
+  }));
+  render(<Voice />);
+  fireEvent.click(await screen.findByText("Delete voice samples"));
+  await waitFor(() => expect(sent).toEqual(['/api/voice/setup/forget {"name":"nova"}']));
+});

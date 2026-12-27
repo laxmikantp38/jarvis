@@ -36,6 +36,11 @@ def configured_name() -> str:
     )
 
 
+def _whole(name: str) -> re.Pattern[str]:
+    """The name by itself: a longer word that happens to contain it is something else."""
+    return re.compile(rf"(?<![a-z]){re.escape(name)}(?![a-z])", re.IGNORECASE)
+
+
 def _source_files() -> list[Path]:
     files: list[Path] = []
     for folder in SCANNED_ROOTS:
@@ -65,7 +70,7 @@ def test_the_name_is_documented_as_a_setting() -> None:
 def test_no_source_file_mentions_the_assistant_name() -> None:
     if not configured_name():
         pytest.skip("AOS_AGENT_NAME is not set here, so there is no name to look for")
-    pattern = re.compile(re.escape(configured_name()), re.IGNORECASE)
+    pattern = _whole(configured_name())
     offenders = [
         f"{path.relative_to(ROOT)}:{number}: {line.strip()}"
         for path in _source_files()
@@ -78,7 +83,7 @@ def test_no_source_file_mentions_the_assistant_name() -> None:
 def test_no_frontend_file_mentions_the_assistant_name() -> None:
     if not configured_name():
         pytest.skip("AOS_AGENT_NAME is not set here, so there is no name to look for")
-    pattern = re.compile(re.escape(configured_name()), re.IGNORECASE)
+    pattern = _whole(configured_name())
     offenders = [
         f"{path.relative_to(ROOT)}:{number}"
         for path in _frontend_files()

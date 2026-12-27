@@ -15,6 +15,7 @@ export interface VoiceSetup {
   wake?: "ready" | "cloud" | "off";
   problem?: string;
   names?: { name: string; say: string; member: string; sensitivity: number }[];
+  learned?: string[];
   last_wake?: { at: string; name: string } | null;
   talk?: { barge_in: boolean | "auto"; follow_up_s: number; wake_sound: boolean; follow_up_sound: boolean; quiet_hours: string };
   echo?: { available: boolean; problem: string };
@@ -50,6 +51,12 @@ export function Voice() {
   const send = async (body: object) => {
     const answer = await change("POST", "/api/voice/setup", body);
     setSaid(answer.ok ? "Saved." : answer.message);
+    reload();
+  };
+  const forget = async (name: string) => {
+    if (!window.confirm(`Delete your voice samples of "${name}"? It will be harder to hear until you record them again.`)) return;
+    const answer = await change("POST", "/api/voice/setup/forget", { name });
+    setSaid(answer.ok ? "Voice samples deleted." : answer.message);
     reload();
   };
   const lookAgain = async () => {
@@ -94,6 +101,14 @@ export function Voice() {
             </ul>
           </>
         )}
+        {(data.learned ?? []).map((name) => (
+          <p key={name} className="flex flex-wrap items-center gap-3 text-sm">
+            <span>"{name}" is matched to recordings of your voice, kept encrypted on this computer.</span>
+            <button type="button" className="font-semibold text-bad hover:underline" onClick={() => void forget(name)}>
+              Delete voice samples
+            </button>
+          </p>
+        ))}
       </section>
       <TalkSettings data={data} save={(talk) => void send({ talk })} />
       {said && <p role="status" className="text-sm">{said}</p>}

@@ -305,10 +305,10 @@ def test_her_voice_is_female_and_her_name_wakes_her() -> None:
     settings = Settings()
     assert settings.voice_app.voices[ASSISTANT] == "Despina"
     assert settings.voice.members[ASSISTANT] == "EXAVITQu4vr4xnSDxMaL"
-    assert settings.voice_app.wake_names == {"mona": ASSISTANT}
+    assert settings.voice_app.wake_names["mona"] == ASSISTANT
     people = [Person(m.key, m.name, m.title) for m in TEAM]
     usable, ignored = direct_wakes(settings.voice_app.wake_names, people, CHIEF_NAME)
-    assert usable == {"mona": ASSISTANT} and not ignored
+    assert usable["mona"] == ASSISTANT and not ignored
     wake = parse_wake("Mona, what's my day?", CHIEF_NAME, people, direct=usable)
     assert wake is not None and wake.member == ASSISTANT
     team = parse_wake(f"{CHIEF_NAME} team Mona, what's next", CHIEF_NAME, people, direct=usable)

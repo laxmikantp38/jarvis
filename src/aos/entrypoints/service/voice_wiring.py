@@ -152,6 +152,11 @@ class VoiceLive:
             app.pick_device(device)
         return sensitivity is None or app.pick_sensitivity(*sensitivity)
 
+    def forget_samples(self, name: str) -> bool:
+        with self._lock:
+            app = self._app
+        return app is not None and app.forget_samples(name)
+
     def choose_talk(self, picks: dict[str, Any]) -> bool:
         with self._lock:
             app = self._app

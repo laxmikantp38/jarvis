@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -15,6 +16,7 @@ from aos.entrypoints.service.voice_wiring import VoiceLive
 from aos.voice_app.activity import Activity
 from aos.voice_app.choices import VoiceChoices
 from aos.voice_app.local_wake import LocalGate
+from aos.voice_app.samples import WakeSamples
 from aos.voice_app.view import StateView
 from aos.voice_app.wiring import App
 from tests.unit.test_voice_engine import FakeSpeaker
@@ -86,3 +88,19 @@ def test_talk_picks_are_saved_and_the_mic_test_reports_a_level(tmp_path: Path) -
 
 def test_with_the_voice_off_it_only_says_so() -> None:
     assert VoiceLive().setup() == {"enabled": False}
+
+
+def test_voice_samples_are_listed_and_deleted_at_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kept = {"zoya": [b""]}
+    store = SimpleNamespace(read=lambda: kept, forget=lambda name: kept.pop(name, None) is not None)
+    monkeypatch.setattr(WakeSamples, "of", lambda _environment: store)
+    client, _app, builds = client_of(tmp_path)
+    before = len(builds)
+    assert client.get(URL).json()["learned"] == ["zoya"]
+    gone = client.post(f"{URL}/forget", json={"name": "zoya"}, headers=SAME)
+    assert gone.json()["learned"] == [] and len(builds) == before + 1
+    assert client.post(f"{URL}/forget", json={"name": "zoya"}, headers=SAME).status_code == 409
+    assert client.post(f"{URL}/forget", json={}, headers=SAME).status_code == 400
+    assert client.post(f"{URL}/forget", json={"name": "zoya"}).status_code in (400, 403)

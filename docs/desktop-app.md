@@ -164,6 +164,14 @@ Per OS for the voice:
   quiet hours, do not disturb, a talk, a call, quiet mode or while muted.
 - A camera greeting is not built; the rule it would have to pass is off.
 
+## A wake word in your own voice
+
+The detector was trained on English speech and can miss a name said in another accent. A name in
+`[voice_app] wake_names` can also be matched against your own recordings of it:
+`python run.py voice-test --learn <name>` (voice muted), then restart. They stay on this computer
+in one encrypted file, only serve the wake word, and are deleted in Settings > Voice or with
+`--forget <name>`. Each computer needs its own.
+
 ## A silent microphone
 
 A constant offset some USB mics add, and mains hum (50/60 Hz), are removed before anything measures a level. When the mic
@@ -172,7 +180,7 @@ not reopened or swapped by itself.
 
 ## Privacy and resources
 
-- No audio is saved. Audio leaves the PC only as speech segments for the wake check and
+- No audio is saved, except your own recordings of a wake word if you make them. Audio leaves the PC only as speech segments for the wake check and
   during an open conversation. Muted means the mic stream is closed.
 - No local AI model. Idle is the loudness check plus a transcript per speech segment; the
   live session and the speaker stream exist only during a conversation. The level updates
