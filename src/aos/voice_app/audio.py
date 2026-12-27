@@ -223,7 +223,7 @@ class Speaker:
         self._gathering_since = 0.0
         """When the first piece of the reserve arrived; 0 while nothing is being gathered."""
         self.gaps = self.late = 0
-        """Since it was opened: times the speech ran dry and went on, and blocks the device missed."""
+        """Since it was opened: times the speech ran dry, and blocks the device missed."""
         self.volume = 1.0
         self.tap: Callable[[bytes], None] | None = None
         """Told what was just played, silence included (the echo canceller's far end)."""

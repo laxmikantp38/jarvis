@@ -5,6 +5,8 @@ export interface CameraBody {
   on?: boolean;
   wanted?: boolean;
   problem?: string;
+  /** Which camera it is, e.g. "CAM-01". */
+  id?: string;
 }
 
 export const CAMERA_URL = "/api/identity/camera";

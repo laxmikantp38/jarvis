@@ -87,6 +87,7 @@ def test_off_never_touches_the_camera_and_a_missing_one_says_so() -> None:
     off = Eyes(False, opener=pytest.fail)
     off.start()
     assert off.picture() is None and off.state()["wanted"] is False
+    assert off.state()["id"] == "CAM-01"
 
     gone = eyes_with(Webcam(there=False))
     gone.start()

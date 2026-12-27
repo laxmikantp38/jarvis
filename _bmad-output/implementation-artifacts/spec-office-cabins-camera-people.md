@@ -23,3 +23,14 @@ centre and a click shows it centred at 60 % of the screen; everybody behaves lik
 
 ## Measured (this PC, 4 cores, 1600 x 960, share of the whole PC)
 In use: 48 % before the shared clock, 11 % after. Left alone: 5 %, with the people still moving.
+
+## Replaced the same night: an office for each computer
+The owner's two designs replaced the painted scene. Windows is one shared cyan office, the Mac a wall of orange glass cabins;
+the company's name, tagline and logo come from `company.toml`. `scripts/office_designs.py` cuts the people out and writes
+`public/assets/studio/offices/{windows,mac}/` and `pages/office/seats.json`; `office_scene.py` and the v3 pictures are gone.
+The real team keeps its names and jobs (the assistant in Aria's seat, the CTO and the growth officer for Kiara and Zara).
+The office draws its own header; `?office=mac` previews the other one. The small camera shows its number (`CAM-01`).
+
+## The voice broke up on the Mac
+`audio.py`: the output stream keeps at least 0.2 s ready (a Mac's default is about 0.01 s), and speech starts with a 0.2 s
+reserve, gathered again if it runs dry. After a talk the log says how often it ran dry. Not yet heard on the Mac.

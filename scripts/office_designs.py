@@ -9,7 +9,7 @@ labels are taken out of the pictures: the app writes them live. The designs have
 engineer and the growth officer, so they come from their own portraits.
 """
 
-# ruff: noqa: E501, PLR0913, PLR0914, PLR2004 - a drawing: every number is a place on the picture
+# ruff: noqa: E501, PLR2004 - a drawing: every number is a place on the picture
 
 from __future__ import annotations
 

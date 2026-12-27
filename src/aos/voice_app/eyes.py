@@ -119,7 +119,12 @@ class Eyes:
         return self._encode(latest[1]) or None
 
     def state(self) -> dict[str, Any]:
-        return {"on": self.on, "wanted": self.wanted, "problem": self.problem}
+        return {
+            "on": self.on,
+            "wanted": self.wanted,
+            "problem": self.problem,
+            "id": f"CAM-{self._index + 1:02d}",
+        }
 
     # ------------------------------------------------------------------ the thread
 

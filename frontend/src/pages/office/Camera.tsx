@@ -39,8 +39,9 @@ export function useOfficeCamera() {
   const state = useResource<CameraBody>(CAMERA_URL, null, 3000);
   const on = state.data?.on === true;
   const wanted = state.data?.wanted === true;
+  const id = state.data?.id ?? "CAM-01";
   const note = !state.data ? "Looking for the camera..." : on ? "Waiting for the first picture..." : wanted ? "No camera connected" : "Camera is off";
-  return { state, on, wanted, note };
+  return { state, on, wanted, note, id };
 }
 export type OfficeCamera = ReturnType<typeof useOfficeCamera>;
 
@@ -49,17 +50,18 @@ export function CameraPreview({ camera, onOpen, left, top }: { camera: OfficeCam
   const picture = useCameraPicture(camera.on, false);
   if (!camera.on) return null;
   return (
-    <button type="button" data-testid="office-camera" onClick={onOpen} aria-label="Live camera, on. Show it large" title="Click to enlarge"
+    <button type="button" data-testid="office-camera" onClick={onOpen} aria-label={`Live camera ${camera.id}, on. Show it large`} title="Click to enlarge"
       className="absolute z-10 overflow-hidden rounded-2xl border-2 bg-[#04101f] hover:brightness-110" style={{ left: left - 120, top, width: 240, height: 136, borderColor: "var(--accent)", boxShadow: "0 0 20px var(--accent)" }}>
       {picture && <img src={picture} alt="" draggable={false} className="h-full w-full -scale-x-100 object-cover" />}
       <span className="absolute left-2 top-2 rounded-full bg-[#04101f]/80 px-2 text-[14px] font-bold text-[#7dffc4]">● LIVE</span>
+      <span data-testid="camera-id" className="absolute bottom-2 left-2 rounded-md bg-[#04101f]/85 px-2 text-[16px] font-bold tracking-wide text-white">{camera.id}</span>
     </button>
   );
 }
 
 /** The camera in the middle of the screen, 60 % of it, with its switch. */
 export function CameraWindow({ camera, owner, now, zone, onClose }: { camera: OfficeCamera; owner: string; now?: string; zone?: string; onClose: () => void }) {
-  const { state, on, wanted, note } = camera;
+  const { state, on, wanted, note, id } = camera;
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
   const picture = useCameraPicture(on, true);
@@ -77,6 +79,7 @@ export function CameraWindow({ camera, owner, now, zone, onClose }: { camera: Of
         <Glyph name="camera" size={26} />
         <h2 className="font-display text-xl font-bold">Live Camera</h2>
         <Live on={on} />
+        <span className="text-sm font-bold tracking-wide text-ink-dim">{id}</span>
         <button type="button" disabled={busy || !state.data} onClick={() => void flip()} className="ml-auto rounded-lg border border-cyan/50 bg-cyan/10 px-3 py-1.5 text-sm font-semibold text-cyan hover:bg-cyan/20 disabled:opacity-40">
           {wanted ? "Turn camera off" : "Turn camera on"}
         </button>

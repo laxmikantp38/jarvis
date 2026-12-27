@@ -170,6 +170,14 @@ it("opens nobody's details by itself, and a click beside the window closes it", 
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+it("names the camera on its small picture while it is on", async () => {
+  const base = globalThis.fetch as unknown as (url: string) => Promise<unknown>;
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("/camera/picture") ? { ok: true, status: 204 }
+    : url.includes("/identity/camera") ? { ok: true, status: 200, json: async () => ({ on: true, wanted: true, problem: "", id: "CAM-02" }) } : base(url)));
+  shown();
+  expect((await screen.findByTestId("office-camera")).textContent).toContain("CAM-02");
+});
+
 it("opens the camera large in the middle, and says plainly when there is none", async () => {
   const base = globalThis.fetch;
   vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("/identity/camera") ? { ok: true, status: 200, json: async () => ({ on: false, wanted: true, problem: "No camera was found." }) } : base(url)));
@@ -203,6 +211,6 @@ it("gives the assistant her own cabin, with her live state, when six are on the 
   expect(plate.textContent).toContain("Working");
   expect(plate.querySelector("img")).toBeNull();
   expect(screen.queryByText("Meeting Room")).toBeNull();
-  expect(screen.getByRole("button", { name: /Mona, Personal Assistant, Working/ })).toBeTruthy();
-  expect(screen.getByRole("list", { name: "Employees" }).querySelectorAll("li")).toHaveLength(5);
+  expect(screen.getByRole("button", { name: /Open Mona, Personal Assistant/ })).toBeTruthy();
+  expect(screen.getAllByTestId(/^plate-/)).toHaveLength(six.team.length); // the owner has a seat, the chief of staff is the voice itself
 });
