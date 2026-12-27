@@ -20,7 +20,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from aos.voice_app.dc import DcBlocker
+from aos.voice_app.dc import DcBlocker, HumFilter
 from aos.voice_app.wake import BLOCK_SAMPLES, SAMPLE_RATE, rms
 
 log = logging.getLogger(__name__)
@@ -103,6 +103,7 @@ class Microphone:
         self.sounded_at = 0.0
         """When real sound last arrived (monotonic), for noticing a silent mic."""
         self._dc = DcBlocker()
+        self._hum = HumFilter()
 
     @property
     def is_open(self) -> bool:
@@ -156,6 +157,7 @@ class Microphone:
             self.deliver(bytes(data))
 
         self._dc.reset()
+        self._hum.reset()
         try:
             with PORTAUDIO:
                 stream = sd.RawInputStream(
@@ -174,9 +176,9 @@ class Microphone:
         self._stream = stream
 
     def deliver(self, data: bytes) -> None:
-        """One chunk from the device: its offset is removed once, here, for every listener."""
+        """One chunk from the device: offset and hum are removed once, here, for every listener."""
         self.last_chunk = time.monotonic()
-        clean = self._dc.process(data)
+        clean = self._hum.process(self._dc.process(data))
         if rms(clean) >= SILENT_RMS:
             self.sounded_at = self.last_chunk
         self._on_chunk(self.through(clean))

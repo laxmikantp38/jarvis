@@ -9,7 +9,7 @@ import pytest
 
 from aos.voice_app.audio import SILENT_RMS, Microphone
 from aos.voice_app.clap import ClapDetector
-from aos.voice_app.dc import DcBlocker
+from aos.voice_app.dc import DcBlocker, HumFilter
 from aos.voice_app.mic_watch import FALLBACK, OK, SILENT, SILENT_S, MicSupervisor
 from aos.voice_app.wake import BLOCK_SAMPLES, Segmenter, rms
 from tests.unit.test_voice_mic import Clock, FakeMic, step
@@ -99,3 +99,42 @@ def test_a_silent_mic_is_said_and_cleared_without_reopening(
     mic.sounded_at = mic.last_chunk = clock.now
     step(watch, clock, 1.0)
     assert watch.status.problem == usual
+
+
+def tone(pitch: float, loudness: float, seconds: float = 1.0) -> bytes:
+    peak = loudness * math.sqrt(2)
+    steps = range(int(seconds * 16000))
+    return array(
+        "h", (round(peak * math.sin(2 * math.pi * pitch * i / 16000)) for i in steps)
+    ).tobytes()
+
+
+@pytest.mark.parametrize(
+    ("pitch", "least", "most"),
+    [(50, 0.0, 0.08), (60, 0.0, 0.14), (120, 0.85, 1.0), (300, 0.97, 1.03), (3000, 0.97, 1.03)],
+)
+def test_mains_hum_goes_and_a_voice_stays(pitch: float, least: float, most: float) -> None:
+    out = HumFilter().process(tone(pitch, 1000))[16000:]  # after it has settled
+    assert least <= rms(out) / 1000 <= most
+
+
+def test_the_hum_filter_carries_its_state_and_forgets_it_on_reset() -> None:
+    whole, parts = HumFilter(), HumFilter()
+    sound = tone(300, 1000)
+    first = whole.process(sound)
+    assert parts.process(sound[:700]) + parts.process(sound[700:]) == first
+    whole.reset()
+    assert whole.process(sound) == first
+
+
+def test_quiet_speech_over_hum_is_cut_as_one_utterance_through_the_mic() -> None:
+    got: list[bytes] = []
+    mic = Microphone(got.append)
+    hum, voice = array("h", tone(50, 425, 6.0)), array("h", tone(300, 800, 2.0))
+    for i, value in enumerate(voice):
+        hum[32000 + i] += value
+    sound = hum.tobytes()
+    for at in range(0, len(sound), BLOCK_SAMPLES * 2):
+        mic.deliver(sound[at : at + BLOCK_SAMPLES * 2])
+    segmenter = Segmenter(threshold=500.0)
+    assert len([s for s in map(segmenter.feed, got) if s is not None]) == 1

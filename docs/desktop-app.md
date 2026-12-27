@@ -166,7 +166,7 @@ Per OS for the voice:
 
 ## A silent microphone
 
-A constant offset some USB mics add is removed before anything measures a level. When the mic
+A constant offset some USB mics add, and mains hum (50/60 Hz), are removed before anything measures a level. When the mic
 is open but nothing comes in for 20 seconds, the header and Settings > Voice say so; the mic is
 not reopened or swapped by itself.
 
