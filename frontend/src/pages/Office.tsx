@@ -1,104 +1,144 @@
-import { useState } from "react";
-import type { ReactNode } from "react";
-import { Card } from "../components/ui";
-import { systemHealth } from "../lib/health";
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useChrome } from "../app/chrome";
+import { Figure, artUrl } from "../components/fx/Figure";
+import { CloseButton, Modal } from "../components/Modal";
+import { AGAIN, emergencyStop } from "../components/status/emergency";
+import { StatusGroup } from "../components/status/StatusGroup";
+import { change } from "../lib/api";
 import { useLive } from "../lib/live";
-import { useResource } from "../lib/resource";
-import type { OwnerState } from "../components/fx/OwnerHere";
-import { OfficeCamera } from "./office/Camera";
+import { fetchTalking, useTalking } from "../lib/talking";
+import { fetchVoiceLive, setVoiceMuted, useVoiceLive } from "../lib/useHandsFree";
+import { NameCard, WallSign } from "./office/Cards";
+import type { Seated } from "./office/Cards";
+import { CameraPreview, CameraWindow, useOfficeCamera } from "./office/Camera";
+import { Controls } from "./office/Controls";
+import { Header } from "./office/Header";
 import { MemberModal } from "./office/MemberModal";
-import { Picture } from "./office/Picture";
 import { Rail } from "./office/Rail";
 import type { RailTab } from "./office/Rail";
 import { useOffice } from "./office/data";
 import { useMeeting } from "./office/meeting";
+import { DESIGN_W, OFFICES, OWNER, at, fit, systemOf } from "./office/seats";
 
-const ACTION = "flex h-[35px] items-center justify-center gap-[10px] rounded-full border border-cyan/40 bg-[#07182c]/85 text-[14px] font-medium shadow-[0_0_12px_rgba(0,191,255,0.18)] hover:bg-cyan/15 aria-pressed:border-cyan aria-pressed:bg-cyan/20 aria-pressed:shadow-[0_0_18px_rgba(0,191,255,0.55)]";
-
-function Svg({ d }: { d: string }) {
-  return (
-    <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="text-cyan">
-      <path d={d} />
-    </svg>
-  );
+/** The page's box, measured. */
+function useSize() {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 1600, height: 842 });
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const read = () => el.clientWidth && el.clientHeight && setSize({ width: el.clientWidth, height: el.clientHeight });
+    read();
+    window.addEventListener("resize", read);
+    return () => window.removeEventListener("resize", read);
+  }, []);
+  return { box, ...size };
 }
 
-const ICONS = {
-  office: "M4 21V6l8-3 8 3v15M9 21v-5h6v5M9 9h2M13 9h2M9 12h2M13 12h2",
-  activity: "M4 4h16v16H4zM7 15l4-4 3 3 4-5",
-  meeting: "M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 010 6M17 15c2 .5 4 2 4 5",
-  owner: "M3 8l4 4 5-7 5 7 4-4-2 11H5z",
-  staff: "M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 8a3 3 0 010 6M18 15c2 .5 3 2 3 5",
-  tasks: "M6 4h12v16H6zM9 3h6v3H9zM9 13l2 2 4-4",
-  clock: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2",
-  pulse: "M3 12h4l2-6 4 12 2-6h6",
-};
-
-function Stat({ icon, children }: { icon: keyof typeof ICONS; children: ReactNode }) {
-  return (
-    <p className="flex items-center justify-center gap-[14px] text-[18px]">
-      <svg aria-hidden width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#19d3ff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={ICONS[icon]} /></svg>
-      <span>{children}</span>
-    </p>
-  );
-}
-
-/** The Virtual Office as the design: the picture with live status bars, the camera, the Live Operations rail and the totals. A click on anybody opens their details. */
+/**
+ * The Virtual Office: this kind of computer's own design, drawn at the design's size and scaled to the window,
+ * with the team moving in it and everything that changes written live. A click on anybody opens their details.
+ */
 export function Office() {
   const { overview, members } = useOffice();
-  const { error, checks, connected, lastEvent } = useLive();
-  const presence = useResource<{ state: OwnerState }>("/api/presence", null, 15_000);
+  const { connected } = useLive();
   const { meeting, busy: meetingBusy, toggle: toggleMeeting } = useMeeting();
-  const [rail, setRail] = useState<RailTab>("overview");
-  const [room, setRoom] = useState<{ which: "owner" | "meeting" | ""; n: number }>({ which: "", n: 0 });
-  const health = overview ? systemHealth({ online: overview.online, connected, error, checks }) : null;
+  const { box, width, height } = useSize();
+  const { chat, setChat, waiting } = useChrome();
+  const [params] = useSearchParams();
+  const go = useNavigate();
+  const voice = useVoiceLive();
+  const talking = useTalking();
+  const camera = useOfficeCamera();
   const [selected, setSelected] = useState("");
+  const [open, setOpen] = useState<"" | "camera" | "more" | "live">("");
+  const [tab, setTab] = useState<RailTab>("overview");
+  const [busy, setBusy] = useState("");
+  const [said, setSaid] = useState("");
+
+  useEffect(() => {
+    if (connected) void fetchVoiceLive(); // the stream came back: whatever passed meanwhile is read again
+  }, [connected]);
+
+  const system = systemOf(params.get("office") ?? overview?.system);
+  const office = OFFICES[system];
+  const { scale, shown } = fit(office, width, height);
   const picked = members.find((m) => m.key === selected) ?? null;
-  const go = (which: "owner" | "meeting" | "") => setRoom((r) => ({ which, n: r.n + 1 }));
-  const k = overview?.kpis;
+  const micOff = voice.muted || voice.state === "muted" || voice.state === "off" || !voice.enabled;
+  const paused = talking?.paused === true;
+
+  const act = async (what: string, run: () => Promise<string>) => {
+    setBusy(what);
+    setSaid(await run());
+    setBusy("");
+  };
+  const mic = () => act("mic", async () => (!voice.enabled ? "The voice is off." : (await setVoiceMuted(voice.state === "dnd" ? false : !voice.muted)) ? "" : "The voice did not answer."));
+  const hand = () => act("hand", async () => {
+    const result = await change("POST", "/api/talking", { do: paused ? "resume" : "pause" });
+    void fetchTalking();
+    return result.ok ? "" : result.message;
+  });
+  const stop = () => act("stop", async () => {
+    const result = await emergencyStop();
+    return result.ok ? `${result.message} ${AGAIN}` : result.message;
+  });
+
+  // Who is speaking: the owner while they are heard, the member while they answer.
+  const step = voice.state === "speaking" || voice.phase === "responding" ? "answer" : voice.member && voice.phase === "listening" ? "owner" : "";
+  const speaks = (key: string) => (step === "owner" && key === OWNER) || (step === "answer" && voice.member === key);
+
+  const chief: Seated = { key: OWNER, name: overview?.owner || "Owner", title: "Founder & CEO", pose: "idle", task: "", progress: null };
+  const seated: Seated[] = [chief, ...members].filter((m) => office.plate[m.key]);
 
   return (
-    <div className="relative grid gap-3 lg:block lg:h-[max(640px,calc(100vh/var(--zoom,1)-176px))]">
-      <div className="flex flex-col gap-3 lg:absolute lg:inset-x-0 lg:bottom-[59px] lg:top-0 lg:flex-row lg:gap-0">
-        <div className="relative min-w-0 lg:flex-1">
-          {!overview ? (
-            <Card title="Office"><p className="py-3 text-sm text-ink-dim">Loading...</p></Card>
-          ) : (
-            <Picture members={members} name={overview.name} picked={picked?.key ?? ""} onPick={setSelected} room={room.which} nonce={room.n} meeting={meeting} signal={lastEvent} paused={Boolean(overview.paused)} owner={presence.data ? { state: presence.data.state, name: overview.owner || "Owner" } : null}>
-              {overview.company?.name && (
-                <p className="pointer-events-none absolute left-[15px] top-[7px] z-10 hidden leading-none lg:block" aria-label="Company">
-                  <b className="block font-display text-[21px] font-extrabold tracking-[0.14em] text-white [text-shadow:0_0_14px_rgba(0,191,255,0.8)]">{overview.company.name.toUpperCase()}</b>
-                  <span className="mt-1 block text-[10px] uppercase tracking-[0.2em] text-cyan">{overview.company.tagline}</span>
+    <div ref={box} className="relative h-screen overflow-hidden" data-testid="office" data-office={system} style={{ background: system === "mac" ? "#03060f" : "#050b14", "--accent": office.accent } as CSSProperties}>
+      <div className="absolute left-0 top-0 origin-top-left" style={{ width: shown, height: height / scale, transform: `scale(${scale})` }}>
+        {!overview ? <p className="p-10 text-[22px] text-ink-dim">Loading...</p> : (
+          <>
+            <Header office={office} system={system} data={overview} online={overview.online ? members.length + 1 : 0} micOff={micOff} onMic={() => void mic()} onCamera={() => setOpen("camera")} meeting={Boolean(meeting)} onMeeting={() => void toggleMeeting()} onLounge={() => setOpen("live")} />
+            <div className="absolute top-0" style={{ left: (shown - DESIGN_W) / 2, width: DESIGN_W, height: office.bottom, overflow: "clip" }}>
+              <img alt="" draggable={false} src={artUrl(system, "scene")} className="absolute left-0 top-0 max-w-none" style={{ width: DESIGN_W, height: 1152 }} />
+              <WallSign office={office} system={system} company={overview.company} />
+              {seated.map((m) => <Figure key={m.key} system={system} memberKey={m.key} busy={m.pose === "working"} talking={speaks(m.key)} still={paused && m.key !== OWNER && m.pose === "working"} />)}
+              {system === "mac" && seated.filter((m) => speaks(m.key)).map((m) => <span key={m.key} aria-hidden className="pointer-events-none absolute rounded-[18px] border-[3px]" style={{ ...at(office.cabin[m.key]), borderColor: office.accent, boxShadow: `0 0 26px ${office.accent}` }} />)}
+              {seated.map((m) => <NameCard key={m.key} who={m} system={system} office={office} talking={speaks(m.key)} state={meeting?.attendees.includes(m.key) ? "In meeting" : undefined} />)}
+              {seated.map((m) => (
+                <button key={m.key} type="button" onClick={() => (m.key === OWNER ? setOpen("camera") : setSelected(m.key))} aria-label={m.key === OWNER ? `${m.name}: show the camera` : `Open ${m.name}, ${m.title}`} title={m.task || m.title}
+                  className="office-seat absolute rounded-[20px]" style={at(office.cabin[m.key])} />
+              ))}
+              {!chat && <Controls office={office} system={system} micOff={micOff} cameraOn={camera.on} paused={paused} waiting={waiting} busy={busy} onMic={() => void mic()} onCamera={() => setOpen("camera")} onScreen={() => go("/desktop")} onHand={() => void hand()} onChat={() => setChat(true)} onMore={() => setOpen("more")} onStop={() => void stop()} />}
+              <CameraPreview camera={camera} onOpen={() => setOpen("camera")} left={DESIGN_W / 2} top={office.header + 10} />
+              {said && (
+                <p role="status" className="absolute left-1/2 z-20 flex max-w-[900px] -translate-x-1/2 items-center gap-4 rounded-2xl border bg-[#0b1a2e] px-5 py-3 text-[20px]" style={{ top: office.bar[1] - 84, borderColor: office.accent }}>
+                  {said}<button type="button" aria-label="Dismiss" onClick={() => setSaid("")}>×</button>
                 </p>
               )}
-              <OfficeCamera owner={overview.owner || "Owner"} now={overview.now} zone={overview.zone} />
-            </Picture>
-          )}
-          <div className="flex flex-wrap justify-center gap-[15px] py-2 lg:absolute lg:inset-x-0 lg:top-[5px] lg:flex-nowrap lg:py-0" role="group" aria-label="Office views">
-            <button type="button" className={`${ACTION} lg:w-[163px]`} aria-pressed={room.which === ""} onClick={() => { go(""); setRail("overview"); }}><Svg d={ICONS.office} />Office View</button>
-            <button type="button" className={`${ACTION} lg:w-[184px]`} aria-pressed={rail === "feed"} onClick={() => setRail("feed")}><Svg d={ICONS.activity} />Employee Activity</button>
-            <button type="button" className={`${ACTION} lg:w-[176px]`} disabled={meetingBusy} aria-pressed={Boolean(meeting)} title={meeting ? "End the team meeting" : "Call the team to the lounge"} onClick={() => { go("meeting"); void toggleMeeting(); }}><Svg d={ICONS.meeting} />{meeting ? "End meeting" : "Call meeting"}</button>
-            <button type="button" className={`${ACTION} lg:w-[170px]`} onClick={() => go("owner")}><Svg d={ICONS.owner} />Owner&apos;s Cabin</button>
-          </div>
-        </div>
-        <div className="lg:w-[327px] lg:shrink-0">
-          {overview ? (
-            <Rail data={overview} members={members} picked={picked} onPick={setSelected} live={connected} tab={rail} onTab={setRail} inMeeting={meeting?.attendees ?? []} />
-          ) : (
-            <Card title="Live Operations"><p className="text-sm text-ink-dim">Loading...</p></Card>
-          )}
-        </div>
+            </div>
+          </>
+        )}
       </div>
 
       {picked && <MemberModal member={picked} onClose={() => setSelected("")} />}
-
-      {k && (
-        <div className="grid grid-cols-2 divide-x divide-white/10 rounded-[18px] border border-cyan/50 bg-[#061426]/90 py-3 shadow-[0_0_20px_rgba(0,191,255,0.2),inset_0_0_24px_rgba(0,191,255,0.06)] lg:absolute lg:bottom-0 lg:left-[15px] lg:right-[12px] lg:h-[51px] lg:grid-cols-4 lg:py-0 lg:[&>p]:h-full" aria-label="Office totals">
-          <Stat icon="staff"><b className="font-medium text-ok">{overview?.online ? members.length : 0}</b> AI Employees Online</Stat>
-          <Stat icon="tasks"><b className="font-medium">{k.active}</b> Active Tasks</Stat>
-          <Stat icon="clock"><b className="font-medium">{k.approvals}</b> Awaiting Approval</Stat>
-          <Stat icon="pulse">System Health <b className="font-bold text-ok">{health?.percent == null ? "-" : `${health.percent}%`}</b></Stat>
-        </div>
+      {open === "camera" && <CameraWindow camera={camera} owner={overview?.owner || "Owner"} now={overview?.now} zone={overview?.zone} onClose={() => setOpen("")} />}
+      {open === "live" && overview && (
+        <Modal label="Live operations" onClose={() => setOpen("")} className="h-[86vh] w-[460px] overflow-hidden">
+          <span className="absolute right-3 top-3 z-10"><CloseButton onClick={() => setOpen("")} /></span>
+          <Rail data={overview} members={members} picked={picked} onPick={(key) => { setOpen(""); setSelected(key); }} live={connected} tab={tab} onTab={setTab} inMeeting={meeting?.attendees ?? []} />
+        </Modal>
+      )}
+      {open === "more" && (
+        <Modal label="Office controls" onClose={() => setOpen("")} className="w-[620px] p-5">
+          <div className="mb-4 flex items-center justify-between"><h2 className="font-display text-lg font-bold">Office controls</h2><CloseButton onClick={() => setOpen("")} /></div>
+          <StatusGroup />
+          <div className="mt-4 grid grid-cols-2 gap-3 text-sm font-semibold [&>button]:rounded-xl [&>button]:border [&>button]:border-cyan/40 [&>button]:bg-[#0b1a2e] [&>button]:px-4 [&>button]:py-3 [&>button:hover]:bg-cyan/15">
+            <button type="button" disabled={meetingBusy} onClick={() => { setOpen(""); void toggleMeeting(); }}>{meeting ? "End meeting" : "Call meeting"}</button>
+            <button type="button" onClick={() => setOpen("live")}>Live operations</button>
+            <button type="button" onClick={() => go("/approvals")}>Waiting for you: {overview?.kpis.approvals ?? 0}</button>
+            <button type="button" onClick={() => go("/tasks")}>Active tasks: {overview?.kpis.active ?? 0}</button>
+          </div>
+        </Modal>
       )}
     </div>
   );

@@ -25,6 +25,7 @@ from aos.common.company import company
 from aos.common.timeutil import utc_now
 from aos.domain.team.job import Job, JobStatus
 from aos.entrypoints.api.floor_state import _approvals, _machine, _members, _usage
+from aos.platforms import os_name
 
 if TYPE_CHECKING:
     from aos.entrypoints.service.wiring import Runtime
@@ -235,6 +236,7 @@ def overview_of(runtime: Runtime, asked: str = ALL) -> dict[str, Any]:
     return {
         "name": runtime.settings.agent_name,
         "company": asdict(company()),
+        "system": os_name(),
         "owner": getattr(runtime.settings, "owner_name", "") or "Owner",
         "now": now.isoformat(),
         "zone": getattr(runtime.zone, "key", "UTC"),

@@ -17,6 +17,10 @@ def test_a_new_name_shows_at_once(tmp_path: Path) -> None:
     assert company(tmp_path) == Company("Old Co", "Works")
     file.write_text('name = "New Co"\n', encoding="utf-8-sig")
     assert company(tmp_path) == Company("New Co", "")
+    file.write_text('name = "New Co"\nlogo = "new-co"\n', encoding="utf-8")
+    assert company(tmp_path).logo == "new-co"
+    file.write_text('name = "New Co"\nlogo = "../secret"\n', encoding="utf-8")
+    assert not company(tmp_path).logo
 
 
 @pytest.mark.parametrize("text", [None, "name = broken", "name = 5"])

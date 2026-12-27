@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[3]
 class Company:
     name: str = ""
     tagline: str = ""
+    logo: str = ""
+    """The first part of the mark's file names; empty when there is none."""
 
 
 def company(root: Path = ROOT) -> Company:
@@ -27,7 +30,9 @@ def company(root: Path = ROOT) -> Company:
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as failure:
         log.warning("%s could not be read: %s", FILE, failure)
         return Company()
-    return Company(_words(raw.get("name")), _words(raw.get("tagline")))
+    logo = _words(raw.get("logo"))
+    safe = logo if re.fullmatch(r"[\w-]+", logo) else ""
+    return Company(_words(raw.get("name")), _words(raw.get("tagline")), safe)
 
 
 def _words(value: object) -> str:

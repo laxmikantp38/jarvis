@@ -53,7 +53,9 @@ export interface TriggerCard {
 export interface Overview {
   name: string;
   /** From company.toml; empty when the file has no name. */
-  company?: { name: string; tagline: string };
+  company?: { name: string; tagline: string; logo?: string };
+  /** The kind of computer this copy runs on: each has an office of its own. */
+  system?: string;
   owner: string;
   now: string;
   zone: string;

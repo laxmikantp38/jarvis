@@ -1,6 +1,7 @@
 {
  "name": "Assistant",
- "company": {"name": "Acme", "tagline": "Works"},
+ "company": {"name": "Acme", "tagline": "Works", "logo": ""},
+ "system": "windows",
  "owner": "Owner",
  "now": "2026-11-28T12:54:55.302739+00:00",
  "zone": "Asia/Kolkata",

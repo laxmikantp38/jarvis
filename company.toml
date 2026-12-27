@@ -6,3 +6,8 @@ name = "Naxova"
 
 # The words under the name.
 tagline = "Virtual Office"
+
+# The mark beside the name: <logo>-windows.webp and <logo>-mac.webp (transparent pictures) in
+# frontend/public/assets/studio/company. After adding pictures, build the screens again. Empty
+# means the name alone.
+logo = "naxova"

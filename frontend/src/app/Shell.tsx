@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { CommandBar } from "../components/CommandBar";
@@ -13,6 +13,7 @@ import { ALL, useLive } from "../lib/live";
 import { MachineMeter } from "../components/MachineMeter";
 import { useBellCount } from "../lib/unread";
 import { colourOf, selectorOptions } from "../lib/workspaces";
+import { ChromeContext } from "./chrome";
 import { MODULE_NAV, SECTIONS, WORKSPACE_OVERVIEW, sectionFor, subtitleFor } from "./sections";
 import type { Section } from "./sections";
 
@@ -333,22 +334,27 @@ export function Shell({ children }: { children: ReactNode }) {
     if (overview?.name) document.title = overview.name.toUpperCase();
   }, [overview?.name]);
 
-  // The Command Center and the Virtual Office are laid out for the design's 1672px width: narrower windows scale them down,
-  // wider ones simply get more room. The top bar and command bar are the same size on every page.
+  // The Command Center is laid out for the design's 1672px width: narrower windows scale it down, wider ones
+  // simply get more room. The Virtual Office is a design of its own: it draws its own top and bottom, and the
+  // message bar comes when it is asked for.
   const { pathname } = useLocation();
   const home = pathname === "/";
   const office = pathname === "/office";
-  const zoom = useDesignZoom(home || office);
+  const zoom = useDesignZoom(home);
+  const [chat, setChat] = useState(false);
+  const chrome = useMemo(() => ({ openMenu: () => setOpen(true), menuOpen: open, chat, setChat, waiting: bell.total }), [open, chat, bell.total]);
   return (
-    <div style={{ "--zoom": zoom, zoom: zoom === 1 ? undefined : zoom } as React.CSSProperties}>
-      <Menu badge={bell.total} open={open} close={() => setOpen(false)} navRef={navRef} />
-      <div className="min-h-screen">
-        <TopBar home={home} badge={bell.total} onMenu={() => setOpen(true)} menuOpen={open} menuRef={menuRef} />
-        <main className={home ? "w-full pb-36 pl-[30px] pr-[22px] pt-[15px]" : office ? "w-full pb-24" : "w-full px-[clamp(16px,1.5vw,40px)] pb-36 pt-5"}>{children}</main>
+    <ChromeContext.Provider value={chrome}>
+      <div style={{ "--zoom": zoom, zoom: zoom === 1 ? undefined : zoom } as React.CSSProperties}>
+        <Menu badge={bell.total} open={open} close={() => setOpen(false)} navRef={navRef} />
+        <div className="min-h-screen">
+          {!office && <TopBar home={home} badge={bell.total} onMenu={() => setOpen(true)} menuOpen={open} menuRef={menuRef} />}
+          <main className={home ? "w-full pb-36 pl-[30px] pr-[22px] pt-[15px]" : office ? "w-full" : "w-full px-[clamp(16px,1.5vw,40px)] pb-36 pt-5"}>{children}</main>
+        </div>
+        <div hidden={office && !chat}><CommandBar /></div>
+        {!office && <ScreenGlow />}
+        <RestKeeper />
       </div>
-      <CommandBar />
-      <ScreenGlow />
-      <RestKeeper />
-    </div>
+    </ChromeContext.Provider>
   );
 }
