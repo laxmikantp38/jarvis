@@ -98,7 +98,7 @@ overnight on 2026-12-06 and their specs are still in progress.
 | `model_usage` rows | 90 days | host loop, once a day |
 | `event_log` rows | 30 days | host loop, once a day |
 | `inbound_message` rows | 14 days | at each start |
-| Log files (`logs/<env>/`) | `[logging] keep_days` (30) | logging setup |
+| Log files (`logs/<env>/`) | `[logging] keep_days` (7) | logging setup |
 | Generated and received audio | `[voice] keep_days` (7) | voice adapters |
 
 **Backup schedule:** the service writes one backup a day to `backups/<env>/aos-YYYY-MM-DD.db` the first

@@ -367,6 +367,15 @@ class Tools:
         except ServiceDown:
             return failed(reason="the service is not running")
 
+    def team_hold(self, do: str) -> Result:
+        if do not in {"pause", "resume"}:
+            return failed(reason="say pause or resume")
+        try:
+            state = self.api.post("/api/talking", {"do": do})
+        except (ServiceDown, Refused) as failure:
+            return failed(reason=str(failure)[:200])
+        return done(team=str(state.get("text", "")))
+
     def quit_app(self) -> Result:
         """Everything stops a moment after this answers; there is nothing left to say."""
         try:

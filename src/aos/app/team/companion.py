@@ -75,6 +75,7 @@ class Companion:
         self._lock = threading.Lock()
         self._data = _defaults()
         self._recent: list[Reply] = []
+        self._read_at = 0
         self._load()
 
     @classmethod
@@ -89,6 +90,7 @@ class Companion:
 
     def settings(self) -> dict[str, Any]:
         with self._lock:
+            self._refresh()
             return {**self._data, "pet_names": list(self._data["pet_names"])}
 
     @property
@@ -100,6 +102,7 @@ class Companion:
         if not picks or not all(k in _CHECKS and _CHECKS[k](v) for k, v in picks.items()):
             return False
         with self._lock:
+            self._refresh()
             self._data.update(picks)
             self._save()
         return True
@@ -142,7 +145,19 @@ class Companion:
             self._recent = [*self._recent, reply][-rules.RECENT_KEPT :]
             self._save()
 
+    def _stamp(self) -> int:
+        try:
+            return self.path.stat().st_mtime_ns if self.path is not None else 0
+        except OSError:
+            return 0
+
+    def _refresh(self) -> None:
+        """The voice and the service each have this object: take what the other one wrote."""
+        if self._stamp() != self._read_at:
+            self._load()
+
     def _load(self) -> None:
+        self._read_at = self._stamp()
         if self.path is None or not self.path.is_file():
             return
         try:
@@ -166,5 +181,6 @@ class Companion:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             temporary.write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
             os.replace(temporary, self.path)
+            self._read_at = self._stamp()
         except OSError:
             log.warning("the companion file could not be written", exc_info=True)

@@ -92,6 +92,7 @@ from aos.app.system.loop import TickLoop
 from aos.app.system.quit import QuitSwitch
 from aos.app.system.role import RoleKeeper
 from aos.app.system.state import SystemState
+from aos.app.system.talking import Talking
 from aos.app.system.watchdog import Watchdog
 from aos.app.team.team import Team, current_job
 from aos.app.work.capture import TaskCapture
@@ -139,6 +140,7 @@ from aos.entrypoints.service.team_wiring import (
     refresh,
 )
 from aos.entrypoints.service.tool_wiring import base_tools
+from aos.entrypoints.service.talking_wiring import talking_of, voice_of
 from aos.entrypoints.service.voice_wiring import VoiceLive
 from aos.ports.channel import Channel
 from aos.ports.persistence.inbound import InboundRepository
@@ -197,6 +199,7 @@ class Runtime:
     feedback: FeedbackService
     activity: Timeline
     voice_live: VoiceLive = field(default_factory=VoiceLive)
+    talking: Talking = field(default_factory=Talking)
     automations: Automations | None = None
     quit: QuitSwitch | None = None
     social_health: SocialHealth | None = None
@@ -357,7 +360,7 @@ def build(settings: Settings, *, eval_mode: bool = False, service: bool = False)
                 notifier,
                 utc_now,
                 starts := live_calls(
-                    settings, voice_live := VoiceLive(), notifier, announcer(bus), utc_now
+                    settings, voice_live := voice_of(settings, talking := talking_of(settings)), notifier, announcer(bus), utc_now
                 ),
             ),
             speaker=lambda: job_scope(teams)()[1],
@@ -380,6 +383,7 @@ def build(settings: Settings, *, eval_mode: bool = False, service: bool = False)
                 )
             ),
             voice_live=voice_live,
+            talking=talking,
             role=role,
             social_health=(social := attach_social(settings, studio, sessions, health_alert(channels))),
             quit=QuitSwitch(paths.quit_flag(settings.environment), bus.emit, utc_now),
@@ -473,6 +477,7 @@ def build(settings: Settings, *, eval_mode: bool = False, service: bool = False)
                 reload=reload_studio,
                 videos=lambda: recent_videos(SqliteAssetRepository(sessions)),
                 system=always_on.actions,
+                talking=talking,
                 meetings=(meetings := build_meetings(settings, team, bus, projects, TeamNotify(channels))),
                 models=ModelCommand(ai, lambda: roster_of(settings), zone, utc_now),
                 feedback=feedback_commands(feedback, utc_now),

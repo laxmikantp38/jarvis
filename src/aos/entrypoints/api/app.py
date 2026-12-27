@@ -47,6 +47,7 @@ from aos.entrypoints.api.social_insight_api import register_social_insight_api
 from aos.entrypoints.api.social_review_api import register_social_review_api
 from aos.entrypoints.api.studio_api import register_studio_api
 from aos.entrypoints.api.system_api import register_system_api
+from aos.entrypoints.api.talking_api import register_talking_api
 from aos.entrypoints.api.tasks_api import register_tasks_api
 from aos.entrypoints.api.team_api import register_team_api
 from aos.entrypoints.api.today_api import register_today_api
@@ -104,6 +105,7 @@ def create_app(runtime: Runtime) -> FastAPI:
     register_dev_api(app, runtime)
     register_studio_api(app, runtime)
     register_system_api(app, runtime)
+    register_talking_api(app, runtime)
     register_pwa(app, runtime)
     register_interface(app, runtime)
     return app

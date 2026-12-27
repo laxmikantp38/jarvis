@@ -86,6 +86,21 @@ def identity_for(settings: Settings) -> IdentityParts:
         return _built[settings.environment]
 
 
+_elsewhere: list[Callable[[], tuple[str, bool]]] = []
+
+
+def speaks_elsewhere(speaker: Callable[[], tuple[str, bool]]) -> None:
+    """The talk runs in a process of its own: (who was heard, private things withheld)."""
+    _elsewhere[:] = [speaker]
+
+
+def _speaker(settings: Settings) -> tuple[str, bool]:
+    if _elsewhere:
+        return _elsewhere[0]()
+    talk = identity_for(settings).talk
+    return speaker_line(talk.speaker, settings.owner_name), talk.withholds_private()
+
+
 def team_facts(
     settings: Settings,
     role: RoleKeeper | None,
@@ -100,8 +115,8 @@ def team_facts(
         recent=recent,
         members=members,
         zone=settings.zone,
-        heard=lambda: speaker_line(identity_for(settings).talk.speaker, settings.owner_name),
-        withheld=lambda: identity_for(settings).talk.withholds_private(),  # noqa: PLW0108 - lazy
+        heard=lambda: _speaker(settings)[0],
+        withheld=lambda: _speaker(settings)[1],
     )
     publish(facts)
     return facts

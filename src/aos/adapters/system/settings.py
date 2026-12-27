@@ -46,7 +46,7 @@ class LoggingSettings(BaseModel):
     level: str = "INFO"
     json_file: bool = True
     # Daily log files older than this are deleted.
-    keep_days: int = Field(default=30, ge=1)
+    keep_days: int = Field(default=7, ge=1)
 
 
 class NotificationSettings(BaseModel):
@@ -266,6 +266,17 @@ class TeamSettings(BaseModel):
     a pass marks it verified, a fail reports "QA failed"."""
 
 
+class TalkingSettings(BaseModel):
+    """The owner's talk comes first: the team waits during it and goes on afterwards."""
+
+    pause_team: bool = True
+    resume_after_s: float = Field(default=60, ge=10, le=3600)
+    """Quiet for this long after the last words means the discussion is over."""
+    report_after_s: float = Field(default=5, ge=1, le=60)
+    own_process: bool = True
+    """The voice in a process of its own, so work can never slow it down."""
+
+
 class ConversationSettings(BaseModel):
     """How much of the earlier conversation goes into each new run."""
 
@@ -381,6 +392,7 @@ class Settings(BaseSettings):
     marketing: MarketingSettings = Field(default_factory=MarketingSettings)
     team: TeamSettings = Field(default_factory=TeamSettings)
     growth: GrowthSettings = Field(default_factory=GrowthSettings)
+    talking: TalkingSettings = Field(default_factory=TalkingSettings)
     conversation: ConversationSettings = Field(default_factory=ConversationSettings)
     voice: VoiceSettings = Field(default_factory=VoiceSettings)
     studio: StudioSettings = Field(default_factory=StudioSettings)

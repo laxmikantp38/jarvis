@@ -200,6 +200,6 @@ it is needed.
 
 ## Logs
 
-`logs/<env>/`: one structured JSON file per day (kept `[logging] keep_days`, default 30) plus readable console
+`logs/<env>/`: one structured JSON file per day (kept `[logging] keep_days`, default 7) plus readable console
 output. Startup problems are printed, not only logged: an invalid configuration exits with code 3, a held
 lock with code 2.

@@ -456,6 +456,7 @@ def build_call(  # noqa: PLR0913 - one call's facts
     With a `member` the call is theirs (their persona, voice and tools) and opens with exactly
     `opening`; without one it is the Chief of Staff's, as ever."""
     people, briefs = people_of(settings)
+    apply_talk(settings.voice_app, choices_of(settings).talk())  # his picks, made in the talking process
     parts = Parts(
         settings=settings.voice_app,
         name=settings.agent_name,

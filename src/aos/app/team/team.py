@@ -31,6 +31,7 @@ from aos.app.team.code_review import CodeReview
 from aos.app.team.conversation import owner_words
 from aos.app.team.evaluation import Evaluates
 from aos.app.team.handoffs import Handoffs
+from aos.app.team.holding import Holding
 from aos.app.team.jobspec import (
     PROJECTS,
     observes,
@@ -54,7 +55,6 @@ from aos.app.team.shared import (
     refuse_outside,
 )
 from aos.app.team.workforce import Workforce
-from aos.common import service_wait
 from aos.domain.team.introduction import introduces
 from aos.domain.team.job import Job, JobStatus, Step
 from aos.domain.team.members import QA, Member, find
@@ -78,7 +78,9 @@ __all__ = ["Notify", "Preview", "Team", "TeamError", "Wiring", "current_job"]
 
 
 @dataclass
-class Team(Recovery, Workforce, CodeReview, AsksHim, Remembers, Evaluates, Vets, Routes, Handoffs):
+class Team(
+    Recovery, Workforce, CodeReview, AsksHim, Remembers, Evaluates, Vets, Routes, Handoffs, Holding
+):
     members: tuple[Member, ...]
     wiring: Wiring
     recover: bool = True
@@ -266,8 +268,7 @@ class Team(Recovery, Workforce, CodeReview, AsksHim, Remembers, Evaluates, Vets,
         token = _current_job.set(job.id)
         try:
             agent.observe = self._observer(job.id, job.member)
-            agent.stop = lambda: job_id in self._stops
-            with service_wait.listening(self._service_waiter(job.id)):
+            with self._at_work(job, agent):
                 self._settle(job.id, agent, agent.handle(self._routed(job, agent)))
         except Stopped:
             self._stopped(job_id)
@@ -282,13 +283,10 @@ class Team(Recovery, Workforce, CodeReview, AsksHim, Remembers, Evaluates, Vets,
         self, job_id: str, agent: Agent, approval_id: str, granted: bool, feedback: str = ""
     ) -> None:
         token = _current_job.set(job_id)
+        more = {"feedback": feedback} if feedback else {}
         try:
-            agent.stop = lambda: job_id in self._stops
-            with service_wait.listening(self._service_waiter(job_id)):
-                if feedback:
-                    outcome = agent.resume(approval_id, granted=granted, feedback=feedback)
-                else:
-                    outcome = agent.resume(approval_id, granted=granted)
+            with self._at_work(self.job(job_id), agent):
+                outcome = agent.resume(approval_id, granted=granted, **more)
             if outcome is not None:
                 self._settle(job_id, agent, outcome)
             elif (job := self.job(job_id)) is not None:  # more approvals are still open

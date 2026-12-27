@@ -30,6 +30,8 @@ from aos.domain.work.social import default_accounts
 from aos.entrypoints.api.app import create_app
 from aos.entrypoints.api.server import LocalInterface
 from aos.entrypoints.service.role_wiring import RoleFollower
+from aos.entrypoints.service.talking_wiring import bind as bind_talking
+from aos.entrypoints.service.talking_wiring import team_loop
 from aos.entrypoints.service.wiring import Runtime, build
 from aos.platforms import part
 from aos.ports.channel import InboundMessage, OutboundMessage
@@ -89,6 +91,7 @@ class ServiceHost:
             self._report_downtime()
             self._prune_inbound()
             self._prepare_schedule()
+            bind_talking(self._runtime)
             self._start_channels()
             self._start_interface()
             self._start_voice()
@@ -110,6 +113,7 @@ class ServiceHost:
                 self._require_runtime().role.stop()
                 self._require_runtime().watchdog.stop()
                 self._stop_devices()
+                self._require_runtime().talking.stop()  # nothing stays suspended behind us
                 self._stop_voice()
                 self._require_runtime().bus.close()
                 self._stop_interface()
@@ -347,9 +351,11 @@ class ServiceHost:
         assert follower is not None  # noqa: S101 - built with the runtime
         follower.follow()  # before the first tick: catching up comes first
         runtime.loop.start(lambda: self._work(runtime))
+        team = team_loop(runtime, lambda: follower.active)
         while not self._stop.wait(1.0):
             follower.follow()
         runtime.watchdog.stop()  # first: it must not restart a loop that is being stopped
+        team.stop()
         runtime.loop.stop()
         runtime.loop.join(5.0)
 
@@ -362,33 +368,6 @@ class ServiceHost:
         held = paused or not active
         if active:
             runtime.scheduler.tick(now)  # holds back its own firings during a pause
-        if not held:
-            runtime.footage_watch.run_if_due(now)
-        if active:
-            try:
-                runtime.autopilot.run_if_due(now)
-            except Exception:  # a failed morning run must not stop the scheduler
-                log.exception("marketing autopilot failed")
-        lead = getattr(runtime, "lead", None)
-        if lead is not None and not held:  # the day's reels: a cheap check, a job only if short
-            try:
-                lead.catchup.run_if_due(now)
-            except Exception:  # never stops the scheduler
-                log.exception("reels catch-up failed")
-        if not held:
-            self._tick_posts(runtime, now)
-        automations = getattr(runtime, "automations", None)
-        if automations is not None and active:  # holds its own fires while switched off
-            try:
-                automations.tick(now)
-            except Exception:  # one bad automation must not stop the scheduler
-                log.exception("automations failed")
-        growth = getattr(runtime, "growth", None)
-        if growth is not None and active:  # Kabir's morning and Monday reports; a cheap check
-            try:
-                growth.run_if_due(now)
-            except Exception:  # a failed report must not stop the scheduler
-                log.exception("growth reports failed")
         if not (paused and state.pause_alarms):  # a pause that holds alarms silences them too
             runtime.waking.tick()
         if not held:  # switched off, nothing held for later goes out; turning on releases it
@@ -399,20 +378,6 @@ class ServiceHost:
         self._prune_events_if_due(runtime)
         runtime.bus.flush_due()
         runtime.heartbeat.beat()
-
-    def _tick_posts(self, runtime: Runtime, now: datetime) -> None:
-        """Scheduled posts (once a minute), the granted ones and the Chiku inbox."""
-        posts = getattr(runtime, "posts", None)
-        if posts is None:
-            return
-        posts.schedule.tick(now)
-        try:  # an approval he granted whose job is gone is still carried out
-            posts.sweep.tick(now)
-        except Exception:  # never stops the scheduler
-            log.exception("granted publish sweep failed")
-        chiku = getattr(posts, "chiku", None)
-        if chiku is not None:  # Chiku bridge jobs -> studio assets -> approval card
-            chiku.tick(now)
 
     def _backup_if_due(self) -> None:
         """One database backup per day, named by date, so a restart never doubles it."""

@@ -63,6 +63,8 @@ class VoiceLive:
         self._on_call = False
         """A live Telegram call is on: the PC voice is held muted so two voices never answer."""
 
+        self.on_words: Callable[[str, str], None] = lambda _who, _text: None
+
     # ------------------------------------------------------------------ lifecycle
 
     def start(
@@ -83,6 +85,7 @@ class VoiceLive:
 
             self._builder = builder or _real_builder()
             self._view = StateView(self._send, settings.agent_name, power=self._read_power)
+            self._view.words = self.on_words
             self._activity = Activity(console=False)
         except Exception:  # a missing library must not stop the service
             log.exception("the voice could not be loaded")

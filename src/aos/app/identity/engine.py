@@ -66,6 +66,8 @@ class IdentityEngine:
     now: Callable[[], datetime]
     voice_rule: Rule = VOICE_RULE
     face_rule: Rule = FACE_RULE
+    changed: Callable[[], None] = field(default=lambda: None, repr=False)
+    """Told of each change to who is known, for the process the talk runs in."""
     epoch: int = 0
     """Counts changes to who is known, so an answer from before a deletion is dropped."""
     last_seen: dict[str, datetime] = field(default_factory=dict, repr=False)
@@ -146,7 +148,7 @@ class IdentityEngine:
 
         with self._lock:
             self.store.change(edit)
-            self.epoch += 1
+            self._moved()
         log.info("a profile was enrolled")
 
     def rename(self, profile_id: str, name: str) -> None:
@@ -158,7 +160,7 @@ class IdentityEngine:
     def _edit(self, profile_id: str, edit: Callable[[Profile], Profile]) -> None:
         with self._lock:
             self.store.change(lambda people: people.put(edit(people.find(profile_id))))
-            self.epoch += 1
+            self._moved()
 
     # ------------------------------------------------------------------ forgetting
 
@@ -191,16 +193,20 @@ class IdentityEngine:
     def delete_all(self) -> None:
         """Everything goes, also when the store is locked: its key and file are removed."""
         with self._lock:
-            self.epoch += 1
+            self._moved()
             self.store.start_over(People(deletions=(Deletion(self.now(), "everyone"),)))
             self.last_seen.clear()
         log.info("all profiles were deleted")
 
     def _erase(self, edit: Callable[[People], People]) -> None:
         with self._lock:
-            self.epoch += 1  # first, so an answer being worked out now is already out of date
+            self._moved()  # first, so an answer being worked out now is already out of date
             self.store.change(edit, erase=True)
-            self.epoch += 1
+            self._moved()
+
+    def _moved(self) -> None:
+        self.epoch += 1
+        self.changed()
 
     def release(self) -> None:
         """Free both models."""

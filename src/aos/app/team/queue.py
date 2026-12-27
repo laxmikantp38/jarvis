@@ -52,6 +52,8 @@ class QueueControls:
 
         def job(self, job_id: str) -> Job | None: ...
 
+        def _gives_way(self, job: Job) -> bool: ...
+
         def _save(self, job: Job) -> None: ...
 
         def _member(self, key: str) -> Member: ...
@@ -118,8 +120,8 @@ class QueueControls:
                     key=lambda j: (-j.priority.rank, j.created_at),
                 )
                 for job in queue:
-                    if self.wiring.holds(job):
-                        continue  # queued before this computer stood by: waits for promotion
+                    if self.wiring.holds(job) or self._gives_way(job):
+                        continue  # queued before this computer stood by, or he is talking now
                     if job.member not in self._running:
                         reason = f"nobody called {job.member!r} is on the team"
                         failed.append(self._fail_quietly(job, reason))

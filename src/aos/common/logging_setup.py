@@ -131,7 +131,7 @@ class _DailyFile(logging.Handler):
         super().close()
 
 
-def configure(level: str, log_directory: Path | None, json_file: bool, keep_days: int = 30) -> None:
+def configure(level: str, log_directory: Path | None, json_file: bool, keep_days: int = 7) -> None:
     """Console for a human, JSON on disk for the machine."""
     root = logging.getLogger()
     root.setLevel(level.upper())

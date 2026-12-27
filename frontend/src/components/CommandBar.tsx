@@ -12,6 +12,7 @@ import { setAnimations, useAnimationsPref } from "../lib/motion";
 import { barLevels, activeAnalyser, beginInflight, endInflight, resetVoice, setListening as markListening, setSpeaking as markSpeaking, useVoicePhase } from "../lib/voiceState";
 import { onFrame, useMotion } from "../lib/motion";
 import { useLive } from "../lib/live";
+import { typing } from "../lib/talking";
 import { ChatLines, ConversationTools } from "./Conversation";
 import { ChatOrb, PanelHeader, Typing } from "./ChatChrome";
 import { ModelPicker } from "./ModelPicker";
@@ -577,7 +578,7 @@ export function CommandBar() {
           <div className="flex min-w-0 flex-1 items-center gap-3 rounded-full border border-cyan/50 bg-[#0b1a2e]/90 py-1.5 pl-6 pr-1.5 shadow-[0_0_24px_rgba(0,191,255,0.25),inset_0_0_18px_rgba(0,191,255,0.08)] focus-within:border-cyan">
             <input
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => { setText(e.target.value); typing(); }}
               placeholder={view.placeholder}
               aria-label="Command"
               className="min-w-0 flex-1 bg-transparent py-2 text-[14px] text-ink outline-none placeholder:text-ink-dim"

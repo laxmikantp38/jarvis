@@ -43,6 +43,8 @@ class StateView:
         self._speaking = threading.Event()
         self._ended = threading.Event()
         self._level_of: Callable[[], float] = lambda: 0.0
+        self.words: Callable[[str, str], None] = lambda _who, _text: None
+        """Hears each finished turn, on this computer only: a goodbye ends the discussion."""
         self._ticker: threading.Thread | None = None
 
     # ------------------------------------------------------------------ the engine's View
@@ -72,6 +74,7 @@ class StateView:
 
     def transcript(self, who: str, text: str) -> None:
         """Not published: what was said stays in the activity log, never on the event stream."""
+        self.words(who, text)
 
     def power(self, state: str) -> None:
         with self._lock:

@@ -5,6 +5,7 @@ import { debounceMax } from "./debounce";
 import { ALL, rememberProject, rememberedProject } from "./filter";
 import { createLoader } from "./loader";
 import { oneAtATime } from "./oneAtATime";
+import { TALKING_EVENT, onTalkingEvent } from "./talking";
 import { VOICE_EVENT, fetchVoiceLive, onVoiceEvent } from "./useHandsFree";
 import type { LiveEvent, Overview, ProjectRef } from "./types";
 
@@ -130,6 +131,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           types,
           after,
           onEvent: (event) => {
+            if (event.type === TALKING_EVENT) {
+              onTalkingEvent(event.data);
+              return;
+            }
             if (event.type === VOICE_EVENT) {
               onVoiceEvent(event.data); // many a second while speaking: never re-render or reload the page
               return;

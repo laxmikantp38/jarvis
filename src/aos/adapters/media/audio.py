@@ -31,7 +31,7 @@ def set_tempo(wav: Path, rate: float) -> None:
         return
     scratch = wav.with_name(f"{wav.stem}.tempo{wav.suffix}")
     try:
-        run("-i", str(wav), "-filter:a", f"atempo={tempo:.3f}", str(scratch))
+        run("-i", str(wav), "-filter:a", f"atempo={tempo:.3f}", str(scratch), speech=True)
         scratch.replace(wav)
     finally:
         scratch.unlink(missing_ok=True)
@@ -42,7 +42,7 @@ def _convert(source: Path, out: Path, *options: str) -> Path:
     out.parent.mkdir(parents=True, exist_ok=True)
     scratch = out.with_name(f"{out.stem}.part{out.suffix}")
     try:
-        run("-i", str(source), "-vn", *options, str(scratch))
+        run("-i", str(source), "-vn", *options, str(scratch), speech=True)
         scratch.replace(out)
     finally:
         scratch.unlink(missing_ok=True)

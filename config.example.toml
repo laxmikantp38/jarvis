@@ -32,7 +32,7 @@ level = "INFO"
 # Structured JSON to file; human-readable to the console.
 json_file = true
 # One file per day; files older than this many days are deleted.
-keep_days = 30
+keep_days = 7
 
 [notifications]
 # How many ordinary nudges a day are worth your attention. Critical and
@@ -57,6 +57,13 @@ deadline = "2027-02-10"
 check_at = "10:00"
 # Warn when fewer than this many days of footage remain.
 horizon_days = 2
+
+[talking]
+# While you talk or write to the team, its work waits; afterwards it goes on where it stopped.
+pause_team = true
+resume_after_s = 60        # quiet for this long means the discussion is over (10-3600)
+report_after_s = 5         # after this long, whatever has not paused is named; nothing is killed
+own_process = true         # the voice in a process of its own, at a higher priority
 
 [server]
 # The local UI binds to loopback only and is never reachable off this machine (AD-5).

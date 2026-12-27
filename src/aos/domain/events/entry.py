@@ -59,7 +59,7 @@ TYPES = frozenset(
         "voice.state",
     }
 )
-TRANSIENT = frozenset({"voice.state"})
+TRANSIENT = frozenset({"voice.state", "talking.state"})
 """Types that are only broadcast to live streams, never written to the log (id 0)."""
 
 MODULES = (

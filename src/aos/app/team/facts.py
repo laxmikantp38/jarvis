@@ -139,6 +139,11 @@ def publish(facts: Facts) -> None:
     _current[:] = [facts]
 
 
+def block_for(speaker: str, private: bool) -> str:
+    """The same facts for the talking process, which knows itself who is speaking."""
+    return _current[0].block(speaker or NOT_CHECKED, private=private) if _current else ""
+
+
 def live_block() -> str:
     """The facts for a live voice talk; "" when the team is not built."""
     return _current[0].live() if _current else ""

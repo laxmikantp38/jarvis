@@ -213,6 +213,17 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["decision"],
         },
     },
+    {
+        "name": "team_hold",
+        "description": "Pause or resume the whole team's work, only when he asks for exactly "
+        "that ('pause the team', 'resume the team'). While he talks the team already waits by "
+        "itself and goes on afterwards.",
+        "parameters": {
+            "type": "object",
+            "properties": {"do": {"type": "string", "description": "pause or resume"}},
+            "required": ["do"],
+        },
+    },
     {"name": "team_status", "description": "Who on the team is doing what right now."},
     {"name": "approvals_waiting", "description": "Approvals waiting on the owner (read only)."},
     {"name": "system_power", "description": "Whether the company system is switched on."},

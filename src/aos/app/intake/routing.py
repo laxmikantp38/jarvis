@@ -11,6 +11,7 @@ from aos.app.intake.activity import command_received
 from aos.app.intake.addressing import addressed, replied_to
 from aos.app.intake.workspaces import read as read_workspace
 from aos.app.system.power import OFF_LINE
+from aos.app.system.talking import says_bye
 from aos.app.team.conversation import CHIEF, TEAM, owner_words, spoken, talking_to, thread_of
 from aos.app.team.team import Team, TeamError
 from aos.domain.team.conversation import channel_of
@@ -57,6 +58,8 @@ class Routing:
     def _computed(self, message: InboundMessage, reply: Any) -> bool:
         """A short computer command: done here, before any model. A waiting question or
         request for changes gets the words first."""
+        if self._team_held(message, reply):
+            return True
         commands = getattr(self, "computer", None)  # a partly built Intake (tests) has none
         waiting = message.channel in self.pending or message.channel in getattr(self, "changes", {})
         if commands is None or waiting or talking_to.get():
@@ -69,6 +72,18 @@ class Routing:
             if line:
                 reply(line)
         return True
+
+    def _team_held(self, message: InboundMessage, reply: Any) -> bool:
+        """ "pause team" and "resume team"; a goodbye also ends the discussion, and is answered."""
+        talking = getattr(self, "talking", None)
+        if talking is None or message.secondhand:
+            return False
+        said = str(talking.command(message.text, message.channel))
+        if said:
+            reply(said)
+        elif says_bye(message.text):
+            talking.over("he said bye")
+        return bool(said)
 
     def _thread_of(self, message: InboundMessage) -> str:
         """Whose thread free text goes to: the open one, or on Telegram the member being replied to."""
@@ -172,6 +187,9 @@ class Routing:
         now and reports on the same channel when it lands.
         """
         assert self.team is not None  # noqa: S101 - checked by the caller
+        talking = getattr(self, "talking", None)
+        if talking is not None and not says_bye(said or text):
+            talking.heard("a message to the team")  # before the job exists: it is part of the talk
         try:
             words, whose = owner_words.set(said), thread_of.set(thread)
             try:

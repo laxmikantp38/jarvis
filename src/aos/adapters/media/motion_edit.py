@@ -16,9 +16,9 @@ from pathlib import Path
 from aos.adapters.media import reel_layer
 from aos.adapters.media.canvas import open_image
 from aos.adapters.media.ffmpeg_editor import _end_frame, _workspace
-from aos.adapters.media.ffmpeg_tools import duration, encode, run
+from aos.adapters.media.ffmpeg_tools import duration, run
 from aos.adapters.media.ffmpeg_video import pick_track
-from aos.adapters.media.motion_frames import FPS, Prepared, frames, prepare
+from aos.adapters.media.motion_frames import Prepared, prepare
 from aos.adapters.media.motion_plan import FLASH, HEIGHT, WIDTH, Shot, flatlay, lookbook, single
 from aos.adapters.media.motion_regions import FLATLAY, RegionFinder, Regions
 from aos.adapters.media.reel_layout import Placement
@@ -95,7 +95,7 @@ class MotionEdit:
                 ready.append(prepare(shot, photos[shot.photo], layer))
             ready.append(_end_card(brief, kit, work))
             silent = work / "picture.mp4"
-            encode(frames(ready), (WIDTH, HEIGHT), FPS, silent)
+            render(ready, silent)
             self._sound(silent, brief, out, notes)
         return Rendered(
             out, NAME, "video/mp4", tuple(dict.fromkeys(notes)), generator=MOTION_EDIT
@@ -106,7 +106,7 @@ class MotionEdit:
         regions = self._regions.regions(still, style)
         ready = [prepare(s, photo, None) for s in single(regions, seconds)]
         out.parent.mkdir(parents=True, exist_ok=True)
-        encode(frames(ready), (WIDTH, HEIGHT), FPS, out)
+        render(ready, out)
         return out
 
     def plan(self, stills: tuple[Path, ...], style: str) -> list[Regions]:

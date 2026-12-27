@@ -35,6 +35,7 @@ from uuid import uuid4
 
 from aos.app.marketing.errors import StudioError
 from aos.app.marketing.youtube_post import YOUTUBE, refusal, youtube_post
+from aos.common.workhold import HOLD
 from aos.domain.marketing.asset import Asset, AssetKind, AssetStatus
 from aos.domain.marketing.publication import (
     LIVE,
@@ -147,7 +148,6 @@ class Publishing:
         workspace: str = "",
     ) -> list[PublicationResult]:
         """Publish (or schedule) one asset on the named platforms; [] names every connected one.
-
         `project`/`member`/`workspace` go to the publish guard, as the publish tool passes them.
         """
         studio = self._studio
@@ -160,10 +160,10 @@ class Publishing:
         if wordless and not asset.is_story:
             raise StudioError("write a caption first with marketing.caption")
         self.reconcile(asset.id)
-        results = [
-            self._one(asset, platform, (approval_id, approved_by), scheduled_for)
-            for platform in chosen
-        ]
+        results = []
+        for platform in chosen:
+            HOLD.rest()  # one platform is one step: finished once begun, never cut
+            results.append(self._one(asset, platform, (approval_id, approved_by), scheduled_for))
         self._record_on_asset(asset.id, results)
         return results
 

@@ -123,6 +123,8 @@ class ToolRunner:
             return await self.set_reminder(call.args)
         if call.name in {"remember", "recall"}:
             return await self.memory(call.name, call.args)
+        if call.name == "team_hold":
+            return await asyncio.to_thread(tools.team_hold, str(call.args.get("do", "")))
         if call.name == "quit_app":
             return await self.quit_app(call.args)
         if call.name == "plan_decision":

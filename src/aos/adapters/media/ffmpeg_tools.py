@@ -12,6 +12,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from aos.common.workhold import run_heavy
 from aos.ports.media import MediaError
 
 TIMEOUT_SECONDS = 600
@@ -45,9 +46,19 @@ def call(command: list[str], timeout: int = TIMEOUT_SECONDS) -> subprocess.Compl
         raise MediaError(msg) from failure
 
 
-def run(*args: str, timeout: int = TIMEOUT_SECONDS) -> None:
-    """ffmpeg with these arguments; a failure says what ffmpeg itself said."""
-    result = call([binary(), "-hide_banner", "-loglevel", "error", "-y", *args], timeout)
+def run(*args: str, timeout: int = TIMEOUT_SECONDS, speech: bool = False) -> None:
+    """ffmpeg with these arguments; a failure says what ffmpeg itself said.
+
+    It waits while the owner is talking, unless it is `speech`: that is the talk itself."""
+    command = [binary(), "-hide_banner", "-loglevel", "error", "-y", *args]
+    if speech:
+        result = call(command, timeout)
+    else:
+        try:
+            result = run_heavy(command, timeout, "working on a video")
+        except subprocess.TimeoutExpired as failure:
+            msg = f"ffmpeg took longer than {timeout}s"
+            raise MediaError(msg) from failure
     if result.returncode != 0:
         tail = "\n".join(result.stderr.strip().splitlines()[-8:])
         msg = f"ffmpeg failed: {tail or f'exit {result.returncode}'}"

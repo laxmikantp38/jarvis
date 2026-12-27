@@ -281,6 +281,7 @@ class Agent:
     def _take_turn(self, calls: list[Block]) -> _Parked:
         turn = _Parked(results=[], waiting={})
         for call in calls:
+            self.stop()  # gives way to the owner's talk; a stop itself waits for the next step
             outcome = self._run(call)
             if isinstance(outcome, Pending):
                 turn.waiting[outcome.request.id] = (call, outcome)

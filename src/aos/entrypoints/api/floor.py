@@ -136,6 +136,8 @@ def register_floor(app: FastAPI, runtime: Runtime) -> None:  # noqa: PLR0915 - o
         system = getattr(runtime, "system", None)
         if system is not None and system.state.paused:  # no model call while switched off
             return JSONResponse({"ok": False, "message": OFF_LINE}, status_code=409)
+        if (talking := getattr(runtime, "talking", None)) is not None:
+            talking.heard("a message to the team")
         job = team.talk(str(body.get("member", "chief")), text, origin="local-ui")
         return JSONResponse({"job": job.id})
 

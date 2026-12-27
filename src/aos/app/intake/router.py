@@ -43,6 +43,7 @@ from aos.app.review.weekly import WeeklyReview
 from aos.app.scheduling.waking import Waking
 from aos.app.system.actions import SystemActions
 from aos.app.system.power import OFF_LINE
+from aos.app.system.talking import Talking
 from aos.app.team.conversation import TEAM, spoken, talking_to
 from aos.app.team.team import Team, TeamError
 from aos.app.work.capture import TaskCapture
@@ -128,6 +129,7 @@ class Intake(Routing):
     videos: Callable[[], str] | None = None
     system: SystemActions | None = None  # without it /pause, /resume, /stop act on jobs only
     meetings: Meetings | None = None
+    talking: Talking | None = None
     models: ModelCommand | None = None
     feedback: FeedbackCommands | None = None
     posts: PostCommands | None = None  # a post card's buttons: post <id> <verb>, slot <id> ..
@@ -135,8 +137,7 @@ class Intake(Routing):
     changes: dict[str, tuple[datetime, str]] = field(default_factory=dict)
     """channel -> (when, approval id) that is waiting on one line of feedback.
 
-    Kept like `pending` and for the same ten minutes, but separate, so a workspace
-    question and a request for changes never answer each other."""
+    Kept like `pending`, for the same ten minutes, but separate: neither answers the other."""
 
     def handle(self, message: InboundMessage, reply: Reply) -> None:
         """One inbound message; remembers whether it was spoken for the stored conversation."""
