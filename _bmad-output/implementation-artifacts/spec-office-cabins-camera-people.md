@@ -34,3 +34,16 @@ The office draws its own header; `?office=mac` previews the other one. The small
 ## The voice broke up on the Mac
 `audio.py`: the output stream keeps at least 0.2 s ready (a Mac's default is about 0.01 s), and speech starts with a 0.2 s
 reserve, gathered again if it runs dry. After a talk the log says how often it ran dry. Not yet heard on the Mac.
+
+## Later the same night: women's team, one header, the meeting, lighter on the computer
+- **Team:** the CTO is Kiara Malhotra (key `engineer`) and the growth officer Zara (key `growth`), with women's voices; this replaces
+  "keeps its names" above. Jobs, memory and approvals did not change. The old names still reach them (`domain/team/formerly.py`).
+- **One header:** `app/AppHeader.tsx` puts the office's own header on every page; below it a slim bar has the page's title and status.
+- **Meeting:** `MeetingRoom.tsx` fills the screen with everybody at two tables; they glide in from their cabins. "Back to cabins"
+  leaves the meeting running, "End meeting" ends it.
+- **Camera:** still small at the top centre; a click opens it at 80 % of the screen (was 60 %).
+- **Restart:** the header's round arrow, the System chip and the owner menu; `POST /api/system/restart`, `desktop/again.py`.
+- **Load:** one heavy job at a time on at most half the cores (`common/workhold.py`); memory limits and a restart of stuck work with a
+  Telegram note (`app/system/limits.py`). Ten minutes with the window open: 3 to 15.5 % of the PC, memory steady.
+- **Reels:** `motion_edit.py` used `render` without importing it from 21:03 until this fix, so every reel failed; a test now covers it.
+- **Company name:** `COMPANY_NAME` in the environment or `.env` wins over `company.toml`.

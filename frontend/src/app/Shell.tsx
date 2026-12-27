@@ -217,7 +217,7 @@ function PageBar({ home: onHome }: { home: boolean }) {
   const owner = overview?.owner ?? "Owner";
   const hour = overview ? Number.parseInt(new Date(overview.now).toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: overview.zone }), 10) || 0 : 12;
   return (
-    <div data-testid="pagebar" className={`relative z-10 flex h-[66px] items-center gap-2 px-3 2xl:gap-3 2xl:px-6 ${onHome ? "" : "border-b border-cyan/20"}`}>
+    <div data-testid="pagebar" className={`relative z-20 flex h-[66px] items-center gap-2 px-3 2xl:gap-3 2xl:px-6 ${onHome ? "" : "border-b border-cyan/20"}`}>
       {home ? (
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-display text-[19px] font-bold leading-tight 2xl:text-[24px]">{greetingWord(hour)}, {owner} <span aria-hidden>👋</span></h2>
