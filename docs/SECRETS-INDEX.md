@@ -58,5 +58,6 @@ Listed 2026-12-27: 26 entries. This file never holds a value.
 
 ## Not in the keyring
 
-- `CHIKU_BRIDGE_TOKEN`: Windows user environment variable (Chiku bridge).
+- `CHIKU_BRIDGE_TOKEN`: Windows user environment variable (Chiku bridge). On a Mac it is in the Keychain as
+  `chiku_bridge_token`, set by `scripts/mac/chiku-autostart.sh`.
 - No `anthropic_api_key` is stored.

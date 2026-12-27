@@ -42,6 +42,13 @@ Closing the window leaves the service, voice and Telegram running.
 
 The log is `logs/autostart.log`; the service's own logs are in `logs/live/`.
 
+## Chiku bridge at login
+
+`scripts/mac/chiku-autostart.sh` in Terminal. It asks for the bridge token once (hidden), keeps it in the Keychain,
+and starts the bridge at every login and again if it stops. `--new-token` replaces the token, `--remove` undoes
+it. The bridge kit is expected next to this project; set `BRIDGE_DIR` if it is elsewhere. Log:
+`logs/chiku-bridge.log`.
+
 ## Permissions macOS asks for
 
 System Settings > Privacy & Security. They are asked in the assistant's name when it starts at login, and in
