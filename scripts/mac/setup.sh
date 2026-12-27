@@ -21,11 +21,11 @@ done
 PY=.venv/bin/python
 
 say "the app window and the Telegram account ..."
-"$PY" -m pip install --quiet -e ".[app]" kurigram
+"$PY" -m pip install --quiet --prefer-binary -e ".[app]" kurigram
 
 macos=$(sw_vers -productVersion | cut -d. -f1)
 if [ "$(uname -m)" = arm64 ] && [ "$macos" -ge 14 ]; then
-  "$PY" -m pip install --quiet py-tgcalls
+  "$PY" -m pip install --quiet --prefer-binary py-tgcalls
   command -v ffprobe >/dev/null || say "calls also need FFmpeg: brew install ffmpeg"
 else
   # No build of the call library for this Mac: a small Linux system places the calls.

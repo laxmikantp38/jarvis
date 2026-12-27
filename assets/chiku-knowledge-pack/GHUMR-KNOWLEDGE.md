@@ -83,8 +83,8 @@ gold, plum, ivory floral).
 
 ## 7. How to hand the reel to Jarvis (the bridge)
 
-- **Base URL:** https://laxmikant.tail0edb47.ts.net (private Tailscale network; never public).
-  Local equivalent on the PC: http://127.0.0.1:8765.
+- **Base URL:** https://laxmikants-macbook-pro.tail0edb47.ts.net (private Tailscale network; never public).
+  Local equivalent on this computer: http://127.0.0.1:8765.
 - **Auth:** header `Authorization: Bearer <bridge token>`. The owner enters the token in Chiku's secure
   entry; it must never be written into a chat message, a job file, a caption or a log.
 - **Calls:** `GET /health`; `POST /jobs` (JSON job, status becomes awaiting_video); `PUT /jobs/<job_id>/video`

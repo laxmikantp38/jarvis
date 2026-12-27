@@ -93,7 +93,10 @@ def _preferred_installer() -> list[str]:
     uv = shutil.which("uv")
     if uv:
         return [uv, "pip", "install", "--python", str(venv_python()), "-e", ".[dev]"]
-    return [str(venv_python()), "-m", "pip", "install", "--quiet", "-e", ".[dev]"]
+    # A slightly older ready-made package beats compiling the newest: some have no Intel Mac
+    # build any more, and compiling them held the start up for an hour and then failed.
+    pip = [str(venv_python()), "-m", "pip", "install", "--quiet", "--prefer-binary"]
+    return [*pip, "-e", ".[dev]"]
 
 
 def ensure_dependencies() -> bool:
@@ -287,8 +290,10 @@ def _schema_revision(environment: str) -> str | None:
 def ensure_wake_model() -> bool:
     """The local wake word model, fetched once when the voice uses it; offline only warns."""
     sys.path.insert(0, str(ROOT / "src"))
+    from aos.platforms import part
     from aos.voice_app.kws_model import setup_model
 
+    part("machine").prepare()  # certificates for the download, where Python has none (Mac)
     return setup_model(CONFIG, say)
 
 

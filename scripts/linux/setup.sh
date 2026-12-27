@@ -13,7 +13,7 @@ python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' 2>/dev/null ||
 python3 run.py --setup-only
 PY=.venv/bin/python
 say "the app window, the Telegram account and calls ..."
-"$PY" -m pip install --quiet -e ".[app]" kurigram py-tgcalls
+"$PY" -m pip install --quiet --prefer-binary -e ".[app]" kurigram py-tgcalls
 
 missing=""
 command -v ffprobe >/dev/null || missing="$missing ffmpeg"
