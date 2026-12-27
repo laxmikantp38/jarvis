@@ -27,6 +27,15 @@ log = logging.getLogger(__name__)
 
 OUTPUT_RATE = 24_000
 OUTPUT_BLOCK = 1024
+OUTPUT_LATENCY_S = 0.2
+"""The least the sound device keeps ready. A Mac's own default is about a hundredth of a second,
+so the voice broke up whenever Python was busy for a moment; Windows keeps about this much."""
+RESERVE_S = 0.2
+"""Speech gathered before it starts, and again after it ran dry: the stream comes in uneven
+pieces, and one short wait is better than a hole in the middle of every word."""
+RESERVE_BYTES = int(OUTPUT_RATE * RESERVE_S) * 2
+RESERVE_WAIT_S = 0.3
+"""A short answer never fills the reserve: it is played after this long anyway."""
 LINUX_HINT = "sudo apt install libportaudio2"
 NO_MIC = "no microphone found"
 SILENT_RMS = 5.0
@@ -211,6 +220,10 @@ class Speaker:
         """The output latency is measured on the first open only, then kept for the process."""
         self._ended_at = 0.0
         self._was_playing = False
+        self._gathering_since = 0.0
+        """When the first piece of the reserve arrived; 0 while nothing is being gathered."""
+        self.gaps = self.late = 0
+        """Since it was opened: times the speech ran dry and went on, and blocks the device missed."""
         self.volume = 1.0
         self.tap: Callable[[bytes], None] | None = None
         """Told what was just played, silence included (the echo canceller's far end)."""
@@ -219,6 +232,7 @@ class Speaker:
         if self._stream is not None:
             return
         sd = sound_device()
+        self.gaps = self.late = 0
         try:
             with PORTAUDIO:
                 stream = sd.RawOutputStream(
@@ -226,6 +240,7 @@ class Speaker:
                     channels=1,
                     dtype="int16",
                     blocksize=OUTPUT_BLOCK,
+                    latency=_output_latency(sd),
                     callback=self._fill,
                 )
                 stream.start()
@@ -240,11 +255,21 @@ class Speaker:
     def is_open(self) -> bool:
         return self._stream is not None
 
-    def _fill(self, out: Any, frames: int, _time: Any, _status: Any) -> None:
+    def _gathering(self) -> bool:
+        """Whether the reserve is still filling (called with the lock held)."""
+        if self._was_playing or not self._buffer:
+            return False
+        if len(self._buffer) >= RESERVE_BYTES:
+            return False
+        return time.monotonic() - self._gathering_since < RESERVE_WAIT_S
+
+    def _fill(self, out: Any, frames: int, _time: Any, status: Any) -> None:
         wanted = frames * 2
+        if status and getattr(status, "output_underflow", False):
+            self.late += 1
         with self._lock:
-            chunk = bytes(self._buffer[:wanted])
-            del self._buffer[:wanted]
+            chunk = b"" if self._gathering() else bytes(self._buffer[:wanted])
+            del self._buffer[: len(chunk)]
         if chunk:
             self.level = rms(chunk)
             self._was_playing = True
@@ -259,7 +284,11 @@ class Speaker:
 
     def play(self, pcm: bytes) -> None:
         pcm = scaled(pcm, self.volume)
+        now = time.monotonic()
         with self._lock:
+            if not self._buffer and not self._was_playing:
+                self._gathering_since = now
+                self.gaps += now - self._ended_at < RESERVE_WAIT_S
             self._buffer.extend(pcm)
 
     def clear(self) -> None:
@@ -285,10 +314,25 @@ class Speaker:
         self.clear()
         stream, self._stream = self._stream, None
         if stream is not None:
+            if self.gaps or self.late:
+                log.info(
+                    "the voice ran dry %d times and the device waited %d times in this talk",
+                    self.gaps,
+                    self.late,
+                )
             try:
                 stream.stop()
             finally:
                 stream.close()
+
+
+def _output_latency(sd: Any) -> float:
+    """The device's own comfortable latency, but never less than ours."""
+    try:
+        usual = float(sd.query_devices(kind="output")["default_high_output_latency"])
+    except Exception:  # the device does not say
+        usual = 0.0
+    return max(usual, OUTPUT_LATENCY_S)
 
 
 def scaled(pcm: bytes, volume: float) -> bytes:
@@ -307,5 +351,10 @@ def play_wav(data: bytes, volume: float = 1.0) -> None:
         frames = wav.readframes(wav.getnframes())
     if width != 2:  # noqa: PLR2004 - 16-bit is all the service produces
         raise AudioUnavailable("the spoken reply was not 16-bit audio")
-    with PORTAUDIO, sd.RawOutputStream(samplerate=rate, channels=channels, dtype="int16") as out:
+    with (
+        PORTAUDIO,
+        sd.RawOutputStream(
+            samplerate=rate, channels=channels, dtype="int16", latency=_output_latency(sd)
+        ) as out,
+    ):
         out.write(scaled(frames, volume))

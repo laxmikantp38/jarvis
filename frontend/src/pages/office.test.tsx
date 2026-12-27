@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import fixture from "../fixtures/overview.json";
 import { LiveProvider } from "../lib/live";
 import { PORTRAITS, artOf, cabinKeys, poseOf } from "../lib/office";
 import { Office } from "./Office";
+import { OFFICES, fit } from "./office/seats";
 
 class Quiet {
   readyState = 1;
@@ -93,30 +94,66 @@ it("seats Kabir in his own cabin, at work when his job runs", async () => {
   await waitFor(() => expect(document.querySelector("[data-figure-of=growth]")?.getAttribute("data-mood")).toBe("busy"));
   expect(document.querySelector("[data-figure-of=qa]")?.getAttribute("data-mood")).toBe("relaxed");
   expect(document.querySelector("[data-figure-of=owner]")).toBeTruthy();
-  expect(screen.getByRole("button", { name: /Kabir, Chief Growth Officer, Working/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Open Kabir, Chief Growth Officer/ })).toBeTruthy();
 });
 
 it("shows no growth cabin when he is not on the roster", async () => {
   shown();
-  await screen.findByTestId("office-picture");
+  await screen.findByTestId("plate-owner");
   expect(document.querySelector("[data-figure-of=growth]")).toBeNull();
 });
 
 // --- the page -----------------------------------------------------------------------------------
 
-it("opens on the design picture with live status bars and a hit area per cabin", async () => {
+it("opens on this computer's own design, with the company's name, live cards and a seat per person", async () => {
   shown();
-  await waitFor(() => expect(screen.getByTestId("office-picture")).toBeTruthy());
-  expect(screen.getByTestId("label-core").textContent).toBe(fixture.name.toUpperCase());
-  await waitFor(() => expect(screen.getByRole("button", { name: /Meera Kapoor.*Needs approval/ })).toBeTruthy());
-  expect(screen.getByRole("button", { name: /Dev Malhotra.*Working/ })).toBeTruthy();
-  await waitFor(() => expect(screen.getAllByText("Build the wishlist").length).toBeGreaterThan(0));
-  expect(screen.getByText("WAITING")).toBeTruthy();
+  expect((await screen.findByTestId("office")).dataset.office).toBe("windows");
+  await waitFor(() => expect(screen.getByTestId("company-sign").textContent).toBe("ΛCMEWorks"));
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(fixture.name.toUpperCase());
+  await waitFor(() => expect(screen.getByTestId("plate-manager").textContent).toContain("Waiting: Post the saree reel"));
+  await waitFor(() => expect(screen.getByTestId("plate-engineer").textContent).toContain("Working: Build the wishlist"));
+  expect(screen.getByTestId("plate-owner").textContent).toContain("Founder & CEO");
 }, 15000);
+
+it("the other kind of computer has the wall of cabins instead", async () => {
+  const mac = { ...fixture, system: "mac" };
+  const base = globalThis.fetch;
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("/api/overview") ? { ok: true, json: async () => mac } : base(url)));
+  shown();
+  await waitFor(() => expect(screen.getByTestId("office").dataset.office).toBe("mac"));
+  expect((await screen.findByTestId("plate-qa")).textContent).toContain("Glass Cabin 06");
+  expect(screen.getByRole("button", { name: "Meeting Room" })).toBeTruthy();
+});
+
+it("each control does one real thing", async () => {
+  const base = globalThis.fetch;
+  const calls = vi.fn(async (url: string, _init?: RequestInit) => base(url));
+  vi.stubGlobal("fetch", calls);
+  shown();
+  const bar = within(await screen.findByRole("group", { name: "Office controls" }));
+  fireEvent.click(bar.getByRole("button", { name: "Pause the team" }));
+  await waitFor(() => expect(calls.mock.calls.some(([url, init]) => url === "/api/talking" && init?.body === '{"do":"pause"}')).toBe(true));
+  fireEvent.click(bar.getByRole("button", { name: "Emergency stop" }));
+  await waitFor(() => expect(calls.mock.calls.some(([url]) => url === "/api/system/stop")).toBe(true));
+  fireEvent.click(bar.getByRole("button", { name: "More controls" }));
+  fireEvent.click(screen.getByRole("button", { name: "Live operations" }));
+  expect(screen.getByRole("dialog", { name: "Live operations" })).toBeTruthy();
+});
+
+it("fits any window without cutting anybody off", () => {
+  for (const [office, left, right] of [[OFFICES.windows, 200, 1840], [OFFICES.mac, 19, 2029]] as const) {
+    for (const [w, h] of [[1600, 870], [1920, 1010], [1280, 900], [2560, 1300], [1440, 1400]]) {
+      const { scale, shown: seen } = fit(office, w, h);
+      expect((2048 - seen) / 2).toBeLessThanOrEqual(left);
+      expect((2048 + seen) / 2).toBeGreaterThanOrEqual(right);
+      expect(office.bottom * scale).toBeLessThanOrEqual(h + 25 * scale);
+    }
+  }
+});
 
 it("selects the employee from a cabin and shows their details in a window that Escape closes", async () => {
   shown();
-  fireEvent.click(await screen.findByRole("button", { name: /^Meera Kapoor/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Open Meera Kapoor/ }));
   await waitFor(() => expect(screen.getByRole("region", { name: /Meera Kapoor details/ })).toBeTruthy());
   expect(screen.getByText("+ Assign Task")).toBeTruthy();
   expect(screen.getByText("Pause")).toBeTruthy();
@@ -125,7 +162,7 @@ it("selects the employee from a cabin and shows their details in a window that E
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
-it("opens nobody's details by itself, and the rail opens them too", async () => {
+it("opens nobody's details by itself, and a click beside the window closes it", async () => {
   shown();
   fireEvent.click(await screen.findByRole("button", { name: /Open Dev Malhotra/ }));
   expect(screen.getByRole("dialog", { name: /Dev Malhotra/ })).toBeTruthy();
@@ -133,17 +170,17 @@ it("opens nobody's details by itself, and the rail opens them too", async () => 
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("shows the camera at the top centre and large on a click, and says plainly when there is none", async () => {
+it("opens the camera large in the middle, and says plainly when there is none", async () => {
   const base = globalThis.fetch;
   vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("/identity/camera") ? { ok: true, status: 200, json: async () => ({ on: false, wanted: true, problem: "No camera was found." }) } : base(url)));
   shown();
-  const small = await screen.findByTestId("office-camera");
-  await waitFor(() => expect(small.textContent).toContain("No camera connected"));
-  fireEvent.click(small);
+  const bar = within(await screen.findByRole("group", { name: "Office controls" }));
+  expect(screen.queryByTestId("office-camera")).toBeNull();
+  fireEvent.click(bar.getByRole("button", { name: "Camera" }));
   const large = screen.getByRole("dialog", { name: "Live camera" });
+  await waitFor(() => expect(large.textContent).toContain("No camera was found."));
   expect(large.style.width).toBe("60vw");
   expect(large.style.height).toBe("60vh");
-  expect(large.textContent).toContain("No camera was found.");
   expect(large.textContent).toContain("Turn camera off");
 });
 
@@ -162,11 +199,9 @@ it("gives the assistant her own cabin, with her live state, when six are on the 
   shown();
   const plate = await screen.findByTestId("plate-assistant");
   expect(plate.textContent).toContain("Mona");
-  expect(plate.textContent).toContain("Personal Assistant");
   await waitFor(() => expect(plate.textContent).toContain("Remind sir at 17:00"));
-  expect(plate.textContent).toContain("WORKING");
+  expect(plate.textContent).toContain("Working");
   expect(plate.querySelector("img")).toBeNull();
-  expect(screen.getByTestId("sign-owner").textContent).toBe("Owner's Cabin");
   expect(screen.queryByText("Meeting Room")).toBeNull();
   expect(screen.getByRole("button", { name: /Mona, Personal Assistant, Working/ })).toBeTruthy();
   expect(screen.getByRole("list", { name: "Employees" }).querySelectorAll("li")).toHaveLength(5);

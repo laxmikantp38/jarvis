@@ -65,6 +65,8 @@ export function Office() {
   const system = systemOf(params.get("office") ?? overview?.system);
   const office = OFFICES[system];
   const { scale, shown } = fit(office, width, height);
+  // A taller window than the design: the wall of cabins sits in the middle; the room stays under its ceiling.
+  const spare = system === "mac" ? Math.max(0, (height / scale - office.bottom) / 2) : 0;
   const picked = members.find((m) => m.key === selected) ?? null;
   const micOff = voice.muted || voice.state === "muted" || voice.state === "off" || !voice.enabled;
   const paused = talking?.paused === true;
@@ -98,12 +100,12 @@ export function Office() {
         {!overview ? <p className="p-10 text-[22px] text-ink-dim">Loading...</p> : (
           <>
             <Header office={office} system={system} data={overview} online={overview.online ? members.length + 1 : 0} micOff={micOff} onMic={() => void mic()} onCamera={() => setOpen("camera")} meeting={Boolean(meeting)} onMeeting={() => void toggleMeeting()} onLounge={() => setOpen("live")} />
-            <div className="absolute top-0" style={{ left: (shown - DESIGN_W) / 2, width: DESIGN_W, height: office.bottom, overflow: "clip" }}>
+            <div className="absolute" style={{ left: (shown - DESIGN_W) / 2, top: spare, width: DESIGN_W, height: office.bottom, overflow: "clip", clipPath: `inset(${office.header}px 0 0 0)` }}>
               <img alt="" draggable={false} src={artUrl(system, "scene")} className="absolute left-0 top-0 max-w-none" style={{ width: DESIGN_W, height: 1152 }} />
               <WallSign office={office} system={system} company={overview.company} />
               {seated.map((m) => <Figure key={m.key} system={system} memberKey={m.key} busy={m.pose === "working"} talking={speaks(m.key)} still={paused && m.key !== OWNER && m.pose === "working"} />)}
               {system === "mac" && seated.filter((m) => speaks(m.key)).map((m) => <span key={m.key} aria-hidden className="pointer-events-none absolute rounded-[18px] border-[3px]" style={{ ...at(office.cabin[m.key]), borderColor: office.accent, boxShadow: `0 0 26px ${office.accent}` }} />)}
-              {seated.map((m) => <NameCard key={m.key} who={m} system={system} office={office} talking={speaks(m.key)} state={meeting?.attendees.includes(m.key) ? "In meeting" : undefined} />)}
+              {seated.map((m) => <NameCard key={m.key} who={m} system={system} office={office} talking={speaks(m.key)} edge={(DESIGN_W + shown) / 2} state={meeting?.attendees.includes(m.key) ? "In meeting" : undefined} />)}
               {seated.map((m) => (
                 <button key={m.key} type="button" onClick={() => (m.key === OWNER ? setOpen("camera") : setSelected(m.key))} aria-label={m.key === OWNER ? `${m.name}: show the camera` : `Open ${m.name}, ${m.title}`} title={m.task || m.title}
                   className="office-seat absolute rounded-[20px]" style={at(office.cabin[m.key])} />

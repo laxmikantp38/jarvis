@@ -51,15 +51,18 @@ function Dot({ colour }: { colour: string }) {
   return <span className="h-[11px] w-[11px] shrink-0 rounded-full" style={{ background: colour, boxShadow: `0 0 8px ${colour}` }} />;
 }
 
+/** "Chief Technical Officer (CTO)" is "CTO" on a small card. */
+const short = (title: string) => /\(([A-Z]{2,5})\)/.exec(title)?.[1] ?? title.split(" / ")[0];
+
 /** Who sits here, live: the state's light, the name, and the title, or the job while there is one. */
-export function NameCard({ who, system, office, talking, state }: { who: Seated; system: System; office: OfficeSpec; talking: boolean; state?: string }) {
+export function NameCard({ who, system, office, talking, state, edge = 2048 }: { who: Seated; system: System; office: OfficeSpec; talking: boolean; state?: string; edge?: number }) {
   const [x, y, w, h] = office.plate[who.key] as Rect;
   const { word, colour } = statusWord(who.key, who.pose);
   const busy = who.pose === "working" || who.pose === "thinking" || who.pose === "reviewing";
   const dot = who.pose === "idle" || who.pose === "completed" ? "#2ee56b" : colour;
-  const line = who.task ? `${word.charAt(0)}${word.slice(1).toLowerCase()}: ${who.task}` : who.title;
+  const line = who.task ? `${word.charAt(0)}${word.slice(1).toLowerCase()}: ${who.task}` : short(who.title);
   const bar = who.progress !== null && <span className="absolute bottom-0 left-0 h-[3px]" style={{ width: `${who.progress}%`, background: office.accent, boxShadow: `0 0 6px ${office.accent}` }} />;
-  const lineStyle = { fontSize: 20, color: who.task ? "#8ff0d0" : system === "mac" ? "#e6e9ee" : "#b9d3e6" };
+  const lineStyle = { fontSize: system === "mac" ? 19 : 20, color: who.task ? "#8ff0d0" : system === "mac" ? "#e6e9ee" : "#b9d3e6" };
   if (system === "mac") {
     const [tx, ty, tw, th] = office.cabin[who.key];
     return (
@@ -84,7 +87,7 @@ export function NameCard({ who, system, office, talking, state }: { who: Seated;
   }
   return (
     <div aria-hidden data-testid={`plate-${who.key}`} className="pointer-events-none absolute flex items-center gap-4 overflow-hidden rounded-[22px] border-[1.5px] bg-[#04101f] pl-[17px] pr-4"
-      style={{ left: x - 1, top: y - 1, height: h + 3, minWidth: w + 3, maxWidth: 362, borderColor: talking ? "#3dffb0" : "rgba(80,150,190,0.65)", boxShadow: talking ? "0 0 22px rgba(61,255,176,0.6)" : "0 0 14px rgba(0,30,60,0.8)" }}>
+      style={{ left: x - 1, top: y - 1, height: h + 3, minWidth: w + 3, maxWidth: Math.min(362, edge - x - 12), borderColor: talking ? "#3dffb0" : "rgba(80,150,190,0.65)", boxShadow: talking ? "0 0 22px rgba(61,255,176,0.6)" : "0 0 14px rgba(0,30,60,0.8)" }}>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-[12px]"><Dot colour={dot} /><b className="truncate font-display text-[25px] font-semibold leading-[1.1] text-white">{who.name.split(" ")[0]}</b>{state && <span className="text-[15px]" style={{ color: office.accent }}>{state}</span>}</span>
         <span className="block truncate pl-[23px] leading-[1.25]" style={lineStyle}>{line}</span>
