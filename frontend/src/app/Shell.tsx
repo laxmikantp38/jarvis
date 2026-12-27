@@ -4,6 +4,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { CommandBar } from "../components/CommandBar";
 import { OwnerMenu } from "../components/OwnerMenu";
 import { ScreenGlow } from "../components/ScreenGlow";
+import { usePace } from "../lib/pace";
 import { useRest } from "../lib/rest";
 import { StatusGroup } from "../components/status/StatusGroup";
 import { CountBadge } from "../components/ui";
@@ -14,16 +15,6 @@ import { useBellCount } from "../lib/unread";
 import { colourOf, selectorOptions } from "../lib/workspaces";
 import { MODULE_NAV, SECTIONS, WORKSPACE_OVERVIEW, sectionFor, subtitleFor } from "./sections";
 import type { Section } from "./sections";
-
-const COLLAPSE_KEY = "ui.sidebar.collapsed";
-
-function remembered(): boolean {
-  try {
-    return window.localStorage.getItem(COLLAPSE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
 
 function Icon({ d }: { d: string }) {
   return (
@@ -45,7 +36,7 @@ function Mark({ size = 44 }: { size?: number }) {
   );
 }
 
-/** Sidebar order from designs 07 and 08; "Workspaces" is a group between Virtual Office and Projects. */
+/** Menu order from designs 07 and 08; "Workspaces" is a group between Virtual Office and Projects. */
 const NAV_BEFORE = ["", "office"];
 const NAV_AFTER = ["projects", "team", "tasks", "social", "chiku", "creator", "content", "calendar", "dev", "desktop", "reports", "activity", "ai", "alarms", "automations", "notifications", "settings"];
 /** The workspace tile colours of design 07. */
@@ -64,8 +55,8 @@ function NavItem({ s, close, badge = 0, label, roomy = false }: { s: Section; cl
       }
     >
       <Icon d={s.icon} />
-      <span className="side-text min-w-0 flex-1 truncate">{label ?? s.label}</span>
-      {s.path === "notifications" && <span className="side-text"><CountBadge n={badge} /></span>}
+      <span className="min-w-0 flex-1 truncate">{label ?? s.label}</span>
+      {s.path === "notifications" && <CountBadge n={badge} />}
     </NavLink>
   );
 }
@@ -77,7 +68,7 @@ function Online() {
   return (
     <div className="glass mx-3.5 mb-[23px] mt-2 flex h-[66px] items-center gap-3 px-3.5">
       <span className={`h-3 w-3 shrink-0 rounded-full ${online ? "fx-live bg-ok shadow-[0_0_12px_3px_rgba(32,217,138,0.8)]" : "bg-warn"}`} />
-      <p className="side-text min-w-0 text-sm font-semibold leading-tight">
+      <p className="min-w-0 text-sm font-semibold leading-tight">
         <span className="block truncate">{overview?.name ?? ""} {online ? "Online" : "Offline"}</span>
         {version && <span className="block text-xs font-medium text-ink-dim">v{version}</span>}
       </p>
@@ -85,15 +76,13 @@ function Online() {
   );
 }
 
-function Sidebar({
-  collapsed,
+function Menu({
   open,
   close,
   navRef,
   badge,
 }: {
   badge: number;
-  collapsed: boolean;
   open: boolean;
   close: () => void;
   navRef: React.RefObject<HTMLElement>;
@@ -113,16 +102,17 @@ function Sidebar({
   };
   return (
     <>
-      {open && <div className="fixed inset-0 z-30 bg-black/60 md:hidden" onClick={close} aria-hidden />}
+      {open && <div className="fixed inset-0 z-30 bg-black/60" onClick={close} aria-hidden />}
       <nav
         id="sections"
         ref={navRef}
         aria-label="Sections"
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col md:w-[var(--side)] border-r border-cyan/25 bg-[#061120]/95 shadow-[0_0_30px_rgba(0,191,255,0.12)] backdrop-blur transition-transform md:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"} ${collapsed ? "side-collapsed" : ""}`}
+        aria-hidden={!open}
+        className={`fixed left-0 top-0 z-40 flex h-[calc(100vh/var(--zoom,1))] w-72 flex-col border-r border-cyan/25 bg-[#061120] shadow-[0_0_30px_rgba(0,191,255,0.12)] transition-[transform,visibility] duration-200 ${open ? "visible translate-x-0" : "invisible -translate-x-full"}`}
       >
         <div className="flex h-[86px] shrink-0 items-center gap-3 px-4">
           <Mark size={52} />
-          <span className="side-text min-w-0 leading-tight">
+          <span className="min-w-0 leading-tight">
             <span className="block truncate font-display text-[26px] font-extrabold tracking-wide">{name.toUpperCase()}</span>
             <span className="block text-xs text-ink-dim">AI Virtual Company</span>
           </span>
@@ -141,14 +131,14 @@ function Sidebar({
                 }
               >
                 <Icon d={WORKSPACE_OVERVIEW.icon} />
-                <span className="side-text min-w-0 flex-1 truncate">Workspaces</span>
+                <span className="min-w-0 flex-1 truncate">Workspaces</span>
               </NavLink>
               <button
                 type="button"
                 onClick={() => setGrouped((g) => !g)}
                 aria-label={grouped ? "Collapse workspaces" : "Expand workspaces"}
                 aria-expanded={grouped}
-                className="side-text grid h-8 w-8 place-items-center rounded-lg text-ink-dim hover:text-ink"
+                className="grid h-8 w-8 place-items-center rounded-lg text-ink-dim hover:text-ink"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={grouped ? "" : "-rotate-90"} aria-hidden><path d="M6 9l6 6 6-6" /></svg>
               </button>
@@ -171,7 +161,7 @@ function Sidebar({
                         <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-[12px] font-bold text-white" style={{ background: colour }}>
                           {letter}
                         </span>
-                        <span className="side-text min-w-0 flex-1 truncate">{w.name}</span>
+                        <span className="min-w-0 flex-1 truncate">{w.name}</span>
                       </NavLink>
                     </li>
                   );
@@ -226,18 +216,14 @@ function DateTimeCard() {
 function TopBar({
   home: onHome,
   onMenu,
-  onCollapse,
   menuOpen,
-  collapsed,
   menuRef,
   badge,
 }: {
   home: boolean;
   badge: number;
   onMenu: () => void;
-  onCollapse: () => void;
   menuOpen: boolean;
-  collapsed: boolean;
   menuRef: React.RefObject<HTMLButtonElement>;
 }) {
   const { overview, workspaces, project, setProject } = useLive();
@@ -251,25 +237,18 @@ function TopBar({
   const owner = overview?.owner ?? "Owner";
   const hour = overview ? Number.parseInt(new Date(overview.now).toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: overview.zone }), 10) || 0 : 12;
   return (
-    <header data-testid="topbar" className={`sticky top-0 z-20 flex h-[80px] items-center gap-2 px-3 2xl:gap-3 2xl:px-6 ${onHome ? "md:pl-[30px]" : "border-b border-cyan/20 bg-[#071321]/85 backdrop-blur"}`}>
+    <header data-testid="topbar" className={`sticky top-0 z-20 flex h-[80px] items-center gap-2 px-3 2xl:gap-3 2xl:px-6 ${onHome ? "" : "border-b border-cyan/20 bg-[#071321]/85 backdrop-blur"}`}>
       <button
         ref={menuRef}
-        className="shrink-0 rounded-lg border border-white/10 px-2.5 py-1.5 md:hidden"
+        className="flex h-[46px] shrink-0 items-center gap-2 rounded-xl border border-cyan/40 bg-[#0b1a2e]/80 pl-1.5 pr-3 shadow-[0_0_14px_rgba(0,191,255,0.18)] hover:bg-cyan/15"
         onClick={onMenu}
         aria-label="Open menu"
+        title="All pages"
         aria-expanded={menuOpen}
         aria-controls="sections"
       >
-        ☰
-      </button>
-      <button
-        className={`hidden shrink-0 rounded-lg border border-white/10 px-2.5 py-1.5 text-ink-dim hover:text-ink ${onHome ? "" : "md:block"}`}
-        onClick={onCollapse}
-        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        aria-expanded={!collapsed}
-        aria-controls="sections"
-      >
-        ☰
+        <Mark size={34} />
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
       {home ? (
         <div className="min-w-0 flex-1">
@@ -325,11 +304,11 @@ function useDesignZoom(on: boolean): number {
 /** Lets the page's motion rest. Its own component, so the voice's level never redraws the shell. */
 function RestKeeper() {
   useRest();
+  usePace();
   return null;
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const [collapsed, setCollapsed] = useState(remembered);
   const [open, setOpen] = useState(false);
   const { overview } = useLive();
   const bell = useBellCount();
@@ -354,28 +333,17 @@ export function Shell({ children }: { children: ReactNode }) {
     if (overview?.name) document.title = overview.name.toUpperCase();
   }, [overview?.name]);
 
-  const collapse = () =>
-    setCollapsed((c) => {
-      try {
-        window.localStorage.setItem(COLLAPSE_KEY, c ? "0" : "1");
-      } catch {
-        /* ignore */
-      }
-      return !c;
-    });
-
   // The Command Center and the Virtual Office are laid out for the design's 1672px width: narrower windows scale them down,
-  // wider ones simply get more room. The sidebar, top bar and command bar are the same size on every page.
+  // wider ones simply get more room. The top bar and command bar are the same size on every page.
   const { pathname } = useLocation();
   const home = pathname === "/";
   const office = pathname === "/office";
   const zoom = useDesignZoom(home || office);
-  const side = collapsed ? "5rem" : "255px";
   return (
-    <div style={{ "--side": side, "--zoom": zoom, zoom: zoom === 1 ? undefined : zoom } as React.CSSProperties}>
-      <Sidebar badge={bell.total} collapsed={collapsed} open={open} close={() => setOpen(false)} navRef={navRef} />
-      <div className="min-h-screen md:pl-[var(--side)]">
-        <TopBar home={home} badge={bell.total} onMenu={() => setOpen(true)} onCollapse={collapse} menuOpen={open} collapsed={collapsed} menuRef={menuRef} />
+    <div style={{ "--zoom": zoom, zoom: zoom === 1 ? undefined : zoom } as React.CSSProperties}>
+      <Menu badge={bell.total} open={open} close={() => setOpen(false)} navRef={navRef} />
+      <div className="min-h-screen">
+        <TopBar home={home} badge={bell.total} onMenu={() => setOpen(true)} menuOpen={open} menuRef={menuRef} />
         <main className={home ? "w-full pb-36 pl-[30px] pr-[22px] pt-[15px]" : office ? "w-full pb-24" : "w-full px-[clamp(16px,1.5vw,40px)] pb-36 pt-5"}>{children}</main>
       </div>
       <CommandBar />

@@ -35,7 +35,7 @@ it("shows computer, system, mic, camera, control and the stop, each in words", a
   serve({ ...SERVED, "/api/voice/live": LISTENING });
   render(<MemoryRouter><StatusGroup /></MemoryRouter>);
   const text = () => screen.getByTestId("status-group").textContent;
-  await waitFor(() => expect(text()).toBe("ComputerStandbySystemOnMicWaitingCameraOffControlReadyEmergencyStop"));
+  await waitFor(() => expect(text()).toBe("ComputerStandbySystemOnTeamUnknownMicWaitingCameraOffControlReadyEmergencyStop"));
 });
 
 it("stops everything on one press: no question, the voice muted, turning on left to him", async () => {

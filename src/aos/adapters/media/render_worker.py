@@ -1,7 +1,7 @@
 """Drawing a reel's frames in a process of its own, so the service's own threads stay free.
 
 `render` writes the prepared shots to a scratch file and runs this module on it; the process
-draws every frame and feeds ffmpeg. It has the lowest priority and is suspended while the owner
+draws every frame and feeds ffmpeg. It has a low priority and is suspended while the owner
 is talking (`workhold`), then goes on with the next frame.
 """
 

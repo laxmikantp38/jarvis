@@ -119,7 +119,8 @@ class VoiceProcess:
             assert process.stdout is not None  # noqa: S101
             pipe = Pipe(process.stdout, process.stdin, self._handlers(), "voice-asks")
             self._process, self._pipe = process, pipe
-        self._show({**OFF_STATE, "enabled": True, "muted": self._muted, "text": "Voice is starting"})
+        starting = {"enabled": True, "muted": self._muted, "text": "Voice is starting"}
+        self._show({**OFF_STATE, **starting})
         threading.Thread(
             target=self._read, args=(pipe, process), name="voice-pipe", daemon=True
         ).start()
@@ -225,6 +226,9 @@ class VoiceProcess:
 
     def camera(self) -> dict[str, Any]:
         return dict(self._ask("camera", otherwise={}))
+
+    def picture(self, watched: bool = False) -> bytes:
+        return base64.b64decode(self._ask("picture", watched, otherwise=""))
 
     def set_camera(self, on: bool) -> bool:
         return bool(self._ask("set_camera", on, otherwise=False, timeout=SETUP_S))

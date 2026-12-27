@@ -1,6 +1,6 @@
 import type { BgSpec } from "./bg";
 
-/** The Virtual Office scene (1672 x 941): shapes measured on office-scene-v2.webp. */
+/** The Virtual Office scene (1672 x 941): shapes measured on office-scene-v2.webp, the same in v3. */
 export const OFFICE_BG: BgSpec = {
   vw: 1672,
   vh: 941,
@@ -25,7 +25,7 @@ export const OFFICE_BG: BgSpec = {
   ],
   floor: [0, 860, 1672, 81],
   glows: [[250, 80, 170, 85]],
-  dust: { far: 60, near: 18 },
+  dust: { far: 60, near: 0 }, // no near ones: they drifted over people's faces
 };
 
 /** The Command Center's backdrop picture (1672 x 941): shapes measured on backgrounds/office.webp. */

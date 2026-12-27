@@ -9,8 +9,8 @@ import type { OwnerState } from "./OwnerHere";
 /**
  * The office broken into its elements, each moving on its own real cause: plants sway in a slow breeze, the
  * city's windows twinkle, the owner's lamp and world map light while he is at his desk, the map flashes
- * when someone reports to him (green) or asks for an approval (amber), the meeting room brightens during a
- * meeting, the lounge ring quickens while anyone works, and the whole floor dims while the system is paused.
+ * when someone reports to him (green) or asks for an approval (amber), the lounge brightens during a
+ * meeting, its ring quickens while anyone works, and the whole floor dims while the system is paused.
  */
 
 type Rect = [number, number, number, number];
@@ -106,7 +106,9 @@ export function Elements({ owner, signal, busy, meeting, paused }: { owner: Owne
         className={`absolute rounded-md ${flash ? "fx-map-flash" : home ? "fx-map-on" : ""}`}
         style={{ ...box(...OWNER_MAP), background: `radial-gradient(ellipse closest-side, ${flash?.kind === "ask" ? "rgba(255,181,71,0.55)" : flash ? "rgba(92,242,192,0.55)" : "rgba(255,200,120,0.35)"}, transparent)`, mixBlendMode: "screen", opacity: flash || home ? undefined : 0, transition: "opacity 1.2s ease" }}
       />
-      <div data-fx="meeting-room" className="absolute rounded-2xl" style={{ ...box(...ROOM.meeting), background: "radial-gradient(ellipse at 50% 30%, rgba(160,230,255,0.22), transparent 70%)", mixBlendMode: "screen", opacity: meeting ? 1 : 0, transition: "opacity 1.2s ease" }} />
+      </InLayer>
+      <InLayer at="floor">
+      <div data-fx="meeting-room" className="absolute rounded-2xl" style={{ ...box(...ROOM.meeting), background: "radial-gradient(ellipse at 50% 60%, rgba(160,230,255,0.22), transparent 70%)", mixBlendMode: "screen", opacity: meeting ? 1 : 0, transition: "opacity 1.2s ease" }} />
       </InLayer>
       <InLayer at="floor">
       <div data-fx="lounge-ring" className="fx-ring absolute rounded-[50%]" style={{ ...box(...LOUNGE.ring), border: "2px solid rgba(25,211,255,0.75)", boxShadow: "0 0 14px rgba(25,211,255,0.6), inset 0 0 10px rgba(25,211,255,0.4)", animationDuration: busy ? "1.6s" : "5s" }} />

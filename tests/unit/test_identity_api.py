@@ -58,7 +58,8 @@ def client_of(tmp_path: Path) -> tuple[TestClient, IdentityParts, MemorySecrets,
     web = FastAPI()
     runtime = SimpleNamespace(
         voice_live=SimpleNamespace(
-            snapshot=lambda: voice, camera=lambda: {}, set_camera=lambda _on: False
+            snapshot=lambda: voice, camera=lambda: {}, set_camera=lambda _on: False,
+            picture=lambda watched: voice.get("picture", b"") + (b"!" if watched else b""),
         ),
         settings=Settings(),
     )
@@ -79,10 +80,20 @@ def test_every_change_needs_this_interface_and_every_read_this_computer(tmp_path
             body = {"confirm": "delete all"}
             answer = client.request(method, URL + path, json=body, headers=headers)
             assert answer.status_code == 403, (method, path, headers)
-    for path in ("", "/camera"):
+    for path in ("", "/camera", "/camera/picture"):
         assert client.get(URL + path, headers={"Host": "evil.example"}).status_code == 403
     assert client.get(f"{URL}/camera").json() == {"on": False, "wanted": False, "problem": ""}
     assert len(parts.engine.people().profiles) == 1
+
+
+def test_the_camera_picture_is_only_for_this_page(tmp_path: Path) -> None:
+    client, _parts, _keys, voice = client_of(tmp_path)
+    assert client.get(f"{URL}/camera/picture").status_code == 204
+    voice["picture"] = b"jpeg"
+    seen = client.get(f"{URL}/camera/picture?watched=true")
+    assert (seen.content, seen.headers["content-type"]) == (b"jpeg!", "image/jpeg")
+    assert seen.headers["cross-origin-resource-policy"] == "same-origin"
+    assert "no-store" in seen.headers["cache-control"]
 
 
 def test_every_route_is_in_the_guard_test(tmp_path: Path) -> None:
@@ -96,6 +107,7 @@ def test_every_route_is_in_the_guard_test(tmp_path: Path) -> None:
     assert routes == {
         ("GET", URL),
         ("GET", f"{URL}/camera"),
+        ("GET", f"{URL}/camera/picture"),
         ("POST", f"{URL}/camera"),
         ("POST", f"{URL}/enrol"),
         ("POST", f"{URL}/enrol/{{step}}"),

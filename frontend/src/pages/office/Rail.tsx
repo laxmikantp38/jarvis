@@ -6,7 +6,6 @@ import { useLive } from "../../lib/live";
 import { artOf, statusWord } from "../../lib/office";
 import type { Overview } from "../../lib/types";
 import type { OfficeMember } from "./data";
-import { Panel } from "./Panel";
 
 export type RailTab = "overview" | "feed";
 
@@ -37,7 +36,7 @@ function Feed({ data }: { data: Overview }) {
   );
 }
 
-/** The design's "Live Operations" rail: the four employees, then the selected one's details, or the live event feed. */
+/** The design's "Live Operations" rail: the employees (a click opens their details), or the live event feed. */
 export function Rail({ data, members, picked, onPick, live, tab, onTab, inMeeting = [] }: {
   data: Overview; members: OfficeMember[]; picked: OfficeMember | null; onPick: (key: string) => void;
   live: boolean; tab: RailTab; onTab: (t: RailTab) => void; inMeeting?: string[];
@@ -60,11 +59,11 @@ export function Rail({ data, members, picked, onPick, live, tab, onTab, inMeetin
         <div className="scroll mt-3 min-h-0 flex-1 overflow-y-auto px-1"><Feed data={data} /></div>
       ) : (
         <>
-          <ul className="mt-[10px] space-y-[3px]" aria-label="Employees">
+          <ul className="mt-[12px] space-y-[9px]" aria-label="Employees">
             {members.map((m) => (
               <li key={m.key}>
-                <button type="button" onClick={() => onPick(m.key)} aria-pressed={picked?.key === m.key} aria-label={`Select ${m.title}`}
-                  className={`flex h-[54px] w-full items-center gap-[10px] rounded-[10px] border bg-[#0a1b30]/80 px-[8px] text-left ${picked?.key === m.key ? "border-cyan/70 shadow-[0_0_14px_rgba(0,191,255,0.35)]" : "border-cyan/20 hover:border-cyan/50"}`}>
+                <button type="button" onClick={() => onPick(m.key)} aria-pressed={picked?.key === m.key} aria-label={`Open ${m.name}, ${m.title}`}
+                  className={`flex h-[74px] w-full items-center gap-[10px] rounded-[10px] border bg-[#0a1b30]/80 px-[8px] text-left ${picked?.key === m.key ? "border-cyan/70 shadow-[0_0_14px_rgba(0,191,255,0.35)]" : "border-cyan/20 hover:border-cyan/50"}`}>
                   <span className="shrink-0 [&>*]:!h-[44px] [&>*]:!w-[44px]"><Person name={m.name} initials={m.initials} colour={m.colour} photo={m.photo || artOf("office", m.key)} size="md" /></span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
@@ -83,8 +82,6 @@ export function Rail({ data, members, picked, onPick, live, tab, onTab, inMeetin
             ))}
             {members.length === 0 && <li><Empty>The team is not running.</Empty></li>}
           </ul>
-          <h3 className="mt-[14px] border-t border-cyan/25 px-[2px] pb-[7px] pt-[12px] font-display text-[16px] font-bold leading-none">Selected Employee Details</h3>
-          <div className="min-h-[400px] flex-1">{picked && <Panel key={picked.key} member={picked} />}</div>
         </>
       )}
     </aside>

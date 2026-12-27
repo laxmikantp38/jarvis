@@ -177,7 +177,7 @@ export function CommandCenter() {
           </div>
           <Panel icon={ICON.camera} title="Creator Operations" sub="Vlogging, Travel & Lifestyle" className="ml-[51px] mr-[55px] h-[227px]">
             {creator.length === 0 ? <Empty action={{ label: "Add a workspace", to: "/workspaces" }}>No creator workspace yet.</Empty> : (
-              <div className="space-y-2">
+              <div className="scroll min-h-0 flex-1 space-y-2 overflow-y-auto">
                 {creator.map((s) => <CreatorRow key={s.key} s={s} check={checkOf.get(s.key)} />)}
               </div>
             )}

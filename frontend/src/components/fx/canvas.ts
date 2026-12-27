@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 import { onFrame } from "../../lib/motion";
+import { BEAT_MS, beatOf } from "../../lib/pace";
 import { isResting, onRest } from "../../lib/rest";
 import { governFrame } from "./quality";
 
@@ -34,10 +35,12 @@ export function useCanvasLoop(draw: Draw, fps = 60, maxDpr = MAX_DPR): RefObject
     const watch = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
     watch?.observe(canvas);
     const gap = 1000 / fps - 2;
+    // A slow canvas draws on the page's shared beat, in the same picture as everything else that moves.
+    const onBeat = fps <= 1000 / BEAT_MS + 4;
     let lastDraw = -1e9;
     const draw = (now: number, dt: number) => {
       governFrame(now);
-      if (now - lastDraw < gap) return;
+      if (onBeat ? beatOf(now) === beatOf(lastDraw) : now - lastDraw < gap) return;
       const step = lastDraw < 0 ? 16 : Math.min(100, now - lastDraw);
       lastDraw = now;
       ctx.clearRect(0, 0, canvas.width, canvas.height);

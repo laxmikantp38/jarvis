@@ -56,7 +56,7 @@ export const POSE_TONE: Record<Pose, string> = {
 /** How long the "just finished" or "just failed" pose lasts. */
 export const FLASH_MS = 6000;
 
-/** Everyone with a place in the office, in the roster's order: the assistant's desk, the four painted cabins, then the growth officer's coded cabin. Anyone else has none. */
+/** Everyone with a place in the office, in the roster's order: the assistant's desk, the four big cabins, then the growth officer's. Anyone else has none. */
 export const CABIN_ORDER = ["assistant", "engineer", "qa", "manager", "producer", "growth"] as const;
 export type CabinKey = (typeof CABIN_ORDER)[number];
 
@@ -70,17 +70,9 @@ export const PORTRAITS = "2026-12-14";
 
 const PAINTED = new Set(["chief", "assistant", "engineer", "qa", "manager", "producer", "growth"]);
 
-/** Members whose cabin is built in code over the picture (the painted scene has no fifth cabin). Their portraits are photos like everyone else's. */
-export const CODED_CABIN = new Set<string>(["growth"]);
-
 /** The portrait file of a member: the design art's webp (office crop or team card). */
 function artFile(kind: string, key: string): string {
   return `${kind}-${key}.webp`;
-}
-
-/** The seated card at the meeting table: the painted cut-out, or the photo crop for a coded-cabin member. */
-export function meetArt(key: string): string {
-  return `/assets/studio/design/meet-${key}.webp?v=${PORTRAITS}`;
 }
 
 /** A member's portrait from the design art (`office` crop or `team` card), or "" when the art has none. */

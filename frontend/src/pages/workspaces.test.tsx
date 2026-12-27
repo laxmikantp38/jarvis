@@ -106,6 +106,7 @@ it("offers All Workspaces and the four workspaces, and remembers the choice", as
 
 it("lists the workspace pages in the navigation", async () => {
   open("/");
+  fireEvent.click(await screen.findByRole("button", { name: "Open menu" }));
   const nav = await screen.findByRole("navigation", { name: "Sections" });
   for (const label of ["Workspace Overview", "GHUMR", "GHUMR Bazaar", "Railzy", "Explore The Unmapped", "Business Social Media", "Personal Creator Studio"]) {
     expect(within(nav).getByRole("link", { name: label })).toBeTruthy();

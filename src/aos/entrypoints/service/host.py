@@ -38,7 +38,7 @@ from aos.ports.channel import InboundMessage, OutboundMessage
 
 log = logging.getLogger(__name__)
 
-BACKUP_RETAIN_DAYS = 30
+BACKUP_RETAIN_DAYS = 7
 USAGE_RETAIN_DAYS = 90
 EVENT_RETAIN_DAYS = 30
 INBOUND_RETAIN_DAYS = 14

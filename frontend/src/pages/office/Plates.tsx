@@ -1,6 +1,6 @@
 import { statusWord } from "../../lib/office";
 import type { OfficeMember } from "./data";
-import { PLATE, ROOM_SIGN, W, box } from "./geometry";
+import { OWNER_SIGN, PLATE, W, box } from "./geometry";
 
 /** Sizes in scene pixels, as em: the plate's font size is 10 scene pixels. */
 const e = (n: number) => `${n / 10}em`;
@@ -56,29 +56,19 @@ export function Plate({ m }: { m: OfficeMember }) {
   );
 }
 
-const SIGN_ICON = {
-  owner: "M3 8l4 4 5-7 5 7 4-4-2 11H5z",
-  meeting: "M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 010 6M17 15c2 .5 4 2 4 5",
-};
-
-/** The Owner's Cabin and Meeting Room signs. */
-export function RoomSigns() {
+/** The Owner's Cabin sign. */
+export function OwnerSign() {
   return (
-    <>
-      {(["owner", "meeting"] as const).map((k) => (
-        <div
-          key={k}
-          aria-hidden
-          data-testid={`sign-${k}`}
-          className="pointer-events-none absolute flex items-center justify-center rounded-[0.7em] border border-cyan/50 font-display font-semibold text-white"
-          style={{ ...box(...ROOM_SIGN[k]), fontSize: FONT, gap: e(7), background: GLASS, boxShadow: "0 0 10px rgba(0,191,255,0.3)" }}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke={k === "owner" ? "#ffd36e" : "#19d3ff"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ width: e(17), height: e(17) }}>
-            <path d={SIGN_ICON[k]} />
-          </svg>
-          <span style={{ fontSize: e(14) }}>{k === "owner" ? "Owner's Cabin" : "Meeting Room"}</span>
-        </div>
-      ))}
-    </>
+    <div
+      aria-hidden
+      data-testid="sign-owner"
+      className="pointer-events-none absolute flex items-center justify-center rounded-[0.7em] border border-cyan/50 font-display font-semibold text-white"
+      style={{ ...box(...OWNER_SIGN), fontSize: FONT, gap: e(7), background: GLASS, boxShadow: "0 0 10px rgba(0,191,255,0.3)" }}
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="#ffd36e" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ width: e(17), height: e(17) }}>
+        <path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z" />
+      </svg>
+      <span style={{ fontSize: e(14) }}>Owner&apos;s Cabin</span>
+    </div>
   );
 }

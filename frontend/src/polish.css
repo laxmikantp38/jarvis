@@ -67,9 +67,9 @@ input:focus-visible { outline: none; }
 [data-motion="on"] .mic-ring[data-live="1"].second { animation-delay: .6s; }
 @keyframes mic-ring { 0% { opacity: .8; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.35); } }
 
-/* Resting (lib/rest.ts): every looping effect holds its picture. One-shot effects are left alone, so nothing
+/* Loops are moved on by one shared clock (lib/pace.ts), never by the browser itself. Resting (lib/rest.ts): every looping effect holds its picture. One-shot effects are left alone, so nothing
    new stays hidden half way in. */
-[data-rest="on"] :is(.wave-bar, .spin-slow, .spin-rev, .pulse-ring, .fx-sweep, .fx-live, .fx-scan, .fx-flicker, .fx-code, .fx-tick, .fx-bar, .fx-cursor, .fx-playhead, .fx-ring-light, .fx-pulse, .fx-saver, .fx-growth-bar, .fx-nod, .fx-talk, .fx-turn, .fx-steam, .fx-ed-scroll, .fx-typeline, .fx-caret, .fx-term-row, .fx-test-bar, .fx-test-dot, .fx-chart-line, .fx-toast, .fx-video-play, .fx-wave, .fx-holo-float, .fx-holo-scan, .fx-holo-ring, .fx-holo-cone, .fx-plant, .fx-window, .fx-lamp, .fx-map-on, .fx-ring, .fx-core-tint, .fx-shimmer, .animate-pulse),
-[data-rest="on"] .skel::after,
-[data-rest="on"] .chat-orb::after,
-[data-rest="on"] .chat-panel::before { animation-play-state: paused !important; }
+:is([data-rest="on"], [data-paced="on"]) :is(.wave-bar, .spin-slow, .spin-rev, .pulse-ring, .fx-sweep, .fx-live, .fx-scan, .fx-flicker, .fx-code, .fx-tick, .fx-bar, .fx-cursor, .fx-playhead, .fx-ring-light, .fx-pulse, .fx-saver, .fx-growth-bar, .fx-nod, .fx-talk, .fx-turn, .fx-steam, .fx-ed-scroll, .fx-typeline, .fx-caret, .fx-term-row, .fx-test-bar, .fx-test-dot, .fx-chart-line, .fx-toast, .fx-video-play, .fx-wave, .fx-holo-float, .fx-holo-scan, .fx-holo-ring, .fx-holo-cone, .fx-plant, .fx-window, .fx-lamp, .fx-map-on, .fx-ring, .fx-core-tint, .fx-shimmer, .animate-pulse),
+:is([data-rest="on"], [data-paced="on"]) .skel::after,
+:is([data-rest="on"], [data-paced="on"]) .chat-orb::after,
+:is([data-rest="on"], [data-paced="on"]) .chat-panel::before { animation-play-state: paused !important; }

@@ -47,7 +47,8 @@ it("mounts the motion layers when animations are on", () => {
 it("renders no motion layer at all when the Animations switch is off", () => {
   setAnimations(false);
   const { container } = render(<><HeroFx /><Sweep /><OfficeFx members={members} door={{ key: "qa", n: 1 }} /></>);
-  expect(container.innerHTML).toBe("");
+  expect(container.querySelector("[data-fx]")).toBeNull();
+  container.querySelectorAll("[data-figure-of]").forEach((f) => expect(f.getAttribute("data-mood")).toBe("still"));
   expect(document.documentElement.dataset.motion).toBe("off");
 });
 

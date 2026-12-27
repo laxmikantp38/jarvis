@@ -45,7 +45,7 @@ def _backup_service() -> BackupService:
     return BackupService(
         database=paths.database_file(settings.environment),
         directory=paths.backup_dir(settings.environment),
-        retain_days=30,
+        retain_days=7,
         now=utc_now,
     )
 

@@ -2,6 +2,7 @@
 
 GET    /api/identity                    -> status, the people (never their templates)
 GET    /api/identity/camera             -> {on, wanted, problem}
+GET    /api/identity/camera/picture     what the camera sees now (JPEG); 204 when nothing
 POST   /api/identity/camera             {on: bool}: the camera icon
 POST   /api/identity/enrol              {name, role, consent: {given_by, version, voice, face}}
 POST   /api/identity/enrol/phrase       records one phrase from the service's own microphone
@@ -27,7 +28,7 @@ from typing import TYPE_CHECKING, Any
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi import Request as HttpRequest
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from aos.domain.identity.decision import Identity
 from aos.domain.identity.people import (
@@ -193,6 +194,15 @@ def register_identity_api(
     async def camera() -> JSONResponse:
         """The top bar's camera chip: whether the camera is open right now."""
         return JSONResponse(await run_in_threadpool(camera_state), headers=NO_STORE)
+
+    @app.get("/api/identity/camera/picture", dependencies=read)
+    async def picture(watched: bool = False) -> Response:
+        """For the office page on this computer only: no other site may embed it."""
+        jpeg = await run_in_threadpool(runtime.voice_live.picture, watched)
+        headers = {**NO_STORE, "Cross-Origin-Resource-Policy": "same-origin"}
+        if not jpeg:
+            return Response(status_code=204, headers=headers)
+        return Response(jpeg, media_type="image/jpeg", headers=headers)
 
     @app.post("/api/identity/camera", dependencies=write)
     async def set_camera(http: HttpRequest) -> JSONResponse:

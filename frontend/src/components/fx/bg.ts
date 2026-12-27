@@ -177,7 +177,7 @@ export function drawDust(ctx: CanvasRenderingContext2D, bg: Bg, w: number, h: nu
   const now = clock;
   const k = Math.max(w, h) / 760;
   for (const [layer, alpha, size] of [[bg.far, 0.35, 0.8], [bg.near, 0.6, 1.5]] as const) {
-    const n = Math.max(6, Math.floor(layer.length * q));
+    const n = Math.min(layer.length, Math.max(6, Math.floor(layer.length * q)));
     for (let i = 0; i < n; i++) {
       const d = layer[i];
       d.y -= (d.vy * rate * dt) / 1000;

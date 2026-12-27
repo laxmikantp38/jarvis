@@ -9,7 +9,7 @@ service runs.
 
 - The running service writes `backups/<env>/aos-YYYY-MM-DD.db` the first time its loop runs on a new UTC
   date (`ServiceHost._backup_if_due`). If today's file exists, it does nothing, so restarts never double it.
-- Backups older than **30 days** are deleted after each new one. Today's is never deleted.
+- Backups older than **7 days** are deleted after each new one. Today's is never deleted.
 - A failed backup is logged and retried on the next tick (about a second later).
 - `python run.py --backup` makes one on demand (same file name, so it replaces today's) and prunes.
   Note that it runs setup first, including pending migrations, so do not use it as the pre-migration backup.

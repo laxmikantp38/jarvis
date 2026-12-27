@@ -201,10 +201,10 @@ class Talking:
             with self._change:
                 if self._hold.shut:
                     self._look()
-                if self._talking and not self._open:
-                    if self._clock() - self._last >= self._resume_after:
-                        self._end(f"quiet for {self._resume_after:.0f} s")
-                settling = self._hold.shut and (not self._reported or self._late)
+                quiet = self._clock() - self._last
+                if self._talking and not self._open and quiet >= self._resume_after:
+                    self._end(f"quiet for {self._resume_after:.0f} s")
+                settling = self._hold.shut and (not self._reported or bool(self._late))
                 if not self._talking and not settling:
                     self._thread = None
                     return

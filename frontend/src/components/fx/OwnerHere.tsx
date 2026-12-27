@@ -1,7 +1,7 @@
 import { LOUNGE, OWNER_SEAT, W, box } from "../../pages/office/geometry";
 
 /**
- * Where the owner is, from /api/presence (Windows' last input). He is painted at his desk in the Owner's
+ * Where the owner is, from /api/presence (Windows' last input). He sits at his desk in the Owner's
  * Cabin, so while he is active at this PC only a small "at work" chip lights over him; during a short
  * break a hologram of him sits on the lounge armchair with a coffee; nothing while he is away.
  */

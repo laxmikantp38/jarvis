@@ -32,7 +32,7 @@ body {
   .glass-ok { border-color: rgba(32, 217, 138, 0.45); box-shadow: 0 0 22px rgba(32, 217, 138, 0.16), inset 0 0 28px rgba(32, 217, 138, 0.06); }
   .glass-violet { border-color: rgba(137, 92, 255, 0.5); box-shadow: 0 0 22px rgba(137, 92, 255, 0.18), inset 0 0 28px rgba(137, 92, 255, 0.06); }
   .glass-warn { border-color: rgba(255, 181, 71, 0.45); box-shadow: 0 0 22px rgba(255, 181, 71, 0.14); }
-  /* The sidebar's active item: a glowing cyan pill. */
+  /* The menu's active item: a glowing cyan pill. */
   .nav-active {
     border: 1px solid rgba(0, 191, 255, 0.85);
     background: linear-gradient(90deg, rgba(0, 191, 255, 0.28), rgba(0, 191, 255, 0.1));
@@ -54,11 +54,6 @@ body {
 .spin-rev { animation: spin-slow 40s linear infinite reverse; transform-origin: center; }
 .pulse-ring { animation: pulse-ring 3.2s ease-in-out infinite; transform-origin: center; }
 @media (prefers-reduced-motion: reduce) { .spin-slow, .spin-rev, .pulse-ring, .wave-bar { animation: none; } }
-
-/* Collapsed sidebar on desktop: icons only. */
-@media (min-width: 768px) {
-  .side-collapsed .side-text { display: none; }
-}
 
 /* ---- Animations over the existing design (docs/animation-map.md). Everything here is additive: the
    components render nothing when animations are off, and these rules only apply to what they render. ---- */

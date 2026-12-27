@@ -113,7 +113,8 @@ it("with animations off the figures stay at their desks: no layer renders during
   setAnimations(false);
   const people = FOUR.map((key) => ({ key, pose: "idle" as const }));
   const { container } = render(<OfficeFx members={people} door={door} meeting={{ attendees: FOUR, topic: "x" }} />);
-  expect(container.innerHTML).toBe("");
+  expect(container.querySelector("[data-fx]")).toBeNull();
+  expect(container.querySelectorAll('[data-mood="still"]')).toHaveLength(5); // the four and the owner
 });
 
 it("a working employee also stops to write notes between typing and thinking", async () => {
@@ -139,7 +140,7 @@ it("the assistant, seated in the owner's cabin, glows while she works and can jo
   await act(async () => {
     vi.advanceTimersByTime(2000);
   });
-  expect(container.querySelector('[data-fx="seated"] img')?.getAttribute("src")).toContain("meet-assistant.webp");
+  expect(container.querySelector('[data-fx="seated"] img')?.getAttribute("src")).toContain("office-assistant.webp");
 });
 
 it("the growth officer glows while he works and sits at the meeting table with his portrait", async () => {
@@ -149,5 +150,5 @@ it("the growth officer glows while he works and sits at the meeting table with h
   await act(async () => {
     vi.advanceTimersByTime(2000);
   });
-  expect(container.querySelector('[data-fx="seated"] img')?.getAttribute("src")).toContain("meet-growth.webp");
+  expect(container.querySelector('[data-fx="seated"] img')?.getAttribute("src")).toContain("office-growth.webp");
 });

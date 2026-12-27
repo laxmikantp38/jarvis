@@ -186,6 +186,8 @@ def test_no_approval_permission_or_power_code_reads_an_identity() -> None:
         "entrypoints/service/identity_wiring.py",
         "entrypoints/service/team_wiring.py",  # who is speaking, as words in the team's facts
         "entrypoints/service/voice_wiring.py",
+        "entrypoints/service/voice_process.py",  # the same, for the voice in its own process
+        "entrypoints/talk/__main__.py",
         "ports/identity.py",
     }
     readers = {

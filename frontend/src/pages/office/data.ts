@@ -20,6 +20,9 @@ export interface OfficeMember {
   progress: number | null;
 }
 
+/** What the details window needs to know about somebody; the rest it reads itself. */
+export type Shown = Pick<OfficeMember, "name" | "title" | "initials" | "colour" | "photo" | "pose"> & { key: string };
+
 /** Who just finished or failed something: shown for a few seconds, from the event stream only. */
 export function useFlashes(): Record<string, "completed" | "failed"> {
   const { lastEvent } = useLive();

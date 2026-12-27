@@ -90,7 +90,14 @@ function frame(now: number) {
   if (ticks.size === 0 || (typeof document !== "undefined" && document.hidden)) return;
   const dt = last ? Math.min(100, now - last) : 16;
   last = now;
-  for (const t of Array.from(ticks)) t(now, dt);
+  for (const t of Array.from(ticks)) {
+    try {
+      t(now, dt);
+    } catch (failure) {
+      ticks.delete(t); // one broken effect must not stop everything else that moves
+      console.error("an animation stopped", failure);
+    }
+  }
   raf = requestAnimationFrame(frame);
 }
 

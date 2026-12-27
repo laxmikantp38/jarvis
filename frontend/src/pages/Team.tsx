@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { Face } from "../components/Face";
 import { OfficeBackdrop } from "../components/OfficeBackdrop";
 import { PillTabs } from "../components/PillTabs";
@@ -7,8 +7,10 @@ import { Toast } from "../components/Tabs";
 import { Card, Empty } from "../components/ui";
 import { tint } from "../lib/tint";
 import { useLive } from "../lib/live";
+import { poseOf } from "../lib/office";
 import { useResource } from "../lib/resource";
 import type { TeamCardData, TeamData } from "../lib/workTypes";
+import { MemberModal } from "./office/MemberModal";
 import { Employee } from "./team/Employee";
 import { EnabledSwitch } from "./team/EnabledSwitch";
 import type { Note } from "./team/EnabledSwitch";
@@ -23,14 +25,15 @@ function Mini({ d, tone }: { d: string; tone: string }) {
   );
 }
 
-function MemberCard({ m, report, after }: { m: TeamCardData; report: (note: Note) => void; after: () => void }) {
+function MemberCard({ m, open, report, after }: { m: TeamCardData; open: () => void; report: (note: Note) => void; after: () => void }) {
   const tone = m.colour || "#00BFFF";
   const on = m.enabled !== false;
   return (
     <div className="relative h-full">
-    <Link
-      to={`/team/${m.key}`}
-      className="glass flex h-full flex-col items-center px-5 pb-5 pt-7 text-center hover:brightness-110"
+    <button
+      type="button"
+      onClick={open}
+      className="glass flex h-full w-full flex-col items-center px-5 pb-5 pt-7 text-center hover:brightness-110"
       aria-label={`${m.name}, ${m.title}`}
       style={tint(tone)}
     >
@@ -45,7 +48,7 @@ function MemberCard({ m, report, after }: { m: TeamCardData; report: (note: Note
         <span className="flex items-center gap-2"><Mini d="M4 18l6-6 4 4 6-8M15 8h5v5" tone="#20D98A" />Efficiency {m.success_rate === null ? "-" : `${m.success_rate}%`}</span>
       </div>
       {!on && <p className="mt-2 text-xs text-[#8FA6FF]">Switched off{m.disabled_reason ? `: ${m.disabled_reason}` : ""}. Queued work waits.</p>}
-    </Link>
+    </button>
     <span className="absolute right-4 top-4"><EnabledSwitch who={m} enabled={on} report={report} after={after} compact /></span>
     </div>
   );
@@ -56,6 +59,7 @@ export function Team() {
   const { overview } = useLive();
   const [bump, setBump] = useState(0);
   const [note, setNote] = useState<Note | null>(null);
+  const [opened, setOpened] = useState("");
   const cue = `${overview?.last_event_id ?? 0}:${bump}`;
   const { data, error, loading } = useResource<TeamData>(key ? null : "/api/team", cue, 30_000);
   useEffect(() => {
@@ -66,6 +70,7 @@ export function Team() {
   if (key) return <><OfficeBackdrop /><Employee id={key} /></>;
   // The chief is the core, not a team card (as on the Command Center).
   const members = (data?.members ?? []).filter((m) => m.key !== "chief");
+  const shown = members.find((m) => m.key === opened);
   return (
     <div className="space-y-4">
       <OfficeBackdrop />
@@ -77,10 +82,11 @@ export function Team() {
         <div className="space-y-5">
         <PillTabs label="Team" tabs={[["all", `All Team (${members.length})`] as const]} value="all" onPick={() => undefined} />
         <ul className="grid items-stretch gap-5 sm:grid-cols-2 xl:grid-cols-4">
-          {members.map((m) => <li key={m.key} className="h-full"><MemberCard m={m} report={setNote} after={() => setBump((n) => n + 1)} /></li>)}
+          {members.map((m) => <li key={m.key} className="h-full"><MemberCard m={m} open={() => setOpened(m.key)} report={setNote} after={() => setBump((n) => n + 1)} /></li>)}
         </ul>
         </div>
       )}
+      {shown && <MemberModal member={{ ...shown, pose: poseOf({ state: shown.state, jobStatus: shown.current?.status }) }} onClose={() => setOpened("")} />}
       <Toast note={note} />
     </div>
   );

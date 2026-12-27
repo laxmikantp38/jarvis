@@ -257,6 +257,11 @@ class App:
         eyes = self.engine.parts.eyes if self.engine else None
         return eyes.state() if eyes else {}
 
+    def picture(self, watched: bool = False) -> bytes:
+        """What the camera sees now, as a JPEG; empty when it shows nothing."""
+        eyes = self.engine.parts.eyes if self.engine else None
+        return (eyes.picture(watched) if eyes else None) or b""
+
     def set_camera(self, on: bool) -> bool:
         """The camera icon: closed at once when off, and remembered."""
         eyes = self.engine.parts.eyes if self.engine else None
@@ -456,7 +461,8 @@ def build_call(  # noqa: PLR0913 - one call's facts
     With a `member` the call is theirs (their persona, voice and tools) and opens with exactly
     `opening`; without one it is the Chief of Staff's, as ever."""
     people, briefs = people_of(settings)
-    apply_talk(settings.voice_app, choices_of(settings).talk())  # his picks, made in the talking process
+    # His picks, made in the talking process.
+    apply_talk(settings.voice_app, choices_of(settings).talk())
     parts = Parts(
         settings=settings.voice_app,
         name=settings.agent_name,

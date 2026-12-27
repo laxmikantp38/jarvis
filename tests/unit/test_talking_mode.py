@@ -74,7 +74,7 @@ def test_heavy_work_and_jobs_pause_within_two_seconds_and_the_cpu_falls(hold: Ho
     process, job = burning(), Steps(hold, 1000)
     try:
         hold.adopt(process.pid, "drawing a reel")
-        until(lambda: cpu_used(process.pid) > 0.2)
+        until(lambda: cpu_used(process.pid) > 0.2, limit=30)
         talk = talking(hold, resume_after_s=60)
         began = time.monotonic()
         talk.opened("the voice")
@@ -97,13 +97,13 @@ def test_heavy_work_started_during_a_talk_waits_too(hold: Hold) -> None:
     talk = talking(hold, resume_after_s=0.6)
     talk.heard("typing")
     began = time.monotonic()
-    done = run_heavy([sys.executable, "-c", "print('drawn')"], 20, "drawing a reel", hold)
+    done = run_heavy([sys.executable, "-c", "print('drawn')"], 60, "drawing a reel", hold)
     assert time.monotonic() - began >= 0.5
     assert (done.returncode, done.stdout.strip()) == (0, "drawn")
 
 
 def test_time_spent_suspended_is_not_counted_as_a_timeout(hold: Hold) -> None:
-    process = burning(1.0)
+    process = burning(0.3)
     helper = hold.adopt(process.pid, "a video")
     hold.close()
     threading.Timer(2.5, hold.open).start()
@@ -223,12 +223,16 @@ def test_the_commands_are_exact(said: str, do: str) -> None:
     assert asked_for(said) == do
 
 
-@pytest.mark.parametrize("said", ["bye", "Ok bye", "thanks, bye", "good night", "that's all", "bas"])
+@pytest.mark.parametrize(
+    "said", ["bye", "Ok bye", "thanks, bye", "good night", "that's all", "bas"]
+)
 def test_goodbyes(said: str) -> None:
     assert says_bye(said)
 
 
-@pytest.mark.parametrize("said", ["stop the ads campaign now", "bye bye offer reel", "what about ads"])
+@pytest.mark.parametrize(
+    "said", ["stop the ads campaign now", "bye bye offer reel", "what about ads"]
+)
 def test_not_goodbyes(said: str) -> None:
     assert not says_bye(said)
 

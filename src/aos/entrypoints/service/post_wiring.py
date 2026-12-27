@@ -20,11 +20,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from aos.adapters.media.chiku_brand import brand_and_mix
 from aos.adapters.media.ffmpeg_tools import mean_volume
 from aos.adapters.media.ffmpeg_video import mix_local_mp3
-from aos.adapters.media.gemini_vision import FallbackVision, GeminiVision
 from aos.adapters.media.probe import probe_media
 from aos.adapters.media.story_card import story_picture
 from aos.adapters.persistence.sqlite.qa_repository import SqliteQaRepository
-from aos.adapters.system.keyring_secrets import KeyringSecretStore
 from aos.adapters.system.settings import Settings
 from aos.app.ai.ladder import ModelLadder, Talk
 from aos.app.ai.registry import AiRegistry
@@ -138,19 +136,12 @@ def attach_posts(  # noqa: PLR0913, PLR0917 - the composition root's collaborato
             reels=ReelMaker(music, _chiku_mixer(settings), mean_volume),
             followups=FollowUps(studio, utc_now, story_picture_of),
             briefs=brief_desk(settings, executor, team, Path(inbox)),
-            vision=FallbackVision(
-                studio.makers.vision, GeminiVision(_gemini_key),
-                GeminiVision(_gemini_key, "gemini-3.5-flash-lite")),
+            vision=studio.makers.vision,
             check_screen=True,
         )
     if chiku is not None:
         commands.chiku_approval = chiku.approval_for
     return PostFlow(qa, commands, schedule, videos, sweep, chiku)
-
-
-def _gemini_key() -> str:
-    """Read on each use from the keyring; never stored or logged."""
-    return KeyringSecretStore().get("gemini_api_key") or ""
 
 
 def _chiku_mixer(settings: Settings) -> Callable[[Path, Path, Path, float, float], None]:

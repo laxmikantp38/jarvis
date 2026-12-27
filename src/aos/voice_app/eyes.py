@@ -1,8 +1,9 @@
 """The camera, so the personal assistant can see the owner while they talk.
 
 On unless he turns it off with the camera icon (kept across restarts). Only the newest picture is
-held, in memory: nothing is recorded, written to disk or used to recognise anybody. A picture
-leaves this computer only during a desk talk with her, to the live voice model he is talking to.
+held, in memory: nothing is recorded, written to disk or used to recognise anybody. The office
+page shows it on this computer. A picture leaves this computer only during a desk talk with her, to
+the live voice model he is talking to.
 """
 
 from __future__ import annotations
@@ -26,6 +27,9 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 LOOK_EVERY_S = 1.0
+WATCHED_EVERY_S = 0.16
+"""While he has the camera view enlarged."""
+WATCHED_FOR_S = 2.0
 RETRY_S = 60.0
 """With no camera connected, how often to look for one again."""
 SEND_EVERY_S = 2.0
@@ -74,6 +78,7 @@ class Eyes:
         self.problem = ""
         self._index, self._opener, self._encode = index, opener, encode
         self._latest: tuple[float, Any] | None = None
+        self._watched_until = 0.0
         self._lock = threading.Lock()
         self._wake = threading.Event()
         self._closing = False
@@ -101,8 +106,12 @@ class Eyes:
         if thread is not None:
             thread.join(3.0)
 
-    def picture(self) -> bytes | None:
-        """The newest picture as a JPEG; None while off, missing or too old."""
+    def picture(self, watched: bool = False) -> bytes | None:
+        """The newest picture as a JPEG; None while off, missing or too old.
+
+        `watched`: the enlarged view asks, so pictures come faster for the next moment."""
+        if watched:
+            self._watched_until = time.monotonic() + WATCHED_FOR_S
         with self._lock:
             latest = self._latest if self.wanted else None
         if latest is None or time.monotonic() - latest[0] > STALE_S:
@@ -145,7 +154,8 @@ class Eyes:
                     if self.wanted:
                         self._latest = (time.monotonic(), image)
                 self.on, self.problem = True, ""
-                self._wake.wait(LOOK_EVERY_S)
+                watched = time.monotonic() < self._watched_until
+                self._wake.wait(WATCHED_EVERY_S if watched else LOOK_EVERY_S)
         finally:
             self.on = False
             camera.release()

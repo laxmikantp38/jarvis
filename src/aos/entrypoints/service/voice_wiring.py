@@ -170,6 +170,10 @@ class VoiceLive:
         app = self._app
         return app.camera() if app is not None else {}
 
+    def picture(self, watched: bool = False) -> bytes:
+        app = self._app
+        return app.picture(watched) if app is not None else b""
+
     def set_camera(self, on: bool) -> bool:
         with self._lock:
             app = self._app

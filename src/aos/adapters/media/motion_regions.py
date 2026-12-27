@@ -35,7 +35,7 @@ QUESTION = (
     '"details": [{"kind": "neckline" | "print" | "embroidery" | "sleeve" | "hem" | "buttons" '
     '| "texture" | "product", "box": [x0, y0, x1, y1]}], "text": [[x0, y0, x1, y1]]}. '
     "Coordinates are on a 0-1000 scale of the image width and height. person is the main "
-    "person's whole body; product is the whole garment or item when no one wears it. details "
+    "person's (or mannequin's) whole body; product is the whole garment or item when no one wears it. details "
     "are up to 5 regions worth a close-up; on a catalogue collage include each inset close-up "
     "panel as its own detail. text lists areas with printed words or logos."
 )
@@ -74,7 +74,8 @@ class RegionFinder:
             except MediaError as failure:
                 log.info("vision could not read %s: %s", still.name, failure)
             else:
-                _write(sidecar, answer)
+                if parse(answer, size) is not None:  # a muddled answer is asked for again
+                    _write(sidecar, answer)
         found = parse(answer, size) if answer else None
         return found or heuristic(size, style)
 
@@ -150,6 +151,8 @@ def _part(box: Box, at: tuple[float, float], span: tuple[float, float]) -> Box:
 
 
 def _box(raw: object, size: tuple[int, int], smallest: float = MIN_SIDE) -> Box | None:
+    if isinstance(raw, dict):
+        raw = [raw.get(side) for side in ("left", "top", "right", "bottom")]
     if not isinstance(raw, list) or len(raw) != 4:  # noqa: PLR2004 - four corners
         return None
     try:

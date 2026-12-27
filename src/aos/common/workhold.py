@@ -128,7 +128,7 @@ class Hold:
     # ------------------------------------------------------------------ heavy processes
 
     def adopt(self, pid: int, what: str) -> _Helper | None:
-        """Lowest priority for this process, and suspended with the team from now on."""
+        """Low priority for this process, and suspended with the team from now on."""
         try:
             process = psutil.Process(pid)
         except psutil.Error:  # already finished
@@ -168,7 +168,8 @@ class Hold:
         """Work that has not paused: members still inside a step, and processes that go on."""
         with self._change:
             threads = [w.who for w in self._workers if not w.resting and not self.lets(w.asked)]
-            return threads + [h.what for h in self._helpers if not h.held and h.process.is_running()]
+            helpers = [h.what for h in self._helpers if not h.held and h.process.is_running()]
+            return threads + helpers
 
     def held(self) -> list[str]:
         """What is waiting now."""

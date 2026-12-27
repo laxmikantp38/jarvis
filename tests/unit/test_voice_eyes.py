@@ -67,6 +67,22 @@ def test_on_by_default_then_off_at_once_and_on_again(tmp_path: Path) -> None:
     assert VoiceChoices(tmp_path / "choices.json").camera() is False
 
 
+def test_pictures_come_faster_only_while_he_watches(monkeypatch: pytest.MonkeyPatch) -> None:
+    taken: list[int] = []
+    monkeypatch.setattr(module, "LOOK_EVERY_S", 0.2)
+    monkeypatch.setattr(module, "WATCHED_EVERY_S", 0.01)
+    eyes = Eyes(True, opener=lambda _i: Webcam(), encode=lambda _i: taken.append(1) or b"jpeg")
+    eyes.start()
+    wait(lambda: eyes.on)
+    first = eyes._latest
+    eyes.picture(watched=True)
+    wait(lambda: eyes._latest is not first)
+    second, began = eyes._latest, time.monotonic()
+    wait(lambda: eyes._latest is not second)
+    assert time.monotonic() - began < 0.15
+    eyes.close()
+
+
 def test_off_never_touches_the_camera_and_a_missing_one_says_so() -> None:
     off = Eyes(False, opener=pytest.fail)
     off.start()

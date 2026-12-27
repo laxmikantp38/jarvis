@@ -21,13 +21,13 @@ afterEach(() => vi.unstubAllGlobals());
 describe("the team chip", () => {
   it("follows the events and says who waits and who is still finishing", async () => {
     render(<TeamChip />);
-    expect(await screen.findByText("Running")).toBeInTheDocument();
+    expect(await screen.findByText("Running")).toBeTruthy();
     act(() => onTalkingEvent(PAUSED));
-    expect(screen.getByText("Paused")).toBeInTheDocument();
+    expect(screen.getByText("Paused")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /team/i }));
-    expect(screen.getByText("Talking mode ON, team paused")).toBeInTheDocument();
-    expect(screen.getByText("Waiting: Meera")).toBeInTheDocument();
-    expect(screen.getByText("Finishing a step first: Kabir")).toBeInTheDocument();
+    expect(screen.getByText("Talking mode ON, team paused")).toBeTruthy();
+    expect(screen.getByText("Waiting: Meera")).toBeTruthy();
+    expect(screen.getByText("Finishing a step first: Kabir")).toBeTruthy();
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Resume team" })));
     expect(sent).toEqual([{ do: "resume" }]);
   });

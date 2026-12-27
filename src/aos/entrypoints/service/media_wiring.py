@@ -17,6 +17,7 @@ from pathlib import Path
 from aos.adapters.media.audio import FfmpegAudio
 from aos.adapters.media.elevenlabs_tts import ElevenLabsSpeech, ElevenPick
 from aos.adapters.media.ffmpeg_video import TemplateVideo
+from aos.adapters.media.gemini_vision import LITE, FallbackVision, GeminiVision
 from aos.adapters.media.higgsfield import HiggsfieldVideo
 from aos.adapters.media.motion_edit import MotionEdit
 from aos.adapters.media.nvidia_cosmos import CosmosVideo
@@ -45,7 +46,8 @@ class Media:
     speech: NvidiaSpeech
     spoken: FallbackSpeech
     """Every spoken word goes through this: ElevenLabs first, Magpie behind it."""
-    vision: NvidiaVision
+    vision: FallbackVision
+    """NVIDIA first, Gemini behind it: photos, reels and the Chiku price check all use it."""
     cosmos: CosmosVideo
     template: TemplateVideo
     motion: MotionEdit
@@ -128,7 +130,13 @@ def build_media(
         usage=usage,
     )
     voice.prune()
-    vision = NvidiaVision(key)
+
+    def gemini_key() -> str:
+        return secret("gemini_api_key")
+
+    vision = FallbackVision(
+        NvidiaVision(key), GeminiVision(gemini_key), GeminiVision(gemini_key, LITE)
+    )
     return Media(
         speech=speech,
         spoken=spoken,

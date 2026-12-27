@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import { Boundary } from "./app/Boundary";
 import { App } from "./app/App";
 import "./index.css";
+import "./life.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

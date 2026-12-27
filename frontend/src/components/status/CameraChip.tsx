@@ -1,19 +1,15 @@
 import { useState } from "react";
 import { change } from "../../lib/api";
+import { CAMERA_URL } from "../../lib/camera";
+import type { CameraBody } from "../../lib/camera";
 import { useResource } from "../../lib/resource";
 import { Chip, ITEM } from "./Chip";
 
 const ICON = "M4 8h3l2-3h6l2 3h3v11H4zM12 16a3 3 0 100-6 3 3 0 000 6z";
 
-interface CameraBody {
-  on?: boolean;
-  wanted?: boolean;
-  problem?: string;
-}
-
 /** Whether the camera is open, and its switch. On by default; his "off" is remembered. */
 export function CameraChip() {
-  const camera = useResource<CameraBody>("/api/identity/camera", null, 3000);
+  const camera = useResource<CameraBody>(CAMERA_URL, null, 3000);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
   const { data } = camera;
@@ -26,7 +22,7 @@ export function CameraChip() {
 
   const flip = async () => {
     setBusy(true);
-    const result = await change("POST", "/api/identity/camera", { on: !wanted });
+    const result = await change("POST", CAMERA_URL, { on: !wanted });
     setBusy(false);
     setSaid(result.ok ? "" : result.message);
     camera.reload();

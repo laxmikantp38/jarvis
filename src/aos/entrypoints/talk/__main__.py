@@ -83,6 +83,7 @@ class Talker:
     def handlers(self) -> dict[str, Any]:
         own = {
             "record": lambda: base64.b64encode(self.identity.tap.record()).decode(),
+            "picture": self.picture,
             "stop_recording": self.identity.tap.stop,
             "speaker": self.speaker,
             "profiles_changed": self.profiles_changed,
@@ -109,6 +110,9 @@ class Talker:
         assert self.pipe is not None  # noqa: S101 - set by start
         speaker = self.speaker()
         return str(self.pipe.call("facts", speaker["line"], not speaker["withheld"], timeout=ASK_S))
+
+    def picture(self, watched: bool) -> str:
+        return base64.b64encode(self.live.picture(watched)).decode()
 
     def speaker(self) -> dict[str, Any]:
         talk = self.identity.talk

@@ -5,6 +5,8 @@ import { systemHealth } from "../lib/health";
 import { useLive } from "../lib/live";
 import { useResource } from "../lib/resource";
 import type { OwnerState } from "../components/fx/OwnerHere";
+import { OfficeCamera } from "./office/Camera";
+import { MemberModal } from "./office/MemberModal";
 import { Picture } from "./office/Picture";
 import { Rail } from "./office/Rail";
 import type { RailTab } from "./office/Rail";
@@ -41,7 +43,7 @@ function Stat({ icon, children }: { icon: keyof typeof ICONS; children: ReactNod
   );
 }
 
-/** The Virtual Office as the design: the picture with live status bars, the Live Operations rail and the totals. */
+/** The Virtual Office as the design: the picture with live status bars, the camera, the Live Operations rail and the totals. A click on anybody opens their details. */
 export function Office() {
   const { overview, members } = useOffice();
   const { error, checks, connected, lastEvent } = useLive();
@@ -51,8 +53,7 @@ export function Office() {
   const [room, setRoom] = useState<{ which: "owner" | "meeting" | ""; n: number }>({ which: "", n: 0 });
   const health = overview ? systemHealth({ online: overview.online, connected, error, checks }) : null;
   const [selected, setSelected] = useState("");
-  // Nobody picked yet: the first employee who is working, else the first.
-  const picked = members.find((m) => m.key === selected) ?? members.find((m) => m.pose === "working") ?? members[0] ?? null;
+  const picked = members.find((m) => m.key === selected) ?? null;
   const go = (which: "owner" | "meeting" | "") => setRoom((r) => ({ which, n: r.n + 1 }));
   const k = overview?.kpis;
 
@@ -63,12 +64,14 @@ export function Office() {
           {!overview ? (
             <Card title="Office"><p className="py-3 text-sm text-ink-dim">Loading...</p></Card>
           ) : (
-            <Picture members={members} name={overview.name} picked={picked?.key ?? ""} onPick={setSelected} room={room.which} nonce={room.n} meeting={meeting} signal={lastEvent} paused={Boolean(overview.paused)} owner={presence.data ? { state: presence.data.state, name: overview.owner || "Owner" } : null} />
+            <Picture members={members} name={overview.name} picked={picked?.key ?? ""} onPick={setSelected} room={room.which} nonce={room.n} meeting={meeting} signal={lastEvent} paused={Boolean(overview.paused)} owner={presence.data ? { state: presence.data.state, name: overview.owner || "Owner" } : null}>
+              <OfficeCamera owner={overview.owner || "Owner"} now={overview.now} zone={overview.zone} />
+            </Picture>
           )}
           <div className="flex flex-wrap justify-center gap-[15px] py-2 lg:absolute lg:inset-x-0 lg:top-[5px] lg:flex-nowrap lg:py-0" role="group" aria-label="Office views">
             <button type="button" className={`${ACTION} lg:w-[163px]`} aria-pressed={room.which === ""} onClick={() => { go(""); setRail("overview"); }}><Svg d={ICONS.office} />Office View</button>
             <button type="button" className={`${ACTION} lg:w-[184px]`} aria-pressed={rail === "feed"} onClick={() => setRail("feed")}><Svg d={ICONS.activity} />Employee Activity</button>
-            <button type="button" className={`${ACTION} lg:w-[176px]`} disabled={meetingBusy} aria-pressed={Boolean(meeting)} title={meeting ? "End the team meeting" : "Call the team to the meeting room"} onClick={() => { go("meeting"); void toggleMeeting(); }}><Svg d={ICONS.meeting} />{meeting ? "End meeting" : "Call meeting"}</button>
+            <button type="button" className={`${ACTION} lg:w-[176px]`} disabled={meetingBusy} aria-pressed={Boolean(meeting)} title={meeting ? "End the team meeting" : "Call the team to the lounge"} onClick={() => { go("meeting"); void toggleMeeting(); }}><Svg d={ICONS.meeting} />{meeting ? "End meeting" : "Call meeting"}</button>
             <button type="button" className={`${ACTION} lg:w-[170px]`} onClick={() => go("owner")}><Svg d={ICONS.owner} />Owner&apos;s Cabin</button>
           </div>
         </div>
@@ -80,6 +83,8 @@ export function Office() {
           )}
         </div>
       </div>
+
+      {picked && <MemberModal member={picked} onClose={() => setSelected("")} />}
 
       {k && (
         <div className="grid grid-cols-2 divide-x divide-white/10 rounded-[18px] border border-cyan/50 bg-[#061426]/90 py-3 shadow-[0_0_20px_rgba(0,191,255,0.2),inset_0_0_24px_rgba(0,191,255,0.06)] lg:absolute lg:bottom-0 lg:left-[15px] lg:right-[12px] lg:h-[51px] lg:grid-cols-4 lg:py-0 lg:[&>p]:h-full" aria-label="Office totals">

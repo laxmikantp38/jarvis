@@ -539,7 +539,7 @@ export function CommandBar() {
         </aside>
       )}
       <form
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#050e1c] via-[#050e1c] to-transparent px-5 pb-4 pt-10 md:left-[var(--side)]"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#050e1c] via-[#050e1c] to-transparent px-5 pb-4 pt-10"
         onSubmit={(e) => {
           e.preventDefault();
           void send(text);

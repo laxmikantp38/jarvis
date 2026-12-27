@@ -4,13 +4,14 @@ import { useMotion } from "../../lib/motion";
 import { GLOW_COLOUR, employeeFx, employeeSpeed } from "../../lib/stateMap";
 import type { Glow } from "../../lib/stateMap";
 import type { Pose } from "../../lib/office";
-import { CODED_CABIN, meetArt } from "../../lib/office";
+import { artOf } from "../../lib/office";
 import { OFFICE_BG } from "./bgSpecs";
 import { CoreFx } from "./CoreFx";
 import type { CoreShape } from "./CoreFx";
 import { Trail, showFor, useEasedSpeed, useStage, useTurn, useWorkPhase } from "./TeamLife";
 import { Beams, useBeams } from "./Beams";
 import { Screens } from "./Screens";
+import { Figure, Steam } from "./Figure";
 import { OwnerHere } from "./OwnerHere";
 import { Elements } from "./Elements";
 import type { OwnerState } from "./OwnerHere";
@@ -25,6 +26,7 @@ export const MONITORS: Record<string, Rect[]> = {
   qa: [[1108, 366, 95, 102], [1212, 373, 108, 96]],
   manager: [[367, 613, 203, 120]],
   producer: [[1243, 621, 168, 115]],
+  growth: [[1252, 106, 84, 54]],
 };
 
 /** Zoya's ring light, which glows while she films. */
@@ -79,13 +81,13 @@ function GlowFx({ memberKey, glow }: { memberKey: string; glow: Glow }) {
 }
 
 const centre = (r: Rect): [number, number] => [r[0] + r[2] / 2, r[1] + r[3] / 2];
-const SEED: Record<string, number> = { assistant: 5, engineer: 11, qa: 23, manager: 37, producer: 51 };
+const SEED: Record<string, number> = { assistant: 5, engineer: 11, qa: 23, manager: 37, producer: 51, growth: 67 };
 const PHASE_OFFSET: Record<string, number> = { assistant: 0.6, engineer: 0, qa: 1.3, manager: 2.6, producer: 3.9 };
 
 /**
- * One member's life over their painted self. At work (a job running or being planned) their screens cycle
+ * One member's life. At work (a job running or being planned) their screens cycle
  * typing, thinking and writing at their own fast speed; free, the main screen locks. During a meeting their
- * cabin dims, a light trail runs to the meeting room and their seated card appears at the table.
+ * cabin dims, a light trail runs to the lounge and their card appears at the table.
  */
 function Person({ memberKey, pose, task = "", away, talking }: { memberKey: string; pose: Pose; task?: string; away: boolean; talking: boolean }) {
   const speedBox = useRef<HTMLDivElement>(null);
@@ -104,8 +106,6 @@ function Person({ memberKey, pose, task = "", away, talking }: { memberKey: stri
   return (
     <>
       <InLayer at={MEMBER_DEPTH[memberKey] ?? "middle"}>
-      {/* The cabin dims while its member is at the meeting table (the painted person stays in the picture). */}
-      <div aria-hidden data-fx="away-dim" data-away={show.patch ? "yes" : "no"} className="pointer-events-none absolute rounded-2xl" style={{ ...box(...cabin), background: "rgba(2,8,20,0.42)", opacity: show.patch ? 1 : 0, transition: "opacity 0.6s ease" }} />
       <div ref={speedBox} className="pointer-events-none absolute inset-0" data-figure={show.figure ? "desk" : "away"} data-activity={fx.working ? phase : "rest"}>
         {screens.map((r, i) => <MonitorFx key={i} r={r} code={false} busy={fx.screen !== null} rest={pose === "idle"} delay={i * 0.9 + 0.3} />)}
         <Screens memberKey={memberKey} rects={screens} task={task} live={typing} free={!fx.working} />
@@ -113,15 +113,21 @@ function Person({ memberKey, pose, task = "", away, talking }: { memberKey: stri
           <div aria-hidden className="fx-ring-light pointer-events-none absolute rounded-full" style={{ ...box(...RING_LIGHT), background: "radial-gradient(circle, rgba(255,244,205,0.85) 0%, rgba(255,230,170,0.3) 45%, transparent 72%)" }} />
         )}
       </div>
+      <Figure memberKey={memberKey} busy={fx.working && phase !== "thinking"} talking={talking} />
+      {!fx.working && <Steam memberKey={memberKey} />}
+      {/* The cabin dims while its member is at the meeting table. */}
+      <div aria-hidden data-fx="away-dim" data-away={show.patch ? "yes" : "no"} className="pointer-events-none absolute rounded-2xl" style={{ ...box(...cabin), background: "rgba(2,8,20,0.42)", opacity: show.patch ? 1 : 0, transition: "opacity 0.6s ease" }} />
       {fx.glow && <GlowFx key={`${memberKey}-${pose}`} memberKey={memberKey} glow={fx.glow} />}
       </InLayer>
       <InLayer at="top">
         {show.trail && <Trail key={show.trail} from={centre(person)} to={centre(seatBox)} reverse={show.trail === "back"} />}
       </InLayer>
-      <InLayer at="upper">
+      <InLayer at="floor">
       <div className="pointer-events-none absolute" style={{ ...box(...seatBox), opacity: show.seated ? 1 : 0, transition: "opacity 0.6s ease" }} data-fx={show.seated ? "seated" : "seat-empty"}>
         {talking && <span aria-hidden data-fx="turn" className="fx-turn absolute inset-x-[-12%] bottom-[-6%] h-[26%] rounded-full" style={{ background: "radial-gradient(ellipse, rgba(120,230,255,0.85), rgba(0,160,255,0) 70%)" }} />}
-        <img alt="" aria-hidden draggable={false} src={meetArt(memberKey)} className={`absolute inset-0 h-full w-full ${CODED_CABIN.has(memberKey) ? "rounded-full object-cover object-top" : ""} ${talking ? "fx-talk" : "fx-nod"}`} style={{ animationDelay: delay }} />
+        <div className={`absolute inset-0 overflow-hidden rounded-full border-2 bg-[#0b1a30] ${talking ? "fx-talk border-white" : "fx-nod border-[#8ff3ff]"}`} style={{ animationDelay: delay, boxShadow: "0 0 12px 2px rgba(0,200,255,0.75)" }}>
+          <img alt="" draggable={false} src={artOf("office", memberKey)} className="h-full w-full object-cover" />
+        </div>
       </div>
       </InLayer>
     </>
@@ -151,7 +157,7 @@ const CORE: CoreShape = {
   orbit: { cx: 840, cy: 435, r: 172 },
   arcRx: 190,
   bg: OFFICE_BG,
-  motes: { count: 40, seed: 5 },
+  motes: { count: 0, seed: 5 }, // none here: they drifted over people's faces
   dpr: 1,
 };
 
@@ -161,9 +167,9 @@ export interface MeetingView {
 }
 
 /**
- * The Virtual Office's animation over its picture: screens, pulses, the core and the meeting. The team is
- * painted in the picture; each member's light and screens follow their real pose, and nobody works unless a
- * job is running. While a real meeting is on, its attendees' cards sit at the meeting-room table.
+ * The Virtual Office's life over its picture: the people, screens, pulses, the core and the meeting. Each
+ * member's light, screens and hands follow their real pose, and nobody works unless a job is running. While
+ * a real meeting is on, its attendees' cards sit round the lounge table.
  */
 export function OfficeFx({ members, door, meeting = null, signal = null, owner = null, paused = false }: { members: { key: string; pose: Pose; task?: string }[]; door: { key: string; n: number }; meeting?: MeetingView | null; signal?: LiveEvent | null; owner?: { state: OwnerState; name: string } | null; paused?: boolean }) {
   const on = useMotion();
@@ -172,14 +178,25 @@ export function OfficeFx({ members, door, meeting = null, signal = null, owner =
   const here = order.filter((k) => people.some((m) => m.key === k));
   const turn = useTurn(Boolean(meeting), here);
   const beams = useBeams(signal);
-  if (!on) return <InLayer at="core"><CoreFx shape={CORE} /></InLayer>; // the voice colour only, no motion
+  if (!on) {
+    // The voice colour only, and everybody sitting still.
+    return (
+      <>
+        <InLayer at="core"><CoreFx shape={CORE} /></InLayer>
+        {["owner", ...people.map((m) => m.key)].map((k) => <InLayer key={k} at={MEMBER_DEPTH[k] ?? "upper"}><Figure memberKey={k} still /></InLayer>)}
+      </>
+    );
+  }
   const doorBox = door.key ? CABIN[door.key] : null;
   return (
     <div aria-hidden data-fx="office" className="pointer-events-none absolute inset-0">
       <InLayer at="upper">
-      <MonitorFx r={MEETING_SCREEN} code={false} delay={0.6} />
+        <Figure memberKey="owner" busy={owner?.state === "desk"} />
+        <Steam memberKey="owner" />
+      </InLayer>
+      <InLayer at="floor">
       {meeting && (
-        <div data-fx="meeting-screen" className="absolute flex items-center justify-center overflow-hidden text-center font-display font-bold leading-tight text-[#bff4ff]" style={{ ...box(...MEETING_SCREEN), background: "rgba(8,24,48,0.93)", fontSize: `${(12 / W) * 100}cqw`, boxShadow: "inset 0 0 8px rgba(0,191,255,0.5)" }}>
+        <div data-fx="meeting-screen" className="absolute flex items-center justify-center overflow-hidden rounded-[0.6em] border border-cyan/50 text-center font-display font-bold leading-tight text-[#bff4ff]" style={{ ...box(...MEETING_SCREEN), background: "rgba(8,24,48,0.88)", fontSize: `${(12 / W) * 100}cqw`, boxShadow: "inset 0 0 8px rgba(0,191,255,0.5)" }}>
           <span className="px-[3%]">{meeting.topic || "Team meeting"}</span>
         </div>
       )}
@@ -195,7 +212,7 @@ export function OfficeFx({ members, door, meeting = null, signal = null, owner =
       <InLayer at="top">
         <Beams beams={beams} />
       </InLayer>
-      {owner && <OwnerHere state={owner.state} name={owner.name} />}
+      {owner && !(meeting && owner.state === "break") && <OwnerHere state={owner.state} name={owner.name} />}
       {doorBox && (
         <InLayer at={MEMBER_DEPTH[door.key] ?? "middle"}>
         <div key={door.n} className="fx-door pointer-events-none absolute rounded-2xl" style={{ ...box(...doorBox), border: "2px solid #19d3ff", boxShadow: "0 0 26px rgba(0,191,255,0.85), inset 0 0 22px rgba(0,191,255,0.35)" }} />

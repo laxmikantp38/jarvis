@@ -94,7 +94,7 @@ overnight on 2026-12-06 and their specs are still in progress.
 
 | What | Kept | Where it is pruned |
 |---|---|---|
-| Daily database backup | 30 days | `ServiceHost._backup_if_due` and `run.py --backup` |
+| Daily database backup | 7 days | `ServiceHost._backup_if_due` and `run.py --backup` |
 | `model_usage` rows | 90 days | host loop, once a day |
 | `event_log` rows | 30 days | host loop, once a day |
 | `inbound_message` rows | 14 days | at each start |

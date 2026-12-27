@@ -13,8 +13,8 @@ export type Depth = (typeof DEPTHS)[number];
 /** Each layer's distance from the picture plane, in percent of the scene's width (negative is further away). */
 export const DEPTH_Z: Record<Depth, number> = { back: -15, upper: -9, core: -3, middle: 1.5, floor: 4.5, front: 6.5, edge: 11, top: 12 };
 
-/** Where each member's things go: the assistant sits upstairs, then the middle and the front cabins. */
-export const MEMBER_DEPTH: Record<string, Depth> = { assistant: "upper", engineer: "middle", qa: "middle", manager: "front", producer: "front", growth: "core" };
+/** Where each member's things go: the assistant and the growth officer sit upstairs, then the middle and the front cabins. */
+export const MEMBER_DEPTH: Record<string, Depth> = { assistant: "upper", growth: "upper", engineer: "middle", qa: "middle", manager: "front", producer: "front" };
 
 export type LayerNodes = Partial<Record<Depth, HTMLElement | null>>;
 

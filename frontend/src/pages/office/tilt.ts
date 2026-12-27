@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { RefObject } from "react";
+import { beatOf } from "../../lib/pace";
 import { isResting, onRest } from "../../lib/rest";
 
 /** The most the stage turns towards the pointer, in degrees (sideways, and up and down). */
@@ -7,8 +8,6 @@ export const MAX_TURN = 3.5;
 export const MAX_TILT = 2.5;
 /** After this long without the pointer moving, the stage drifts slowly on its own. */
 const IDLE_MS = 6000;
-/** The loop writes at most this often (about 30 frames a second is plenty for a gentle tilt). */
-const FRAME_MS = 33;
 
 /** Where the stage should point: towards the pointer while it moves, a slow drift otherwise. */
 export function tiltTarget(pointer: { x: number; y: number } | null, now: number): { rx: number; ry: number } {
@@ -46,7 +45,7 @@ export function useTilt(stage: RefObject<HTMLElement>, rig: RefObject<HTMLElemen
     };
     const step = (now: number) => {
       frame = window.requestAnimationFrame(step);
-      if (now - last < FRAME_MS) return;
+      if (beatOf(now) === beatOf(last)) return;
       const dt = last ? Math.min(0.2, (now - last) / 1000) : 0;
       last = now;
       const goal = tiltTarget(pointer && now - movedAt < IDLE_MS ? pointer : null, now);

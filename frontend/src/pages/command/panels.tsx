@@ -6,7 +6,8 @@ import { Fresh, Skeleton } from "../../components/Skeleton";
 import { Empty, StatusChip, describe } from "../../components/ui";
 import { ago } from "../../components/kit";
 import { ALL } from "../../lib/live";
-import { artOf } from "../../lib/office";
+import { artOf, poseOf } from "../../lib/office";
+import { MemberModal } from "../office/MemberModal";
 import type { SiteCheck } from "../../lib/live";
 import type { ReportDoc } from "../../lib/reports";
 import type { Space } from "../../lib/spaces";
@@ -139,6 +140,8 @@ function Portrait({ m, photo }: { m: Overview["team"][number]; photo?: string })
 /** AI Team: the employees (not the assistant itself), with role icon, title and a real status chip. */
 export function Team({ data, photos }: { data: Overview; photos: Map<string, string> }) {
   const staff = data.team.filter((m) => m.key !== "chief");
+  const [opened, setOpened] = useState("");
+  const shown = staff.find((m) => m.key === opened);
   return (
     <Panel icon={ICON.people} title={<>AI Team <span className="text-sm font-normal text-ink-dim">– Your Virtual Employees</span></>} aside={<Link to="/team" aria-label="Open the team" className="text-ink-dim hover:text-ink"><Svg d={ICON.chevron} size={18} /></Link>} className="h-[199px]">
       {staff.length === 0 ? (
@@ -146,17 +149,18 @@ export function Team({ data, photos }: { data: Overview; photos: Map<string, str
       ) : (
         <div className="grid min-h-0 flex-1 gap-1.5" style={{ gridTemplateColumns: `repeat(${staff.length}, minmax(0, 1fr))` }}>
           {staff.map((m) => (
-            <Link key={m.key} to="/team" className="lift flex min-w-0 flex-col items-center justify-between rounded-xl border-2 p-[3px] text-center" style={{ borderColor: FRAME[m.key] ?? "#00BFFF", background: `linear-gradient(180deg, ${FRAME[m.key] ?? "#00BFFF"}22, #0a1b2e)`, boxShadow: `0 0 14px ${FRAME[m.key] ?? "#00BFFF"}55` }}>
+            <button type="button" key={m.key} onClick={() => setOpened(m.key)} aria-label={`${m.name}, ${m.title}`} className="lift flex min-w-0 flex-col items-center justify-between rounded-xl border-2 p-[3px] text-center" style={{ borderColor: FRAME[m.key] ?? "#00BFFF", background: `linear-gradient(180deg, ${FRAME[m.key] ?? "#00BFFF"}22, #0a1b2e)`, boxShadow: `0 0 14px ${FRAME[m.key] ?? "#00BFFF"}55` }}>
               <Portrait m={m} photo={photos.get(m.key)} />
               <p className="mt-1 flex w-full items-center justify-center gap-1 text-[11px] font-semibold leading-tight">
                 <Svg d={ROLE_ICON[m.key] ?? ICON.people} size={13} className="text-cyan" />
                 <span className="line-clamp-2" title={m.title}>{m.title}</span>
               </p>
               <StatusChip tone={STATE_TONE[m.state] ?? "ok"}>{m.state === "waiting on you" ? "Waiting" : m.state[0].toUpperCase() + m.state.slice(1)}</StatusChip>
-            </Link>
+            </button>
           ))}
         </div>
       )}
+      {shown && <MemberModal member={{ ...shown, photo: photos.get(shown.key) ?? "", pose: poseOf({ state: shown.state }) }} onClose={() => setOpened("")} />}
     </Panel>
   );
 }

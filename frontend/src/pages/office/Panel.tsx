@@ -14,10 +14,10 @@ import type { Board, Employee } from "../../lib/workTypes";
 import { JobControls } from "../tasks/JobControls";
 import { NewTask } from "../tasks/NewTask";
 import { EnabledSwitch } from "../team/EnabledSwitch";
-import type { OfficeMember } from "./data";
+import type { Shown } from "./data";
 
-/** The side panel of one employee, from the Team API; pause, resume and a new task go through the guarded endpoints. */
-export function Panel({ member }: { member: OfficeMember }) {
+/** One employee's details (shown in MemberModal), from the Team API; pause, resume and a new task go through the guarded endpoints. */
+export function Panel({ member }: { member: Shown }) {
   const { overview } = useLive();
   const [bump, setBump] = useState(0);
   const [assigning, setAssigning] = useState(false);

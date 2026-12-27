@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEPTHS, DEPTH_Z, InLayer, LayersProvider, MEMBER_DEPTH } from "../../components/fx/depth";
+import type { ReactNode } from "react";
 import type { Depth, LayerNodes } from "../../components/fx/depth";
 import { Shimmer } from "../../components/fx/Shimmer";
 import { OfficeFx } from "../../components/fx/OfficeFx";
 import { useMotion } from "../../lib/motion";
-import { CODED_CABIN, POSE_LABEL } from "../../lib/office";
+import { POSE_LABEL } from "../../lib/office";
 import type { OfficeMember } from "./data";
-import { CodedCabin } from "./CodedCabin";
-import { Plate, RoomSigns } from "./Plates";
+import { Plate, OwnerSign } from "./Plates";
 // The scene art is the owner's picture, 1672 x 941; everything that changes is live text laid over it.
 import { CABIN, ROOM, ROOM_CHIP, SCENE_ART, H, W, box, pct } from "./geometry";
 import type { Meeting } from "./meeting";
@@ -23,15 +23,15 @@ const EDGE = 200;
 const PERSPECTIVE = 140;
 /** The cut-out art of each depth layer (the back layer is the whole picture). */
 const LAYER_ART: Partial<Record<Depth, string>> = Object.fromEntries(
-  (["upper", "core", "middle", "floor", "front", "edge"] as const).map((d) => [d, `/assets/studio/design/office-depth-${d}.webp`]),
+  (["upper", "core", "middle", "floor", "front", "edge"] as const).map((d) => [d, `/assets/studio/design/office-depth-${d}-v3.webp?v=2`]),
 );
 
 /** The assistant's name over the core, under the helmet's chin. */
 const CORE_LABEL: [number, number, number, number] = [730, 522, 220, 52];
 
-/** The office as the owner's picture, with live plates, the live name and a hit area per cabin. */
-export function Picture({ members, name, picked, onPick, room, nonce = 0, meeting = null, signal = null, owner = null, paused = false }: {
-  members: OfficeMember[]; name: string; picked: string; onPick: (key: string) => void; room: "owner" | "meeting" | ""; nonce?: number; meeting?: Meeting | null; signal?: LiveEvent | null; owner?: { state: OwnerState; name: string } | null; paused?: boolean;
+/** The office as the owner's picture, with live plates, the live name and a hit area per cabin; `children` hang in it (the camera). */
+export function Picture({ members, name, picked, onPick, room, nonce = 0, meeting = null, signal = null, owner = null, paused = false, children }: {
+  members: OfficeMember[]; name: string; picked: string; onPick: (key: string) => void; room: "owner" | "meeting" | ""; nonce?: number; meeting?: Meeting | null; signal?: LiveEvent | null; owner?: { state: OwnerState; name: string } | null; paused?: boolean; children?: ReactNode;
 }) {
   const motion = useMotion();
   const [lit, setLit] = useState(room);
@@ -54,7 +54,7 @@ export function Picture({ members, name, picked, onPick, room, nonce = 0, meetin
     return () => window.clearTimeout(t);
   }, [room, nonce]);
   return (
-    <div className="relative aspect-[1672/941] w-full overflow-hidden bg-[#050e1c] [container-type:size] lg:aspect-auto lg:h-full">
+    <div className="relative aspect-[1672/941] w-full overflow-clip bg-[#050e1c] [container-type:size] lg:aspect-auto lg:h-full">
       {/* The art is scaled as large as keeps every cabin in view, then centred; a wider box is filled by mirroring the art's own edges. */}
       <div
         className="absolute"
@@ -69,9 +69,10 @@ export function Picture({ members, name, picked, onPick, room, nonce = 0, meetin
         data-testid="office-picture"
         ref={stage}
       >
+      {/* The rig itself lets clicks through: its flat plane lies in front of the layers further back. */}
       {/* The 2.5D stage: the art cut into depth layers, each overlay in its own layer, the whole tilting gently. */}
       <div className="absolute inset-0" style={{ perspective: `${PERSPECTIVE}cqw` }}>
-        <div ref={rig} data-testid="office-rig" className="office-rig absolute inset-0">
+        <div ref={rig} data-testid="office-rig" className="office-rig pointer-events-none absolute inset-0">
           {DEPTHS.map((d) => (
             <div key={d} ref={refs[d]} data-depth={d} className="pointer-events-none absolute inset-0 [container-type:inline-size]" style={{ transform: `translateZ(${DEPTH_Z[d]}cqw) scale(${(PERSPECTIVE - DEPTH_Z[d]) / PERSPECTIVE})` }}>
               {d === "back" && (
@@ -89,7 +90,9 @@ export function Picture({ members, name, picked, onPick, room, nonce = 0, meetin
       <LayersProvider value={nodes}>
       <OfficeFx members={members} door={door} signal={signal} owner={owner} paused={paused} meeting={meeting ? { attendees: meeting.attendees, topic: meeting.topic } : null} />
       <InLayer at="upper">
-      <RoomSigns />
+      <OwnerSign />
+      </InLayer>
+      <InLayer at="floor">
       {meeting && (
         <span
           data-testid="meeting-chip"
@@ -100,6 +103,8 @@ export function Picture({ members, name, picked, onPick, room, nonce = 0, meetin
           Meeting in progress
         </span>
       )}
+      </InLayer>
+      <InLayer at="upper">
       {lit && (
         <span
           aria-hidden
@@ -122,12 +127,12 @@ export function Picture({ members, name, picked, onPick, room, nonce = 0, meetin
         text={name.toUpperCase()}
       />
       </InLayer>
+      {children}
       {members.map((m) => {
         const c = CABIN[m.key];
         if (!c) return null;
         return (
           <InLayer key={m.key} at={MEMBER_DEPTH[m.key] ?? "middle"}>
-          {CODED_CABIN.has(m.key) && <CodedCabin m={m} />}
           <Plate m={m} />
           <button
             type="button"

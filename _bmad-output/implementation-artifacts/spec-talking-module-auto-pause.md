@@ -14,7 +14,7 @@ at once, lose nothing, and carry on by itself afterwards.
 - **Talking process** (`aos.talking`): microphone, wake word, live talk, speaker, camera, speaker check. Raised priority. A child
   of the service, spoken to over its own pipe (no port); it ends when the service ends and is started again if it crashes.
 - **Service**: Telegram, app, database, and the members' own steps, which are almost all waiting for a model or a website.
-- **Work processes**, one per heavy step: drawing a reel's frames, every ffmpeg run. Lowest priority. These hold the CPU load.
+- **Work processes**, one per heavy step: drawing a reel's frames, every ffmpeg run. Low priority. These hold the CPU load.
 - Not one Python per member: six more would cost about 1 GB of memory on the computers this is meant to relieve.
 
 ## Behaviour

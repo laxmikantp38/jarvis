@@ -92,6 +92,7 @@ def test_config_has_audio_voice_tools_transcription_and_resumption() -> None:
         "stand_by",
         "quit_app",
         "plan_decision",
+        "team_hold",
         "team_status",
         "approvals_waiting",
         "system_power",

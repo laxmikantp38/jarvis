@@ -164,11 +164,22 @@ All model calls go through `app/ai`. Details and how-to are in [providers.md](pr
 
 ## Voice
 
-The voice runs inside the service on its own thread (`voice_app/`, started by `host._start_voice`). It
+Talking has a process of its own (`entrypoints/talk`, started and kept alive by `service/voice_process.py`),
+at a raised priority, so team work never makes it stutter. It holds the microphone, the wake word, the live
+talk, the speaker and the camera, and speaks with the service over a private pipe (no port). It
 listens for the wake word through the PC mic, transcribes short speech segments with Groq Whisper, and holds
 the conversation with Gemini Live in the member's own voice and persona. A double clap also opens a
-conversation. A voice failure is caught and shown on the mic icon; the service carries on. Full details:
+conversation. A voice failure is shown on the mic icon and the voice is started again; the service carries on. Full details:
 [desktop-app.md](desktop-app.md).
+
+**While he talks, the team waits** (`app/system/talking.py`, `common/workhold.py`, `[talking]` in the config).
+A wake word, an open talk, a call, typing or a chat message closes one gate: heavy work (drawing frames,
+ffmpeg), which runs in separate low-priority processes, is suspended; a member finishes the step
+in hand (one tool call, one model answer, one platform of a post) and then waits. After 60 quiet seconds, or
+"bye", everything goes on from where it stopped. "pause team" and "resume team" work at any time, by voice,
+chat or Telegram. Nothing is ever killed: what has not paused after 5 seconds is named instead. Alarms,
+reminders, backups and work he asks for in that same talk are never held (`service/team_round.py` holds the
+team's own schedule). `GET/POST /api/talking` serves the Team chip in the top bar.
 
 Other speech: spoken replies and voice notes use ElevenLabs first (each member has a voice in
 `[voice.members]`) with NVIDIA Magpie as the fallback; Telegram voice messages are transcribed with NVIDIA
