@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { debounceMax } from "./debounce";
 import { createLoader } from "./loader";
+import { oneAtATime } from "./oneAtATime";
 import type { Overview } from "./types";
 
 const body = (project: string, tag: string) => ({ project, name: tag }) as unknown as Overview;
@@ -64,6 +65,32 @@ describe("load sequence", () => {
     t.resolvers[0](body("all", "x"));
     await p;
     expect(t.corrected).toEqual(["all"]);
+  });
+});
+
+describe("a slow answer in a busy minute", () => {
+  it("is shown although a newer request is already under way", async () => {
+    const t = setup();
+    const first = t.load();
+    void t.load();
+    t.resolvers[0](body("all", "slow"));
+    await first;
+    expect(t.data).toHaveLength(1);
+  });
+
+  it("runs one request at a time, and one more after it when asked meanwhile", async () => {
+    const ends: (() => void)[] = [];
+    const run = vi.fn(() => new Promise<void>((done) => ends.push(done)));
+    const go = oneAtATime(run);
+    const all = go();
+    void go();
+    void go();
+    expect(run).toHaveBeenCalledTimes(1);
+    ends[0]();
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2));
+    ends[1]();
+    await all;
+    expect(run).toHaveBeenCalledTimes(2);
   });
 });
 

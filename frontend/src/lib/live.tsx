@@ -4,6 +4,7 @@ import { fetchEventTypes, fetchOverview, getJson, openStream } from "./api";
 import { debounceMax } from "./debounce";
 import { ALL, rememberProject, rememberedProject } from "./filter";
 import { createLoader } from "./loader";
+import { oneAtATime } from "./oneAtATime";
 import { VOICE_EVENT, fetchVoiceLive, onVoiceEvent } from "./useHandsFree";
 import type { LiveEvent, Overview, ProjectRef } from "./types";
 
@@ -70,7 +71,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const refresher = useMemo(() => debounceMax(() => void load(), SETTLE_MS, MAX_WAIT_MS), [load]);
+  const reload = useMemo(() => oneAtATime(load), [load]);
+  const refresher = useMemo(() => debounceMax(() => void reload(), SETTLE_MS, MAX_WAIT_MS), [reload]);
   const refresh = useCallback(() => refresher.call(), [refresher]);
 
   const setProject = useCallback(
@@ -146,13 +148,13 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     };
 
     const start = async () => {
-      await load();
+      await reload();
       if (closed || !first) return;
       first = false;
       void subscribe(latestId.current);
     };
     void start();
-    const poll = window.setInterval(() => void load(), POLL_MS);
+    const poll = window.setInterval(() => void reload(), POLL_MS);
     return () => {
       closed = true;
       window.clearInterval(poll);
@@ -160,7 +162,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       refresher.cancel();
       stop?.();
     };
-  }, [load, refresher]);
+  }, [reload, refresher]);
 
   const value = useMemo(
     () => ({ overview, workspaces, checks, version, error, connected, project, setProject, lastEvent, refresh }),

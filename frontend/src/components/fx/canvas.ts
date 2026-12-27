@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 import { onFrame } from "../../lib/motion";
+import { isResting, onRest } from "../../lib/rest";
 import { governFrame } from "./quality";
 
 /** Device pixel ratio is capped so the canvases stay cheap on integrated graphics. */
@@ -10,7 +11,7 @@ export type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number, now: nu
 
 /**
  * A transparent canvas that fills its box and is redrawn from the page's one frame loop, at most `fps`
- * times a second. `w` and `h` handed to `draw` are the canvas's pixel size.
+ * times a second. It keeps its last picture while the page rests (lib/rest.ts). `w` and `h` handed to `draw` are the canvas's pixel size.
  */
 export function useCanvasLoop(draw: Draw, fps = 60, maxDpr = MAX_DPR): RefObject<HTMLCanvasElement> {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -34,16 +35,26 @@ export function useCanvasLoop(draw: Draw, fps = 60, maxDpr = MAX_DPR): RefObject
     watch?.observe(canvas);
     const gap = 1000 / fps - 2;
     let lastDraw = -1e9;
-    const off = onFrame((now, dt) => {
+    const draw = (now: number, dt: number) => {
       governFrame(now);
       if (now - lastDraw < gap) return;
       const step = lastDraw < 0 ? 16 : Math.min(100, now - lastDraw);
       lastDraw = now;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       latest.current(ctx, canvas.width, canvas.height, now, step || dt);
-    });
+    };
+    let off: (() => void) | undefined;
+    const run = () => {
+      if (isResting()) {
+        off?.();
+        off = undefined;
+      } else off ??= onFrame(draw);
+    };
+    run();
+    const unrest = onRest(run);
     return () => {
-      off();
+      unrest();
+      off?.();
       watch?.disconnect();
     };
   }, [fps, maxDpr]);

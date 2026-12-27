@@ -4,6 +4,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { CommandBar } from "../components/CommandBar";
 import { OwnerMenu } from "../components/OwnerMenu";
 import { ScreenGlow } from "../components/ScreenGlow";
+import { useRest } from "../lib/rest";
 import { StatusGroup } from "../components/status/StatusGroup";
 import { CountBadge } from "../components/ui";
 import { useNow } from "../lib/clock";
@@ -321,6 +322,12 @@ function useDesignZoom(on: boolean): number {
   return zoom;
 }
 
+/** Lets the page's motion rest. Its own component, so the voice's level never redraws the shell. */
+function RestKeeper() {
+  useRest();
+  return null;
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(remembered);
   const [open, setOpen] = useState(false);
@@ -373,6 +380,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </div>
       <CommandBar />
       <ScreenGlow />
+      <RestKeeper />
     </div>
   );
 }

@@ -11,10 +11,15 @@ input:focus-visible { outline: none; }
 
 .skel { display: block; border-radius: 10px; background: rgba(255, 255, 255, 0.07); }
 [data-motion="on"] .skel {
-  background: linear-gradient(100deg, rgba(255,255,255,0.05) 20%, rgba(0,191,255,0.18) 40%, rgba(255,255,255,0.05) 60%) 0 0 / 220% 100%;
-  animation: skel-sweep 1.5s linear infinite;
+  position: relative; overflow: hidden; background: rgba(255, 255, 255, 0.05);
 }
-@keyframes skel-sweep { to { background-position: -120% 0; } }
+/* Moved with transform, which the graphics chip does alone; a moving background is repainted every frame. */
+[data-motion="on"] .skel::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 25%, rgba(0,191,255,0.16) 50%, transparent 75%);
+  animation: skel-sweep 1.8s linear infinite;
+}
+@keyframes skel-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
 /* --- conversation panel --- */
 .chat-panel {
@@ -49,11 +54,22 @@ input:focus-visible { outline: none; }
 
 /* the minimised chat icon: a glowing orb */
 .chat-orb { background: radial-gradient(circle at 35% 30%, rgba(127,233,255,0.55), rgba(0,120,220,0.35) 55%, rgba(7,19,33,0.95) 100%); border: 1px solid rgba(127,233,255,0.7); box-shadow: 0 0 26px rgba(0,191,255,0.65), inset 0 0 14px rgba(127,233,255,0.35); }
-[data-motion="on"] .chat-orb { animation: orb 3.4s ease-in-out infinite; }
-@keyframes orb { 0%,100% { box-shadow: 0 0 20px rgba(0,191,255,0.5), inset 0 0 14px rgba(127,233,255,0.3); } 50% { box-shadow: 0 0 34px rgba(0,191,255,0.9), inset 0 0 18px rgba(127,233,255,0.45); } }
+/* The brighter glow is painted once and faded in and out: animating the shadow itself repainted it every frame. */
+[data-motion="on"] .chat-orb::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 34px rgba(0,191,255,0.9), inset 0 0 18px rgba(127,233,255,0.45); animation: orb 3.4s ease-in-out infinite;
+}
+@keyframes orb { 0%,100% { opacity: 0; } 50% { opacity: 1; } }
 
 /* the mic's ring: rings that follow the voice phase */
 .mic-ring { position: absolute; inset: -6px; border-radius: 9999px; border: 2px solid currentColor; opacity: 0; pointer-events: none; }
 [data-motion="on"] .mic-ring[data-live="1"] { animation: mic-ring 1.2s ease-out infinite; }
 [data-motion="on"] .mic-ring[data-live="1"].second { animation-delay: .6s; }
 @keyframes mic-ring { 0% { opacity: .8; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.35); } }
+
+/* Resting (lib/rest.ts): every looping effect holds its picture. One-shot effects are left alone, so nothing
+   new stays hidden half way in. */
+[data-rest="on"] :is(.wave-bar, .spin-slow, .spin-rev, .pulse-ring, .fx-sweep, .fx-live, .fx-scan, .fx-flicker, .fx-code, .fx-tick, .fx-bar, .fx-cursor, .fx-playhead, .fx-ring-light, .fx-pulse, .fx-saver, .fx-growth-bar, .fx-nod, .fx-talk, .fx-turn, .fx-steam, .fx-ed-scroll, .fx-typeline, .fx-caret, .fx-term-row, .fx-test-bar, .fx-test-dot, .fx-chart-line, .fx-toast, .fx-video-play, .fx-wave, .fx-holo-float, .fx-holo-scan, .fx-holo-ring, .fx-holo-cone, .fx-plant, .fx-window, .fx-lamp, .fx-map-on, .fx-ring, .fx-core-tint, .fx-shimmer, .animate-pulse),
+[data-rest="on"] .skel::after,
+[data-rest="on"] .chat-orb::after,
+[data-rest="on"] .chat-panel::before { animation-play-state: paused !important; }

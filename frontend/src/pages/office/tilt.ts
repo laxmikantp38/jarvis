@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { RefObject } from "react";
+import { isResting, onRest } from "../../lib/rest";
 
 /** The most the stage turns towards the pointer, in degrees (sideways, and up and down). */
 export const MAX_TURN = 3.5;
@@ -56,7 +57,7 @@ export function useTilt(stage: RefObject<HTMLElement>, rig: RefObject<HTMLElemen
       el.style.setProperty("--ry", `${ry.toFixed(3)}deg`);
     };
     const start = () => {
-      if (!frame && !document.hidden) {
+      if (!frame && !document.hidden && !isResting()) {
         last = 0;
         frame = window.requestAnimationFrame(step);
       }
@@ -68,12 +69,14 @@ export function useTilt(stage: RefObject<HTMLElement>, rig: RefObject<HTMLElemen
     const leave = () => {
       pointer = null;
     };
-    const visibility = () => (document.hidden ? stop() : start());
+    const visibility = () => (document.hidden || isResting() ? stop() : start());
     area.addEventListener("pointermove", move);
     area.addEventListener("pointerleave", leave);
     document.addEventListener("visibilitychange", visibility);
+    const unrest = onRest(visibility);
     start();
     return () => {
+      unrest();
       stop();
       area.removeEventListener("pointermove", move);
       area.removeEventListener("pointerleave", leave);

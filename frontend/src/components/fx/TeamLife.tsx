@@ -19,7 +19,7 @@ export function useEasedSpeed(ref: RefObject<HTMLElement>, target: number, rekey
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof el.getAnimations !== "function") return;
-    return onFrame((_now, dt) => {
+    const off = onFrame((_now, dt) => {
       current.current = easeTo(current.current, target, dt);
       if (applied.current < 0 || Math.abs(current.current - applied.current) > 0.003) {
         const rate = current.current;
@@ -28,8 +28,10 @@ export function useEasedSpeed(ref: RefObject<HTMLElement>, target: number, rekey
         });
         applied.current = rate;
       }
+      if (Math.abs(current.current - target) < 0.003) off(); // there: nothing left to ease
     });
-  }, [ref, target]);
+    return off;
+  }, [ref, target, rekey]);
 }
 
 /**
