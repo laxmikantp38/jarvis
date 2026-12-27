@@ -1,0 +1,8 @@
+# The company this team works for. This file is the only place its name is written; the menu, the
+# office sign, Settings and the assistant all read it. Save a change and reload the window: no
+# restart is needed. On the other computer it arrives with the next update.
+
+name = "Naxova"
+
+# The words under the name.
+tagline = "Virtual Office"

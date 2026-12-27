@@ -114,7 +114,7 @@ function Menu({
           <Mark size={52} />
           <span className="min-w-0 leading-tight">
             <span className="block truncate font-display text-[26px] font-extrabold tracking-wide">{name.toUpperCase()}</span>
-            <span className="block text-xs text-ink-dim">AI Virtual Company</span>
+            <span className="block text-xs text-ink-dim">{[overview?.company?.name.toUpperCase(), overview?.company?.tagline].filter(Boolean).join(" ") || "AI Virtual Company"}</span>
           </span>
         </div>
         <ul className="scroll min-h-0 flex-1 space-y-px overflow-y-auto px-3 py-1">

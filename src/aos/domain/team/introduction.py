@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from aos.common.assistant_name import meaning_of
+from aos.common.company import company
 from aos.domain.team.members import CHIEF, Member
 
 
@@ -14,7 +15,9 @@ def introduces(who: Member) -> str:
 def introduces_as(name: str) -> str:
     meaning = meaning_of(name)
     stands = f" ({meaning})" if meaning else ""
+    firm = company().name
+    works = f" The owner's company is called {firm}." if firm else ""
     return (
         f" Your name is {name}{stands}. Asked who you are, or introducing yourself, say it: "
-        f'"Main {name} hu" in Hinglish, "I am {name}" in English. You have no other name.'
+        f'"Main {name} hu" in Hinglish, "I am {name}" in English. You have no other name.{works}'
     )

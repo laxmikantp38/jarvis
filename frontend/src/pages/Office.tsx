@@ -65,6 +65,12 @@ export function Office() {
             <Card title="Office"><p className="py-3 text-sm text-ink-dim">Loading...</p></Card>
           ) : (
             <Picture members={members} name={overview.name} picked={picked?.key ?? ""} onPick={setSelected} room={room.which} nonce={room.n} meeting={meeting} signal={lastEvent} paused={Boolean(overview.paused)} owner={presence.data ? { state: presence.data.state, name: overview.owner || "Owner" } : null}>
+              {overview.company?.name && (
+                <p className="pointer-events-none absolute left-[15px] top-[7px] z-10 hidden leading-none lg:block" aria-label="Company">
+                  <b className="block font-display text-[21px] font-extrabold tracking-[0.14em] text-white [text-shadow:0_0_14px_rgba(0,191,255,0.8)]">{overview.company.name.toUpperCase()}</b>
+                  <span className="mt-1 block text-[10px] uppercase tracking-[0.2em] text-cyan">{overview.company.tagline}</span>
+                </p>
+              )}
               <OfficeCamera owner={overview.owner || "Owner"} now={overview.now} zone={overview.zone} />
             </Picture>
           )}

@@ -35,7 +35,8 @@ QUESTION = (
     '"details": [{"kind": "neckline" | "print" | "embroidery" | "sleeve" | "hem" | "buttons" '
     '| "texture" | "product", "box": [x0, y0, x1, y1]}], "text": [[x0, y0, x1, y1]]}. '
     "Coordinates are on a 0-1000 scale of the image width and height. person is the main "
-    "person's (or mannequin's) whole body; product is the whole garment or item when no one wears it. details "
+    "person's (or mannequin's) whole body; product is the whole garment or item when no "
+    "one wears it. details "
     "are up to 5 regions worth a close-up; on a catalogue collage include each inset close-up "
     "panel as its own detail. text lists areas with printed words or logos."
 )

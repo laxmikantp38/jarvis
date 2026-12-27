@@ -20,6 +20,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from aos.common import paths
+from aos.common.company import company
 from aos.platforms import part
 
 if TYPE_CHECKING:
@@ -32,6 +33,7 @@ BACKUPS_SHOWN = 10
 AUDIT_LIMIT = 100
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 ENV_HELP = "Set it in .env and restart."
+COMPANY_HELP = "Change it in company.toml and reload; no restart needed."
 CONFIG_HELP = "Edit config.toml and restart."
 
 
@@ -138,6 +140,7 @@ def summary_of(runtime: Runtime) -> dict[str, Any]:
     return {
         "general": [
             row("Assistant name", s.agent_name, "ASSISTANT_NAME", ENV_HELP),
+            row("Company name", company().name, "name", COMPANY_HELP),
             row("Owner name", getattr(s, "owner_name", ""), "AOS_OWNER_NAME", ENV_HELP),
             row("Timezone", s.timezone, "timezone"),
         ],

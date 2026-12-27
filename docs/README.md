@@ -9,7 +9,7 @@ was built and checked). The state described is the state on **2026-12-06**.
 ## Naming used in these docs
 
 - **The assistant** is the Chief of Staff of the virtual company (member key `chief`). Its display name is
-  configuration only: `assistant-names.toml` (one name per system) or `ASSISTANT_NAME` in the git-ignored `.env`. The name is never
+  configuration only (the company's name: `company.toml`): `assistant-names.toml` (one name per system) or `ASSISTANT_NAME` in the git-ignored `.env`. The name is never
   written in source, UI text or these docs. Where a doc shows a name in a command or a file name, it is
   written as `<name>`.
 - **Mona** is the owner's Personal Assistant, a separate team member (member key `assistant`). Do not confuse
