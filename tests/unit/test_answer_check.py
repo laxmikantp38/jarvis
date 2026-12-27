@@ -182,13 +182,13 @@ def test_ladder_ask_skips_the_writer_and_never_falls_back_to_global() -> None:
     )
     registry.set_ladder(
         VERIFY_LIST,
-        ["nvidia:nvidia/nemotron-3-ultra-550b-a55b", "nvidia:mistralai/mistral-large-4-1t-a52b"],
+        ["nvidia:nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia:sample/steady-70b"],
     )
-    done = ladder.ask([{"role": "user", "content": "hi"}], "", "Nemotron 3 Ultra")
-    assert done.answered_by == "Mistral Large 4"
-    registry.set_ladder(VERIFY_LIST, ["nvidia:nvidia/nemotron-3-ultra-550b-a55b"])
+    done = ladder.ask([{"role": "user", "content": "hi"}], "", "Nemotron 3.5 Lightning")
+    assert done.answered_by == "Steady 70B"
+    registry.set_ladder(VERIFY_LIST, ["nvidia:nvidia/nemotron-3.5-lightning-30b-a3b"])
     with pytest.raises(ModelUnavailable, match="no independent model"):
-        ladder.ask([{"role": "user", "content": "hi"}], "", "Nemotron 3 Ultra")
+        ladder.ask([{"role": "user", "content": "hi"}], "", "Nemotron 3.5 Lightning")
     registry.set_ladder(VERIFY_LIST, [])
     with pytest.raises(ModelUnavailable, match="no verify models"):
         ladder.ask([{"role": "user", "content": "hi"}])
@@ -356,6 +356,6 @@ def test_registry_seeds_the_verify_list_on_a_fresh_install() -> None:
     _, registry, _ = make()
     assert isinstance(registry, AiRegistry)
     assert registry.assignments()[VERIFY_LIST] == [
-        "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
-        "nvidia:mistralai/mistral-large-4-1t-a52b",
+        "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b",
+        "nvidia:sample/steady-70b",
     ]

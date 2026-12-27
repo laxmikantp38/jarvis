@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { HandsFree } from "./HandsFree";
 import { ScreenGlow, glowOf } from "./ScreenGlow";
@@ -38,56 +39,63 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("shows the service voice listening by default, with its status line, and never opens a browser mic", async () => {
-  render(<HandsFree />);
-  const button = screen.getByTestId("hands-free");
-  await waitFor(() => expect(button.getAttribute("data-status")).toBe("listening"));
-  expect(button.getAttribute("aria-pressed")).toBe("true");
-  expect(screen.getByTestId("voice-status").textContent).toBe("Listening for 'Chief Name'");
+const chip = () => screen.getByTestId("hands-free");
+const word = () => screen.getByTestId("voice-status").textContent;
+const show = () => render(<MemoryRouter><HandsFree /></MemoryRouter>);
+/** Open the chip's details and press the button in them. */
+async function press(name: string) {
+  fireEvent.click(chip());
+  await act(async () => fireEvent.click(screen.getByRole("button", { name })));
+}
+
+it("shows the service voice waiting for its name by default, and never opens a browser mic", async () => {
+  show();
+  await waitFor(() => expect(chip().getAttribute("data-status")).toBe("listening"));
+  expect(word()).toBe("Waiting");
+  expect(chip().getAttribute("aria-label")).toBe("Mic: waiting for its name, Chief Name");
   expect((window as unknown as Record<string, unknown>).webkitSpeechRecognition).toBeUndefined();
 });
 
-it("a click mutes through the service and turns the icon pink-red; another click unmutes", async () => {
-  render(<HandsFree />);
-  const button = screen.getByTestId("hands-free");
-  await waitFor(() => expect(button.getAttribute("data-status")).toBe("listening"));
-  await act(async () => fireEvent.click(button));
-  await waitFor(() => expect(button.getAttribute("data-status")).toBe("muted"));
+it("mutes through the service from the details, and unmutes again", async () => {
+  show();
+  await waitFor(() => expect(chip().getAttribute("data-status")).toBe("listening"));
+  await press("Mute the voice");
+  await waitFor(() => expect(chip().getAttribute("data-status")).toBe("muted"));
   expect(posts).toEqual([{ muted: true }]);
-  expect(button.style.color).toBe("rgb(255, 51, 102)");
-  expect(screen.getByTestId("voice-status").textContent).toBe("Muted");
-  await act(async () => fireEvent.click(button));
-  await waitFor(() => expect(button.getAttribute("data-status")).toBe("listening"));
+  expect(word()).toBe("Muted");
+  fireEvent.click(chip()); // close
+  await press("Unmute the voice");
+  await waitFor(() => expect(chip().getAttribute("data-status")).toBe("listening"));
   expect(posts).toEqual([{ muted: true }, { muted: false }]);
 });
 
-it("do not disturb shows amber with the resume line, and a click ends it instead of muting", async () => {
+it("says do not disturb, and ending it never mutes", async () => {
   served = { ...LISTENING, state: "dnd", text: "Do not disturb — say 'Chief Name, I'm back'" };
-  render(<HandsFree />);
-  const button = screen.getByTestId("hands-free");
-  await waitFor(() => expect(button.getAttribute("data-status")).toBe("dnd"));
-  expect(button.style.color).toBe("rgb(255, 149, 0)");
-  expect(button.getAttribute("aria-pressed")).toBe("false");
-  expect(screen.getByTestId("voice-status").textContent).toBe("Do not disturb — say 'Chief Name, I'm back'");
+  show();
+  await waitFor(() => expect(chip().getAttribute("data-status")).toBe("dnd"));
+  expect(word()).toBe("Resting");
   expect(glowOf({ ...UNKNOWN, state: "dnd", enabled: true }).colour).toBe("#ff9500");
-  await act(async () => fireEvent.click(button));
-  await waitFor(() => expect(button.getAttribute("data-status")).toBe("listening"));
+  await press("End do not disturb");
+  await waitFor(() => expect(chip().getAttribute("data-status")).toBe("listening"));
   expect(posts).toEqual([{ muted: false }]);
 });
 
-it("follows live voice.state events", async () => {
-  render(<HandsFree />);
-  await waitFor(() => expect(screen.getByTestId("hands-free").getAttribute("data-status")).toBe("listening"));
-  act(() => onVoiceEvent({ ...LISTENING, state: "speaking", member: "Zoya", text: "Zoya is speaking", level: 0.5 }));
-  expect(screen.getByTestId("hands-free").getAttribute("data-status")).toBe("speaking");
-  expect(screen.getByTestId("voice-status").textContent).toBe("Zoya is speaking");
+it("shows the talk's step from the phase, in words", async () => {
+  show();
+  await waitFor(() => expect(chip().getAttribute("data-status")).toBe("listening"));
+  const steps = [["speaking", "responding", "Speaking"], ["thinking", "executing", "Working"], ["thinking", "processing", "Thinking"], ["listening", "follow_up", "Listening"], ["wake", "activated", "Awake"], ["listening", "idle", "Waiting"]];
+  for (const [state, phase, said] of steps) {
+    act(() => onVoiceEvent({ ...LISTENING, state, phase }));
+    expect(word()).toBe(said);
+  }
 });
 
-it("says why when there is no microphone", async () => {
+it("says no sound, or off, when there is nothing to hear", async () => {
   served = { ...LISTENING, state: "error", mic_ok: false, text: "no microphone found" };
-  render(<HandsFree />);
-  await waitFor(() => expect(screen.getByTestId("voice-status").textContent).toBe("no microphone found"));
-  expect(screen.getByTestId("hands-free").getAttribute("aria-pressed")).toBe("false");
+  show();
+  await waitFor(() => expect(word()).toBe("No sound"));
+  act(() => onVoiceEvent({ ...LISTENING, enabled: false, state: "off" }));
+  expect(word()).toBe("Off");
 });
 
 const voice = (patch: Partial<VoiceLive>): VoiceLive => ({ ...UNKNOWN, enabled: true, ...patch });

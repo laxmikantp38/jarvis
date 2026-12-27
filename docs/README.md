@@ -28,11 +28,15 @@ was built and checked). The state described is the state on **2026-12-06**.
 | [providers.md](providers.md) | Adding providers and models, keys, model test, model lists and fallbacks, shared task lists, budgets, current providers |
 | [employees.md](employees.md) | Each team member, their tools and workspaces, model lists and `/model`, delegation, approvals and QA |
 | [permissions.md](permissions.md) | Levels L0–L3, approvals and the exact-post fingerprint, per-call levels, workspace isolation, ON/OFF, escalation |
+| [browser.md](browser.md) | Browser control, music and video, the file finder, and what is refused |
 | [workspaces.md](workspaces.md) | `ghumr`, `bazaar`, `railzy`, `etu`, `personal`: what each holds and the isolation rules |
 | [setup/](setup/README.md) | **Start here:** setting it up on macOS, Windows or Linux, and where OS-specific code goes |
+| [several-computers.md](several-computers.md) | Running it on more than one computer: the main computer, standby, taking over; pairing them and asking one for something on another; each keeps its own database |
+| [people-and-voices.md](people-and-voices.md) | Recognising people who enrolled themselves: consent, storage, deletion, limits, model licences |
 | [deployment.md](deployment.md) | Windows startup, `run.py` commands, restart procedure, ports, dependencies |
 | [backup-and-recovery.md](backup-and-recovery.md) | Daily backups, manual backup before migrations, restoring safely, the restore drill |
 | [testing.md](testing.md) | pytest, ruff, mypy, frontend tsc and vitest, the eval harness and recorded results |
+| [troubleshooting.md](troubleshooting.md) | What to do when the voice, team, computer commands or several computers do not work |
 | [known-issues.md](known-issues.md) | Open items, deferred work, and what is blocked on the owner |
 
 ## Older documents in this folder

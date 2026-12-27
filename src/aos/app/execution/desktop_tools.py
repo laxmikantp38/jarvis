@@ -24,6 +24,7 @@ from aos.app.execution.desktop_match import (
     summarised,
     verified,
 )
+from aos.app.execution.launch_guard import runs_commands, takes_commands
 from aos.ports.desktop import (
     ACTIONS,
     ControlNotFound,
@@ -94,6 +95,20 @@ class _DesktopTool:
             return _fail("that is my own window; I never act on it", "own_window")
         return _fail(f"{app} is not running (no window of it is open)", "not_running")
 
+    def off_limits(self, app: str, window: Window) -> ToolResult | None:
+        """The window found is judged too, not only the name asked for: that name is what an
+        approval was decided on, and a title or a loose match can lead somewhere else."""
+        if window.elevated:
+            return _fail(f"{app} runs as administrator; he does that himself", "elevated")
+        process = stem(window.process)
+        if takes_commands(process) and not takes_commands(app):
+            return _fail(
+                f"that window belongs to {process}, which can run commands; ask again with "
+                f"app={process} so he can approve it",
+                "needs_approval",
+            )
+        return None
+
     def now(self, window: Window) -> Window | None:
         return next((w for w in self.desktop.windows() if w.handle == window.handle), None)
 
@@ -156,6 +171,12 @@ class OpenTool(_DesktopTool):
                 },
             )
         chosen = found[0]
+        if not runs_commands(app) and (runs_commands(chosen.name) or runs_commands(chosen.target)):
+            return _fail(
+                f"{chosen.name} can run commands; ask again with its full name so he can "
+                "approve it",
+                "needs_approval",
+            )
         before = {w.handle for w in self.desktop.windows()}
         pids = self.desktop.processes()
         self.desktop.launch(chosen)
@@ -279,6 +300,8 @@ class TypeTool(_DesktopTool):
         if isinstance(mine, ToolResult):
             return mine
         window = mine[0]
+        if (refused := self.off_limits(app, window)) is not None:
+            return refused
         self.desktop.act(window, "focus")
         if not self.poll(lambda: bool((now := self.now(window)) and now.focused), ACT_WAIT_S):
             return _fail(f"could not bring {app} to the front, so nothing was typed", "focus")
@@ -323,6 +346,8 @@ class ClickTool(_DesktopTool):
         if isinstance(mine, ToolResult):
             return mine
         window = mine[0]
+        if (refused := self.off_limits(app, window)) is not None:
+            return refused
         before = self._look(window)
         try:
             clicked = self.desktop.click(window, control)

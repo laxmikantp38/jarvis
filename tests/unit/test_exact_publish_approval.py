@@ -12,7 +12,11 @@ from typing import Any
 from aos.app.execution.catalogue import build_registry
 from aos.app.execution.executor import DIFFERENT_INPUTS, Executor
 from aos.app.marketing.destinations import as_owner
-from aos.app.marketing.post_snapshot import PostSnapshots, open_publish_approvals
+from aos.app.marketing.post_snapshot import (
+    PostSnapshots,
+    approved_followups,
+    open_publish_approvals,
+)
 from aos.app.marketing.tools import studio_tools
 from aos.domain.execution.action import Action, Result
 from aos.domain.execution.approval import Channel, Outcome
@@ -103,6 +107,23 @@ def test_a_caption_changed_after_approval_is_refused_and_logged(tmp_path: Path) 
     logged = refusals(events)
     assert logged and logged[0]["approval_id"] == approval_id
     assert "caption" in logged[0]["changed"]
+
+
+def test_a_first_comment_changed_after_approval_is_refused(tmp_path: Path) -> None:
+    executor, studio, dry, _, _ = setup(tmp_path)
+    inputs = {"asset_id": "reel", "platforms": "instagram"}
+    asset = replace(studio.assets.get("reel"), followups={"instagram": "Love it"})
+    studio.assets.save(asset)
+    approval_id = approved(executor, inputs)
+    request = executor.approvals.get(approval_id)
+    assert request is not None and "first comment on instagram: Love it" in request.consequences
+    assert approved_followups(request, asset) == {"instagram": "Love it"}
+    changed = replace(asset, followups={"instagram": "Something else"})
+    studio.assets.save(changed)
+    assert approved_followups(request, changed) == {}
+    done = publish(executor, inputs, approval_id)
+    assert done.result is Result.REFUSED and "the first comment" in done.error
+    assert dry[("ghumr", "instagram")].sent == []
 
 
 def test_a_replaced_video_file_is_refused(tmp_path: Path) -> None:

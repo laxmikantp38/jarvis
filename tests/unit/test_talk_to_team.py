@@ -19,7 +19,6 @@ from tests.unit.test_persistent_conversation import (
     conversation_for,
     engine,  # noqa: F401 - the fixture
     intake_for,
-    restore_agents,  # noqa: F401 - the autouse fixture
     say,
     team_for,
     web,  # noqa: F401 - the fixture

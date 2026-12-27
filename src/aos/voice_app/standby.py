@@ -71,7 +71,7 @@ def _has_phrase(words: list[str]) -> bool:
     return False
 
 
-def _has_name(text: str, name: str, extra: tuple[str, ...]) -> bool:
+def has_name(text: str, name: str, extra: tuple[str, ...]) -> bool:
     """The wake name anywhere in the utterance, with the wake gate's own sound-alikes."""
     parts = [t.word for t in tokens(name)]
     target = "".join(parts)
@@ -90,7 +90,7 @@ def _has_name(text: str, name: str, extra: tuple[str, ...]) -> bool:
 
 def resumes(heard: str, name: str, extra: tuple[str, ...] = ()) -> bool:
     """True when one utterance has both the wake name and a resume phrase."""
-    return _has_name(heard, name, extra) and _has_phrase(_words(heard))
+    return has_name(heard, name, extra) and _has_phrase(_words(heard))
 
 
 def minutes_of(value: Any) -> float | None:

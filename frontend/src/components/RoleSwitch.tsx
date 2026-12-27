@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { change } from "../lib/api";
 import { useResource } from "../lib/resource";
+import { Chip, ITEM, type Tone } from "./status/Chip";
 
 export interface RoleBody {
   role: "active" | "standby" | "checking";
@@ -8,11 +9,12 @@ export interface RoleBody {
   computer: string;
 }
 
-const LOOK: Record<RoleBody["role"], { label: string; style: string }> = {
-  active: { label: "Main computer", style: "border-ok/60 bg-ok/10 text-ok" },
-  standby: { label: "Standby", style: "border-white/25 bg-white/5 text-ink-dim" },
-  checking: { label: "Checking", style: "border-warn/60 bg-warn/10 text-warn" },
+const LOOK: Record<RoleBody["role"], { value: string; label: string; tone: Tone }> = {
+  active: { value: "Main", label: "Main computer", tone: "ok" },
+  standby: { value: "Standby", label: "Standby", tone: "dim" },
+  checking: { value: "Checking", label: "Checking", tone: "warn" },
 };
+const ICON = "M4 4h16v12H4zM2 20h20";
 
 export const TAKE_OVER_CONFIRM =
   "Make this the main computer? The other one stands by, and this one reads Telegram, runs the schedule and publishes. " +
@@ -40,23 +42,18 @@ export function RoleSwitch() {
   };
 
   return (
-    <div className="relative flex items-center gap-2">
-      <span data-testid="role" data-role={current.role} title={said || current.computer} className={`whitespace-nowrap rounded-xl border px-3 py-2 text-sm font-semibold ${look.style}`}>
-        {look.label}
-      </span>
-      {current.role === "standby" && (
-        <button type="button" disabled={busy} onClick={() => void takeOver()} className="rounded-xl border border-cyan/40 bg-[#0b1a2e] px-3 py-2 text-sm font-medium hover:border-cyan disabled:cursor-not-allowed disabled:opacity-40">
-          Make this the main computer
-        </button>
+    <Chip caption="Computer" value={look.value} detail={look.label.toLowerCase()} icon={ICON} tone={look.tone} testid="role" data={{ "data-role": current.role }} said={said} onDismiss={() => setSaid("")}>
+      {(close) => (
+        <>
+          <p className="font-semibold">{look.label}</p>
+          {current.computer && <p className="break-all text-xs text-ink-dim">{current.computer}</p>}
+          {current.role === "standby" && (
+            <button type="button" disabled={busy} onClick={() => { close(); void takeOver(); }} className={`${ITEM} mt-2 border border-cyan/40 font-medium`}>
+              Make this the main computer
+            </button>
+          )}
+        </>
       )}
-      {said && (
-        <div role="status" className="absolute right-0 top-full z-30 mt-2 flex w-80 items-start gap-2 rounded-xl border border-cyan/30 bg-[#0b1a2e] p-3 text-xs text-ink shadow-[0_0_18px_rgba(0,191,255,0.25)]">
-          <span className="min-w-0 flex-1">{said}</span>
-          <button type="button" aria-label="Dismiss" className="text-ink-dim hover:text-ink" onClick={() => setSaid("")}>
-            ×
-          </button>
-        </div>
-      )}
-    </div>
+    </Chip>
   );
 }

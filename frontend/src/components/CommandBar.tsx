@@ -15,6 +15,7 @@ import { useLive } from "../lib/live";
 import { ChatLines, ConversationTools } from "./Conversation";
 import { ChatOrb, PanelHeader, Typing } from "./ChatChrome";
 import { ModelPicker } from "./ModelPicker";
+import { TalkButton } from "./TalkButton";
 import "../polish.css";
 import type { TalkLine } from "../lib/types";
 import type { Playback, Recognition, VoiceCommand } from "../lib/voice";
@@ -97,6 +98,9 @@ const PANEL_CLASS: Record<PanelSize, string> = {
   min: "w-[min(440px,calc(100vw-1.5rem))]",
   max: "max-h-[85vh] h-[85vh] w-[min(70vw,calc(100vw-1.5rem))]",
 };
+
+/** In the app window the page never opens a microphone: the service's own voice listens. */
+const inAppWindow = () => typeof window !== "undefined" && "pywebview" in window;
 
 const canRecord = () =>
   typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== "undefined";
@@ -551,21 +555,25 @@ export function CommandBar() {
           </p>
         )}
         <div className="pointer-events-auto mx-auto flex max-w-[980px] -translate-x-[15px] items-center gap-3">
-          <button
-            type="button"
-            onClick={listen}
-            disabled={(!Speech && !canRecord()) || transcribing}
-            title={transcribing ? "Reading your recording..." : Speech || canRecord() ? "Push to talk" : "Voice input is not supported in this browser"}
-            aria-label="Push to talk"
-            className={`relative grid h-[58px] w-[58px] shrink-0 place-items-center rounded-full border-2 text-cyan ${listening ? "animate-pulse border-bad bg-bad/20 text-bad shadow-[0_0_22px_rgba(255,77,94,0.6)]" : "border-cyan/70 bg-[#0b1a2e] shadow-[0_0_22px_rgba(0,191,255,0.45)]"} disabled:cursor-not-allowed disabled:opacity-40`}
-          >
-            <span className="mic-ring" data-live={listening || phase !== "idle" ? "1" : "0"} aria-hidden />
-            <span className="mic-ring second" data-live={listening || phase !== "idle" ? "1" : "0"} aria-hidden />
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor" fillOpacity=".35" />
-              <path d="M5 11a7 7 0 0014 0M12 18v3" />
-            </svg>
-          </button>
+          {inAppWindow() ? (
+            <TalkButton member={member === TEAM ? "" : member} onError={setError} />
+          ) : (
+            <button
+              type="button"
+              onClick={listen}
+              disabled={(!Speech && !canRecord()) || transcribing}
+              title={transcribing ? "Reading your recording..." : Speech || canRecord() ? "Push to talk" : "Voice input is not supported in this browser"}
+              aria-label="Push to talk"
+              className={`relative grid h-[58px] w-[58px] shrink-0 place-items-center rounded-full border-2 text-cyan ${listening ? "animate-pulse border-bad bg-bad/20 text-bad shadow-[0_0_22px_rgba(255,77,94,0.6)]" : "border-cyan/70 bg-[#0b1a2e] shadow-[0_0_22px_rgba(0,191,255,0.45)]"} disabled:cursor-not-allowed disabled:opacity-40`}
+            >
+              <span className="mic-ring" data-live={listening || phase !== "idle" ? "1" : "0"} aria-hidden />
+              <span className="mic-ring second" data-live={listening || phase !== "idle" ? "1" : "0"} aria-hidden />
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor" fillOpacity=".35" />
+                <path d="M5 11a7 7 0 0014 0M12 18v3" />
+              </svg>
+            </button>
+          )}
           <div className="flex min-w-0 flex-1 items-center gap-3 rounded-full border border-cyan/50 bg-[#0b1a2e]/90 py-1.5 pl-6 pr-1.5 shadow-[0_0_24px_rgba(0,191,255,0.25),inset_0_0_18px_rgba(0,191,255,0.08)] focus-within:border-cyan">
             <input
               value={text}

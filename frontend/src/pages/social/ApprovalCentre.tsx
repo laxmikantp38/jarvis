@@ -64,6 +64,7 @@ function Pending({ item, zone, done }: { item: PendingPost; zone: string; done: 
         <div className="grid gap-3 md:grid-cols-2">
           <Field label="Instagram caption">{"ig_caption" in p ? p.ig_caption || "(none)" : "(none)"}</Field>
           <Field label="Facebook caption">{"fb_caption" in p ? p.fb_caption || "(none)" : "(none)"}</Field>
+          {"also_public" in p && p.also_public?.map((w) => <Field key={w.label} label={w.label}>{w.text}</Field>)}
         </div>
         <div className="grid gap-3 md:grid-cols-3">
           {"campaign" in p && p.campaign && <Field label="Campaign">{p.campaign}</Field>}

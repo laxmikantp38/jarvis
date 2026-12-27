@@ -66,6 +66,15 @@ def whisper_language(setting: str) -> str:
     return "hi" if setting.lower().startswith("hi") else "en"
 
 
+class NoTranscriber:
+    """No Groq key: the local wake word and the talk work; nothing can be transcribed here."""
+
+    missing = True
+
+    def transcribe(self, pcm: bytes) -> str:
+        raise TranscribeError("no Groq key is set")
+
+
 class GroqTranscriber:
     def __init__(
         self, key: str, prompt: str = "", endpoint: str = ENDPOINT, language: str = ""

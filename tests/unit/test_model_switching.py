@@ -15,14 +15,15 @@ from aos.domain.ai.registry import ModelEntry
 from aos.domain.team.members import roster
 from aos.ports.channel import InboundMessage
 from aos.ports.model import Completion, ModelUnavailable
+from tests.unit.sample_models import add_sample_models
 from tests.unit.test_intake import NOW
 from tests.unit.test_intake import build as build_intake
 from tests.unit.test_model_ladder import Keys, Repo
 
 KIMI = "nvidia:moonshotai/kimi-k3.1-pro"
 LAGUNA = "nvidia:poolside/laguna-xs-2.1"
-ULTRA = "nvidia:nvidia/nemotron-3-ultra-550b-a55b"
-MISTRAL = "nvidia:mistralai/mistral-large-4-1t-a52b"
+LIGHTNING = "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b"
+STEADY = "nvidia:sample/steady-70b"
 START = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
 MEMBERS = tuple(m.key for m in roster("Boss"))
 
@@ -41,6 +42,7 @@ class World:
             now=lambda: self.at,
         )
         self.registry.seed()
+        add_sample_models(self.registry)
         self.ladder = ModelLadder(
             "engineer",
             self.registry,
@@ -71,22 +73,22 @@ class _Adapter:
 def test_set_override_puts_the_model_first_and_the_list_follows() -> None:
     w = World()
     assert w.say().text == "moonshotai/kimi-k3.1-pro"
-    held, model = w.registry.set_override("engineer", "mistral", 120)
-    assert model.ref == MISTRAL
+    held, model = w.registry.set_override("engineer", "steady", 120)
+    assert model.ref == STEADY
     assert held.expires_at == START + timedelta(hours=2)
-    assert w.say().text == "mistralai/mistral-large-4-1t-a52b"
+    assert w.say().text == "sample/steady-70b"
     refs = [r.model.ref for r in w.registry.ladder("engineer")]
-    assert refs == [MISTRAL, KIMI, LAGUNA, ULTRA]
+    assert refs == [STEADY, KIMI, LAGUNA, LIGHTNING]
     assert w.registry.assignments()["engineer"] == [
         KIMI,
         LAGUNA,
-        ULTRA,
+        LIGHTNING,
     ]  # the saved list is untouched
 
 
 def test_expired_override_is_ignored_and_deleted() -> None:
     w = World()
-    w.registry.set_override("engineer", "mistral", 120)
+    w.registry.set_override("engineer", "steady", 120)
     w.at = START + timedelta(hours=2, seconds=1)
     assert w.say().text == "moonshotai/kimi-k3.1-pro"
     assert w.repo.overrides() == []
@@ -102,7 +104,7 @@ def test_default_is_four_hours_and_more_than_a_day_is_refused() -> None:
 
 def test_clear_one_and_clear_all() -> None:
     w = World()
-    w.registry.set_override("engineer", "mistral")
+    w.registry.set_override("engineer", "steady")
     w.registry.set_override("qa", "kimi")
     assert w.registry.clear_override("engineer") == 1
     assert [o.member for o in w.registry.overrides()] == ["qa"]
@@ -114,7 +116,7 @@ def test_ambiguous_and_unknown_models_set_nothing() -> None:
     w = World()
     with pytest.raises(AiError) as caught:
         w.registry.set_override("engineer", "nemotron")
-    assert "Nemotron 3 Ultra" in str(caught.value)
+    assert "Nemotron 3.5 Lightning" in str(caught.value)
     assert "Nemotron 3.5 VL" in str(caught.value)
     with pytest.raises(AiError, match="no model matches"):
         w.registry.set_override("engineer", "gpt")
@@ -123,15 +125,15 @@ def test_ambiguous_and_unknown_models_set_nothing() -> None:
 
 def test_disabled_model_and_provider_are_refused_with_the_reason() -> None:
     w = World()
-    w.registry.set_model_enabled(MISTRAL, enabled=False)
-    with pytest.raises(AiError, match="Mistral Large 4 is disabled"):
-        w.registry.set_override("engineer", "mistral")
-    w.registry.set_model_enabled(MISTRAL, enabled=True)
+    w.registry.set_model_enabled(STEADY, enabled=False)
+    with pytest.raises(AiError, match="Steady 70B is disabled"):
+        w.registry.set_override("engineer", "steady")
+    w.registry.set_model_enabled(STEADY, enabled=True)
     w.registry.update_provider(
         "nvidia", "NVIDIA", "https://integrate.api.nvidia.com/v1", enabled=False
     )
-    with pytest.raises(AiError, match="provider of Mistral Large 4 is disabled"):
-        w.registry.set_override("engineer", "mistral")
+    with pytest.raises(AiError, match="provider of Steady 70B is disabled"):
+        w.registry.set_override("engineer", "steady")
 
 
 def test_a_model_without_chat_is_refused() -> None:
@@ -142,16 +144,16 @@ def test_a_model_without_chat_is_refused() -> None:
 
 
 def test_failing_override_falls_back_to_the_list_and_says_so() -> None:
-    w = World(broken={"mistralai/mistral-large-4-1t-a52b"})
-    w.registry.set_override("engineer", "mistral")
+    w = World(broken={"sample/steady-70b"})
+    w.registry.set_override("engineer", "steady")
     done = w.say()
     assert done.text == "moonshotai/kimi-k3.1-pro"
-    assert "Mistral Large 4 failed" in done.fell_back_from
+    assert "Steady 70B failed" in done.fell_back_from
 
 
 def test_override_survives_a_restart() -> None:
     w = World()
-    w.registry.set_override("engineer", "mistral")
+    w.registry.set_override("engineer", "steady")
     again = AiRegistry(
         w.repo,  # type: ignore[arg-type]
         Keys({"nvidia_api_key": "k"}),
@@ -159,7 +161,7 @@ def test_override_survives_a_restart() -> None:
         MEMBERS,
         now=lambda: w.at,
     )
-    assert [o.model_ref for o in again.overrides()] == [MISTRAL]
+    assert [o.model_ref for o in again.overrides()] == [STEADY]
 
 
 def test_changed_list_is_written_to_history_and_restore_brings_it_back() -> None:
@@ -179,9 +181,9 @@ def test_restore_skips_models_that_are_gone_and_names_them() -> None:
     w = World()
     w.registry.set_ladder("qa", [KIMI])
     entry = next(h for h in w.registry.history("qa") if h.source == "control center")
-    w.repo.delete_model(ULTRA)
+    w.repo.delete_model(LIGHTNING)
     kept, skipped = w.registry.restore(entry.id)
-    assert skipped == [ULTRA]
+    assert skipped == [LIGHTNING]
     assert kept == [KIMI]
     with pytest.raises(AiError, match="no saved version"):
         w.registry.restore(9999)
@@ -190,14 +192,14 @@ def test_restore_skips_models_that_are_gone_and_names_them() -> None:
 def test_history_keeps_the_newest_fifty() -> None:
     w = World()
     for i in range(60):
-        w.registry.set_ladder("qa", [KIMI] if i % 2 else [ULTRA])
+        w.registry.set_ladder("qa", [KIMI] if i % 2 else [LIGHTNING])
     assert len(w.registry.history("qa")) == 50
 
 
 def test_shared_lists_have_history_too() -> None:
     w = World()
     w.registry.set_ladder("default", [KIMI])
-    w.registry.set_ladder("default", [ULTRA])
+    w.registry.set_ladder("default", [LIGHTNING])
     assert list(w.registry.history("default")[0].refs) == [KIMI]
 
 
@@ -211,16 +213,16 @@ class TestCommand:
         shown = cmd.run("")
         assert "Kimi K3.1 Pro" in shown
         assert "override" not in shown
-        cmd.run("cto mistral for 2h")
-        assert "override: Mistral Large 4 until 14:00" in cmd.run("")
+        cmd.run("cto steady for 2h")
+        assert "override: Steady 70B until 14:00" in cmd.run("")
 
     def test_set_replies_with_the_expiry_and_clear_forms_work(self) -> None:
         w = World()
         cmd = self.command(w)
-        said = cmd.run("cto mistral for 2h")
-        assert "Mistral Large 4" in said
+        said = cmd.run("cto steady for 2h")
+        assert "Steady 70B" in said
         assert "14:00" in said
-        assert w.say().text.startswith("mistralai")
+        assert w.say().text.startswith("sample/steady")
         assert "back on the saved list" in cmd.run("cto auto")
         assert "Nothing was switched" in cmd.run("auto")
         cmd.run("qa kimi for 30m")
@@ -245,7 +247,7 @@ class TestCommand:
         assert "nobody is called 'bob'" in cmd.run("bob kimi")
         said = cmd.run("cto nemotron")
         assert "more than one model" in said
-        assert "Nemotron 3 Ultra" in said
+        assert "Nemotron 3.5 Lightning" in said
         assert w.registry.overrides() == []
 
     def test_router_answers_slash_model_and_the_menu_lists_it(self) -> None:
@@ -257,10 +259,10 @@ class TestCommand:
         intake = replace(intake, models=self.command(w))
         replies: list[str] = []
         intake.handle(
-            InboundMessage("telegram", "1", "42", "/model cto mistral for 2h", received_at=NOW),
+            InboundMessage("telegram", "1", "42", "/model cto steady for 2h", received_at=NOW),
             replies.append,
         )
-        assert "Mistral Large 4 first until 14:00" in replies[-1]
+        assert "Steady 70B first until 14:00" in replies[-1]
 
 
 class TestApi:
@@ -285,10 +287,10 @@ class TestApi:
     def test_overrides_are_listed_in_the_registry_and_cleared(self) -> None:
         w = World()
         web, own = self.client(w)
-        w.registry.set_override("engineer", "mistral", 60)
+        w.registry.set_override("engineer", "steady", 60)
         body = web.get("/api/ai").json()  # type: ignore[attr-defined]
         engineer = next(e for e in body["employees"] if e["key"] == "engineer")
-        assert engineer["override"]["model"] == MISTRAL
+        assert engineer["override"]["model"] == STEADY
         assert engineer["override"]["expires_at"].startswith("2026-12-05T13:00")
         listed = web.get("/api/ai/overrides").json()["overrides"]  # type: ignore[attr-defined]
         assert [o["member"] for o in listed] == ["engineer"]

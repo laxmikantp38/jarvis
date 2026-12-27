@@ -9,11 +9,51 @@ from typing import TYPE_CHECKING, Any
 
 from fastapi import HTTPException
 from fastapi import Request as HttpRequest
+from fastapi.responses import JSONResponse
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 if TYPE_CHECKING:
     from aos.entrypoints.service.wiring import Runtime
 
 LOOPBACK = ("127.0.0.1", "localhost", "[::1]")
+
+
+def own_hosts(port: int) -> set[str]:
+    return {f"{name}:{port}" for name in LOOPBACK}
+
+
+class OwnWindowOnly:
+    """Around the whole interface: asked for by a loopback name on our port, and never framed.
+
+    A page elsewhere can point its own name at 127.0.0.1 and then read answers as its own; the
+    Host header still carries that name. Plain ASGI, so the event stream is not held back.
+    """
+
+    def __init__(self, app: ASGIApp, port: int) -> None:
+        self._app = app
+        self._hosts = own_hosts(port)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket"):
+            await self._app(scope, receive, send)
+            return
+
+        async def unframed(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["X-Frame-Options"] = "DENY"
+                headers.append("Content-Security-Policy", "frame-ancestors 'none'")
+            await send(message)
+
+        asked = [v.decode("latin-1").lower() for k, v in scope["headers"] if k == b"host"]
+        if len(asked) == 1 and asked[0] in self._hosts:
+            await self._app(scope, receive, unframed)
+        elif scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+        else:
+            refusal = JSONResponse({"detail": "Only this computer's own window may ask."}, 403)
+            await refusal(scope, receive, unframed)
 
 
 def same_origin(origin: str | None, referer: str | None, host: str | None, port: int) -> bool:
@@ -25,7 +65,7 @@ def same_origin(origin: str | None, referer: str | None, host: str | None, port:
     source = origin if origin else referer
     if not source or not host:
         return False
-    allowed = {f"{name}:{port}" for name in LOOPBACK}
+    allowed = own_hosts(port)
     return host.lower() in allowed and urllib.parse.urlparse(source).netloc.lower() in allowed
 
 
@@ -49,7 +89,7 @@ def local_host(runtime: Runtime) -> Callable[[HttpRequest], None]:
 
     def check(http: HttpRequest) -> None:
         host = (http.headers.get("host") or "").lower()
-        if host not in {f"{name}:{runtime.settings.server.port}" for name in LOOPBACK}:
+        if host not in own_hosts(runtime.settings.server.port):
             raise HTTPException(403, "Only this interface may read the conversation.")
 
     return check

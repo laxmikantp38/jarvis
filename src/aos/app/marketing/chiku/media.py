@@ -1,8 +1,8 @@
 """The exact file the owner will approve: the muted reel as sent, or with a local track mixed in.
 
 `reel-muted.mp4` is never touched; the mix is written next to it as `reel-final.mp4`. The plan
-(the pick, why, the settings, the digests) is written into job.json BEFORE the mix starts, so a
-crash mid-mix resumes with the same track, and a restart with the final file present reuses it
+(the pick, why, the settings, the digests) is written into the job's state BEFORE the mix starts, so
+a crash mid-mix resumes with the same track, and a restart with the final file present reuses it
 without mixing again. The finished file must not be silent.
 """
 
@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from aos.app.marketing.chiku.files import save_state, sha256, state_of
+from aos.app.marketing.chiku.files import Job, save_state, sha256, state_of
 from aos.app.marketing.chiku.jobspec import MAX_REEL_BYTES, BlockedError, Music, Spec
 from aos.app.marketing.chiku.tracks import (
     inside,
@@ -38,7 +38,7 @@ class ReelMaker:
     volume: Volume | None = None
 
     def final_for(  # noqa: PLR0913 - one reel's facts
-        self, folder: Path, job: dict[str, Any], spec: Spec, *,
+        self, folder: Path, job: Job, spec: Spec, *,
         version: int = 1, exclude: frozenset[str] = frozenset(), fresh: bool = False,
     ) -> Path:
         """The reel to approve. `fresh` ignores any earlier mix and makes a new one (reshuffle)."""

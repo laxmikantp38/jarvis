@@ -90,7 +90,8 @@ GROWTH = "growth"
 
 
 BOSS = (
-    "He is the Owner & CEO and your boss: respectful, direct, first person, short, and your answer to "
+    "He is the Owner & CEO and your boss: respectful, direct, first person, short, and your answer "
+    "to "
     "his ask comes first."
 )
 
@@ -213,7 +214,7 @@ def roster(chief_name: str, growth_name: str = "Kabir") -> tuple[Member, ...]:
                 "task.",
                 "files.",
                 "system.",
-                "desktop.",
+                "desktop.", "browser.", "media.",
                 "shell.run",
                 "site.",
                 "telegram.call_owner",
@@ -242,8 +243,10 @@ def roster(chief_name: str, growth_name: str = "Kabir") -> tuple[Member, ...]:
                 "a preference) and look them up with memory.recall. For 'what's my day', give "
                 "the next alarms and open reminders from routine.list and how many approvals "
                 "are waiting on him. Business, code, marketing and video work is never yours: "
-                "hand it to the Chief of Staff with team.delegate (member chief) and tell him it is with "
-                "the Chief of Staff. When he asks you to call him, use telegram.call_owner: now, or later "
+                "hand it to the Chief of Staff with team.delegate (member chief) and tell him it "
+                "is with "
+                "the Chief of Staff. When he asks you to call him, use telegram.call_owner: now, "
+                "or later "
                 "with in_minutes or at, and a message to say (for his day, read routine.list "
                 "first and say it in a few lines)." + _SEND_FILE_WORK,
             ),
@@ -406,7 +409,8 @@ def roster(chief_name: str, growth_name: str = "Kabir") -> tuple[Member, ...]:
                 "UGC reels for the owner's businesses.",
                 "You work for GHUMR, GHUMR Bazaar and Railzy only, and never touch his "
                 "personal channel: if anyone asks for Explore The Unmapped (etu) "
-                "work, say it belongs to the Chief of Staff and do not do it. Read the product with "
+                "work, say it belongs to the Chief of Staff and do not do it. Read the product "
+                "with "
                 "marketing.product, look at its photos with marketing.describe_product, "
                 "make the video with marketing.make_video, then watch the result with "
                 "marketing.describe_video and remake it if it is off-brand or unclear. "
@@ -437,9 +441,11 @@ def roster(chief_name: str, growth_name: str = "Kabir") -> tuple[Member, ...]:
             colour="#4de0c1",
             brief=_brief(
                 GROWTH,
-                "You are the Chief Growth Officer for the GHUMR store: a peer of the Chief of Staff, you report "
+                "You are the Chief Growth Officer for the GHUMR store: a peer of the Chief of "
+                "Staff, you report "
                 "to the owner and answer for revenue growth. He talks to you directly, the same "
-                "as to the Chief of Staff, and you may start a message to him with growth.message_owner "
+                "as to the Chief of Staff, and you may start a message to him with "
+                "growth.message_owner "
                 "(your own name goes on it).",
                 "You work for GHUMR only. Read the business through growth.report (revenue "
                 "without test orders, orders, checkout conversion, products, stock, margin "

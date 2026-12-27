@@ -41,6 +41,10 @@ class ModelTimeout(ModelUnavailable):
     """The model did not answer within the time it was given."""
 
 
+class ModelRetired(ModelUnavailable):
+    """The provider answered 404 or 410 for this model."""
+
+
 class ModelProvider(Protocol):
     @property
     def name(self) -> str: ...

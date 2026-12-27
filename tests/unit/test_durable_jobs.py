@@ -125,16 +125,9 @@ def build(  # noqa: PLR0913 - a test builder with optional knobs
         zone=zone,
     )
     # Patched on the class: recovery at construction already needs the fake agents.
-    # The `restore_agents` fixture puts the real method back after each test.
+    # The `restore_agents` fixture (conftest.py) puts the real method back after each test.
     Team._fresh_agent = lambda self, who, **_: desk.agent()  # type: ignore[method-assign,assignment,return-value]
     return Team(members=roster("Assistant"), wiring=wiring)
-
-
-@pytest.fixture(autouse=True)
-def restore_agents() -> Iterator[None]:
-    original = Team._fresh_agent
-    yield
-    Team._fresh_agent = original  # type: ignore[method-assign]
 
 
 @pytest.fixture

@@ -60,7 +60,7 @@ function Row({ m, reg, providers, done }: { m: AiModel; reg: AiRegistry; provide
       <td className="px-2 py-2">{price(m.price_in)}</td>
       <td className="px-2 py-2">{price(m.price_out)}</td>
       <td className="px-2 py-2"><TimeoutForm key={String(m.timeout_s)} m={m} reg={reg} done={done} /></td>
-      <td className="px-2 py-2"><Badge tone={m.enabled ? "ok" : "dim"}>{m.enabled ? "on" : "off"}</Badge></td>
+      <td className="px-2 py-2"><Badge tone={m.enabled ? "ok" : "dim"}>{m.enabled ? "on" : "off"}</Badge>{m.retired && <Badge tone="bad">Retired by the provider</Badge>}</td>
       <td className="px-2 py-2"><Verdict m={m} /></td>
       <td className="px-2 py-2">
         <div className="flex items-start gap-2">

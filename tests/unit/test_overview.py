@@ -104,7 +104,7 @@ def runtime(
         else None
     )
     return SimpleNamespace(
-        settings=SimpleNamespace(agent_name="Helper"),
+        settings=SimpleNamespace(agent_name="Helper", server=SimpleNamespace(port=8420)),
         zone=ZONE,
         team=the_team,
         projects=SimpleNamespace(

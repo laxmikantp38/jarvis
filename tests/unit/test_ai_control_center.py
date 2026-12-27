@@ -23,12 +23,13 @@ from aos.domain.team.members import roster
 from aos.entrypoints.api.ai_api import register_ai_api
 from aos.entrypoints.service.ai_wiring import adapter_builder
 from aos.ports.model import Completion, ModelUnavailable
+from tests.unit.sample_models import add_sample_models
 from tests.unit.test_model_ladder import Keys, Repo
 
 NVIDIA_KEY = "nvapi-SECRET-VALUE-1234567890"
-ULTRA = "nvidia:nvidia/nemotron-3-ultra-550b-a55b"
+LIGHTNING = "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b"
 KIMI = "nvidia:moonshotai/kimi-k3.1-pro"
-MISTRAL = "nvidia:mistralai/mistral-large-4-1t-a52b"
+STEADY = "nvidia:sample/steady-70b"
 LAGUNA = "nvidia:poolside/laguna-xs-2.1"
 MEMBERS = tuple(m.key for m in roster("Assistant"))
 
@@ -36,6 +37,7 @@ MEMBERS = tuple(m.key for m in roster("Assistant"))
 def registry(stored: dict[str, str] | None = None, env: tuple[str, ...] = ()) -> AiRegistry:
     ai = AiRegistry(Repo(), Keys(stored or {}, env), lambda p, k: None, MEMBERS)  # type: ignore[arg-type,return-value]
     ai.seed()
+    add_sample_models(ai)
     return ai
 
 
@@ -47,9 +49,9 @@ def test_set_ladder_refuses_bad_lists() -> None:
     ai.add_model("anthropic", "gpt-x", "", ["chat"])
     ai.add_model("anthropic", "dall", "", ["image"])
     with pytest.raises(AiError, match="at most"):
-        ai.set_ladder("qa", [ULTRA, KIMI, MISTRAL, LAGUNA, "anthropic:gpt-x"])
+        ai.set_ladder("qa", [LIGHTNING, KIMI, STEADY, LAGUNA, "anthropic:gpt-x"])
     with pytest.raises(AiError, match="once"):
-        ai.set_ladder("qa", [ULTRA, ULTRA])
+        ai.set_ladder("qa", [LIGHTNING, LIGHTNING])
     with pytest.raises(AiError, match="not a chat"):
         ai.set_ladder("qa", ["anthropic:dall"])
 
@@ -67,9 +69,9 @@ def test_set_ladder_refuses_disabled_model_and_provider() -> None:
 def test_a_model_already_on_the_list_survives_being_disabled() -> None:
     ai = registry()
     ai.set_model_enabled(KIMI, enabled=False)
-    ai.set_ladder("qa", [ULTRA, KIMI])  # the form re-posts what was already there
-    assert ai.assignments()["qa"] == [ULTRA, KIMI]
-    assert [r.model.model_id for r in ai.ladder("qa")] == ["nvidia/nemotron-3-ultra-550b-a55b"]
+    ai.set_ladder("qa", [LIGHTNING, KIMI])  # the form re-posts what was already there
+    assert ai.assignments()["qa"] == [LIGHTNING, KIMI]
+    assert [r.model.model_id for r in ai.ladder("qa")] == ["nvidia/nemotron-3.5-lightning-30b-a3b"]
 
 
 # --- secret names ------------------------------------------------------------
@@ -127,15 +129,15 @@ OWN = {"Origin": "http://127.0.0.1:8765"}
 def test_employee_list_stores_the_order() -> None:
     ai = registry()
     response = page_client(ai).post(
-        "/api/ai/employees/qa", json={"models": [KIMI, ULTRA]}, headers=OWN
+        "/api/ai/employees/qa", json={"models": [KIMI, LIGHTNING]}, headers=OWN
     )
     assert response.status_code == 200
-    assert ai.assignments()["qa"] == [KIMI, ULTRA]
+    assert ai.assignments()["qa"] == [KIMI, LIGHTNING]
 
 
 def test_employee_list_refuses_a_fifth_model() -> None:
     ai = registry()
-    five = [ULTRA, KIMI, MISTRAL, LAGUNA, "anthropic:gpt-x"]
+    five = [LIGHTNING, KIMI, STEADY, LAGUNA, "anthropic:gpt-x"]
     ai.add_model("anthropic", "gpt-x", "", ["chat"])
     response = page_client(ai).post("/api/ai/employees/qa", json={"models": five}, headers=OWN)
     assert response.status_code == 400
@@ -207,7 +209,7 @@ def test_disabled_assigned_model_stays_listed_for_the_employee() -> None:
 
 def test_all_rungs_disabled_marks_the_employee_unusable() -> None:
     ai = registry()
-    ai.set_model_enabled(ULTRA, enabled=False)
+    ai.set_model_enabled(LIGHTNING, enabled=False)
     ai.set_model_enabled(KIMI, enabled=False)
     body = page_client(ai).get("/api/ai").json()
     assert next(e for e in body["employees"] if e["key"] == "qa")["usable"] is False
@@ -265,6 +267,7 @@ def test_a_provider_test_that_hits_a_dead_network_reports_not_connected() -> Non
 
     ai = AiRegistry(Repo(), Keys({"nvidia_api_key": "k"}), broken, MEMBERS)  # type: ignore[arg-type]
     ai.seed()
+    add_sample_models(ai)
     response = page_client(ai).post("/api/ai/providers/nvidia/test", headers=OWN)
     assert response.status_code == 200
     body = response.json()

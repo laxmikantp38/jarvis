@@ -13,6 +13,7 @@ from aos.domain.ai.registry import (
     DEFAULT_OVERRIDE_MINUTES,
     MAX_OVERRIDE_MINUTES,
     SHARED_LISTS,
+    VISION_LIST,
     AiError,
     HistoryEntry,
     ModelEntry,
@@ -69,6 +70,24 @@ class ModelSwitching:
 
     def active(self, member: str) -> Override | None:
         return next((o for o in self.live(None) if o.member == member), None)
+
+    def swap(self, ref: str, replacement: str) -> list[str]:
+        models = {m.ref: m for m in self._repo.models()}
+        model = models.get(replacement)
+        if model is None or replacement == ref:
+            raise AiError("pick a different registered model")
+        refuse_unusable(model, {p.id: p for p in self._repo.providers()})
+        changed = []
+        for member, refs in self._repo.assignments().items():
+            if ref not in refs:
+                continue
+            fits = member != VISION_LIST or model.sees
+            new = [replacement if r == ref and fits else r for r in refs if r != ref or fits]
+            new = list(dict.fromkeys(new))
+            if new:  # never leave a list empty
+                self._write_list(member, new, "control center")
+                changed.append(member)
+        return changed
 
     def history(self, member: str) -> list[HistoryEntry]:
         if member not in self._members and member not in SHARED_LISTS:

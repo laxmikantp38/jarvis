@@ -327,20 +327,34 @@ class RoleKeeper:
 
     def _claim(self) -> None:
         """Keep reading, without yielding and without confirming anything, until the old
-        copy has had time to step down."""
+        copy has had time to step down.
+
+        The old copy only steps down after an unbroken run of conflicts, so a lost connection
+        starts the hold again. Without a whole hold by the limit nothing says it let go: this
+        copy goes back to standby, where it may not publish, and the usual recheck promotes it
+        once nobody else is reading."""
         assert self._probe is not None  # noqa: S101 - checked by the caller
         began = self._now()
+        held_from: datetime | None = began
         while True:
             answer = self._probe(PROBE_WAIT).answer
-            spent = self._now() - began
-            if answer is Answer.OFFLINE or spent >= CLAIM_LIMIT:
-                break
-            if answer is Answer.FREE and spent >= CLAIM_HOLD:
+            now = self._now()
+            if answer is Answer.OFFLINE:
+                held_from = None
+            elif held_from is None:
+                held_from = now
+            held = held_from is not None and now - held_from >= CLAIM_HOLD
+            if (held and answer is Answer.FREE) or now - began >= CLAIM_LIMIT:
                 break
             if self._wait(1.0):
                 return
         with self._lock:
             self._claim_wanted = False
+            if not held:
+                self._no_yield_until = None
+                self._set(Role.STANDBY, "the connection was lost, so it could not take over")
+                self._next_check = self._now() + timedelta(seconds=CONFIRM_EVERY)
+                return
             self._claimed = True
             self._confirmed = True
             self.polled()

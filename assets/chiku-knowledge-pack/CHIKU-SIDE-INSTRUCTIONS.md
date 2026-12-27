@@ -55,6 +55,20 @@ sizes as in the brief), `caption_instagram`, `caption_facebook`, and `music` (mo
 Jarvis matches the reel to the brief by `job_id`; a reel with another id is just a normal job
 and Kabir never sees it as a reply.
 
+Optional: `first_comment` (your own words; Jarvis adds the product link) and `youtube` with
+`title`, `tags`, `category`. The owner sees and approves the first comment, both captions, the
+YouTube title and the story words together with the reel, and exactly those are posted.
+
+A `job_id` works once. Check the JSON and the video before you send them:
+
+- Sending the same `job_id` with other content, or a second video for it, answers `409` and
+  changes nothing. If only the answer got lost, send the identical request again: `200` means it
+  is there. If the video upload broke off, send the video again.
+- A resend, a retry or a corrected normal job is a NEW `job_id`. For a brief, a new version is
+  only the `job_id` of the next revision; if a brief's job was sent wrong, tell the owner in chat.
+- Do not send `status`, `studio` or keys of your own: they are ignored. Where a job stands is in
+  `GET {bridge}/jobs/<job_id>` under `result`.
+
 ## 4. What happens next
 
 Kabir reviews your reel (length, colourway, product, claims). He accepts it, and it goes on

@@ -62,15 +62,24 @@ NO_AUDIO_S = 2.0
 FLOOR_FOLLOW = 0.02
 
 
-def chime() -> bytes:
-    """Two short soft notes, 24 kHz: the sound that says the name was heard."""
+def _notes(pitches: tuple[int, ...], loudness: int) -> bytes:
     out = array("h")
-    for pitch in (880, 1320):
+    for pitch in pitches:
         count = int(OUT_RATE * 0.06)
         for i in range(count):
             fade = math.sin(math.pi * i / count)
-            out.append(int(4000 * fade * math.sin(2 * math.pi * pitch * i / OUT_RATE)))
+            out.append(int(loudness * fade * math.sin(2 * math.pi * pitch * i / OUT_RATE)))
     return out.tobytes()
+
+
+def chime() -> bytes:
+    """Two short soft notes, 24 kHz: the sound that says the name was heard."""
+    return _notes((880, 1320), 4000)
+
+
+def closing_chime() -> bytes:
+    """Two softer falling notes: the follow-up time is over."""
+    return _notes((660, 440), 2000)
 
 
 class Ring:
@@ -268,7 +277,7 @@ class Utterances:
 
 def switches(conversation: Conversation, wake: Wake) -> bool:
     """In a locally woken first turn the name is already handled: only "<name> team <member>"
-    (said to the CEO) still moves the talk."""
+    (said to the Chief of Staff) still moves the talk."""
     return conversation.member == CHIEF and (wake.member or CHIEF) != CHIEF
 
 
@@ -300,7 +309,7 @@ async def replay(conversation: Conversation, session: Session) -> bool:
         step = BLOCK_SAMPLES * 2
         audio = bytes(capture.audio)
         for start in range(0, len(audio), step):
-            await session.send_audio(audio[start : start + step])
+            await conversation.send_sound(session, audio[start : start + step])
         conversation.last_activity = time.monotonic()
     else:
         conversation.named = False  # the name's audio is not sent, so nothing to skip

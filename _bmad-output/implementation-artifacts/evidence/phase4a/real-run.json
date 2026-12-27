@@ -1,0 +1,211 @@
+{
+  "started": "2026-12-27T03:34:09",
+  "before_first_use": {
+    "browser_processes": 0,
+    "rss_mb": 0,
+    "private_mb": 0,
+    "python_rss_mb": 153,
+    "playwright_imported": false,
+    "browser_session_open": false
+  },
+  "memory_while_playing": {
+    "browser_processes": 10,
+    "rss_mb": 968,
+    "private_mb": 546,
+    "python_rss_mb": 167
+  },
+  "channel": "chrome",
+  "after_close": {
+    "browser_processes": 0,
+    "rss_mb": 0,
+    "private_mb": 0,
+    "python_rss_mb": 173
+  },
+  "steps": [
+    {
+      "step": "play 2011",
+      "tool": "media.play",
+      "inputs": {
+        "query": "Bollywood songs 2011"
+      },
+      "seconds": 8.3,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "done",
+        "title": "Rabba Mein Toh video HD - Offical Mausam songs (2011) Shahid Kapoor , Sonam Kapoor",
+        "channel": "Desimasalachannel",
+        "url": "https://www.youtube.com/watch?v=D4zdZbZd35Q&list=RDD4zdZbZd35Q"
+      },
+      "error": "",
+      "stage": ""
+    },
+    {
+      "step": "status while playing",
+      "tool": "media.control",
+      "inputs": {
+        "action": "status"
+      },
+      "seconds": 1.1,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "done",
+        "playing": "yes",
+        "volume": "61",
+        "muted": "no",
+        "title": "Rabba Mein Toh video HD - Offical Mausam songs (2011) Shahid Kapoor , Sonam Kapoor",
+        "channel": "Desimasalachannel",
+        "url": "https://www.youtube.com/watch?v=D4zdZbZd35Q&list=RDD4zdZbZd35Q"
+      },
+      "error": "",
+      "stage": ""
+    },
+    {
+      "step": "pause",
+      "tool": "media.control",
+      "inputs": {
+        "action": "pause"
+      },
+      "seconds": 1.2,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "done"
+      },
+      "error": "",
+      "stage": ""
+    },
+    {
+      "step": "resume",
+      "tool": "media.control",
+      "inputs": {
+        "action": "resume"
+      },
+      "seconds": 1.2,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "done",
+        "title": "Rabba Mein Toh video HD - Offical Mausam songs (2011) Shahid Kapoor , Sonam Kapoor",
+        "channel": "Desimasalachannel",
+        "url": "https://www.youtube.com/watch?v=D4zdZbZd35Q&list=RDD4zdZbZd35Q"
+      },
+      "error": "",
+      "stage": ""
+    },
+    {
+      "step": "play romantic",
+      "tool": "media.play",
+      "inputs": {
+        "query": "romantic Hindi songs"
+      },
+      "seconds": 7.3,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "done",
+        "title": "Best Hindi Love Songs 2027 ❤️ Bollywood Romantic Hits | Most Beautiful Love Songs Ever",
+        "channel": "Trending Ishq Hits",
+        "url": "https://www.youtube.com/watch?v=hmWn8TGJ4kA&list=RDhmWn8TGJ4kA"
+      },
+      "error": "",
+      "stage": ""
+    },
+    {
+      "step": "status after waiting",
+      "tool": "media.control",
+      "inputs": {
+        "action": "status"
+      },
+      "seconds": 1.1,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "done",
+        "playing": "yes",
+        "volume": "59",
+        "muted": "no",
+        "title": "Best Hindi Love Songs 2027 ❤️ Bollywood Romantic Hits | Most Beautiful Love Songs Ever",
+        "channel": "Trending Ishq Hits",
+        "url": "https://www.youtube.com/watch?v=hmWn8TGJ4kA&list=RDhmWn8TGJ4kA"
+      },
+      "error": "",
+      "stage": ""
+    },
+    {
+      "step": "next",
+      "tool": "media.control",
+      "inputs": {
+        "action": "next"
+      },
+      "seconds": 2.5,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "unverified",
+        "note": "an advertisement is playing first",
+        "title": "Gehra Hua - Lyrical (Full Version) | Dhurandhar, Ranveer Singh, Sara A,Shashwat Sachdev,Arijit Singh",
+        "url": "https://www.youtube.com/watch?v=GVizJ_jpUnw&list=RDhmWn8TGJ4kA"
+      },
+      "error": "",
+      "stage": ""
+    },
+    {
+      "step": "previous",
+      "tool": "media.control",
+      "inputs": {
+        "action": "previous"
+      },
+      "seconds": 4.5,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "unverified",
+        "note": "an advertisement is playing first",
+        "title": "Best Hindi Love Songs 2027 ❤️ Bollywood Romantic Hits | Most Beautiful Love Songs Ever",
+        "channel": "Trending Ishq Hits",
+        "url": "https://www.youtube.com/watch?v=hmWn8TGJ4kA&list=RDhmWn8TGJ4kA"
+      },
+      "error": "",
+      "stage": ""
+    },
+    {
+      "step": "volume",
+      "tool": "media.control",
+      "inputs": {
+        "action": "volume",
+        "value": "40"
+      },
+      "seconds": 1.3,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "done",
+        "volume": "40"
+      },
+      "error": "",
+      "stage": ""
+    },
+    {
+      "step": "mute",
+      "tool": "media.control",
+      "inputs": {
+        "action": "mute",
+        "value": "on"
+      },
+      "seconds": 0.7,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "done",
+        "muted": "yes"
+      },
+      "error": "",
+      "stage": ""
+    },
+    {
+      "step": "close",
+      "tool": "browser.close",
+      "inputs": {},
+      "seconds": 0.7,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "done"
+      },
+      "error": "",
+      "stage": ""
+    }
+  ],
+  "muted_by": "--mute-audio (test only)"
+}

@@ -31,15 +31,14 @@ def capabilities() -> dict[str, bool]:
 
 
 def _microphones() -> int:
-    if sys.platform != "win32":
-        return 0
-    return int(ctypes.windll.winmm.waveInGetNumDevs())  # counts devices; opens none
+    # Counts the devices; opens none.
+    return int(ctypes.windll.winmm.waveInGetNumDevs()) if sys.platform == "win32" else 0
 
 
 def _cameras() -> int:
     try:
         done = subprocess.run(  # noqa: S603 - a fixed command
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _CAMERAS],
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _CAMERAS],  # noqa: S607
             capture_output=True,
             text=True,
             timeout=30,

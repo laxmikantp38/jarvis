@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from aos.app.agent.context import RESULT_CAP, cap_result, fit
+from aos.app.execution.approval_context import after
 from aos.app.execution.executor import Executor, Pending
 from aos.domain.execution.action import Action, Result
 from aos.domain.execution.approval import ApprovalError
@@ -327,23 +328,26 @@ class Agent:
 
     def _run(self, call: Block) -> Action | Pending:
         name, inputs, target = _parts(call)
-        self.observe("tool", f"{name} {_brief(inputs)}")
+        shown = getattr(self.executor.registry, "shown", None)  # masks what was typed
+        self.observe("tool", f"{name} {_brief(shown(name, inputs) if shown else inputs)}")
         if self.tools is not None and name not in self.tools:
             return self.executor.run("not-yours:" + name, inputs, target=target)
         try:
             spec = self.executor.registry.usable(name)
         except (UnregisteredTool, ToolDisabled):
             return self.executor.run(name, inputs, target=target)
-        level = spec.level_for(inputs) if isinstance(spec, ToolSpec) else spec.level
-        if level.needs_approval:
-            return self.executor.ask(name, inputs, target=target)
-        return self.executor.run(name, inputs, target=target)
+        with after(self._run_state.actions, self.executor.registry):
+            level = spec.level_for(inputs) if isinstance(spec, ToolSpec) else spec.level
+            if level.needs_approval:
+                return self.executor.ask(name, inputs, target=target)
+            return self.executor.run(name, inputs, target=target)
 
     def _run_approved(self, call: Block, approval_id: str) -> Action | Pending:
         name, inputs, target = _parts(call)
         self.observe("tool", f"{name} (approved)")
         try:
-            outcome = self.executor.run(name, inputs, target=target, approval_id=approval_id)
+            with after(self._run_state.actions, self.executor.registry):
+                outcome = self.executor.run(name, inputs, target=target, approval_id=approval_id)
         except ApprovalError as stale:
             return self.executor.run("expired:" + name, {"reason": str(stale)}, target=target)
         if isinstance(outcome, Action):

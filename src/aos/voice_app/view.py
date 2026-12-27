@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from aos.voice_app.look import State, loudness, status_text
+from aos.voice_app.look import State, loudness, phase_of, status_text
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +33,7 @@ class StateView:
         self._lock = threading.Lock()
         self._state = State.LISTENING
         self._member = ""
+        self._hint = ""
         self._detail = ""
         self._notices: dict[str, str] = {}
         self._power = ""
@@ -50,7 +51,7 @@ class StateView:
         with self._lock:
             if state is not State.ERROR:
                 self._detail = ""
-            self._state, self._member = state, member
+            self._state, self._member, self._hint = state, member, ""
             if state is State.MUTED:
                 self._muted = True
             elif state is not State.ERROR:
@@ -61,6 +62,13 @@ class StateView:
             self._speaking.clear()
             self._level = 0.0
         self._send()
+
+    def hint(self, phase: str) -> None:
+        """The talk's finer step (follow_up, executing, ...), until the next state."""
+        with self._lock:
+            changed, self._hint = self._hint != phase, phase
+        if changed:
+            self._send()
 
     def transcript(self, who: str, text: str) -> None:
         """Not published: what was said stays in the activity log, never on the event stream."""
@@ -119,6 +127,7 @@ class StateView:
         """What the API and the event carry. A switched-off service shows as off while idle."""
         with self._lock:
             state, member, detail = self._state, self._member, self._detail
+            hint = self._hint
             muted, mic_ok, level = self._muted, self._mic_ok, self._level
             power = self._power
             notice = next((text for _k, text in sorted(self._notices.items()) if text), "")
@@ -131,6 +140,7 @@ class StateView:
             state = State.OFF
         return {
             "state": state.value,
+            "phase": phase_of(state, member, hint),
             "muted": muted,
             "member": member,
             "mic_ok": mic_ok,

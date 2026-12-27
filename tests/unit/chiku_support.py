@@ -11,9 +11,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from aos.app.marketing.chiku.files import state_path
 from aos.app.marketing.chiku.followups import FollowUps
 from aos.app.marketing.chiku.inbox import ChikuInbox
 from aos.app.marketing.chiku.media import ReelMaker
+from aos.app.marketing.post_snapshot import describe, snapshot
 from aos.app.marketing.studio import ExternalVideo
 from aos.domain.execution.approval import Channel, Outcome, Request
 from aos.domain.execution.permission import Level
@@ -118,6 +120,7 @@ class FakeStudio:
                 fb_caption=spec.fb_caption, link=spec.link, hashtags=spec.hashtags,
                 platforms=spec.platforms, format="reel", youtube=dict(spec.youtube),
                 generator=spec.generator, notes=spec.notes, made_by=spec.made_by,
+                followups=dict(spec.followups),
             )
             self.assets.save(asset)
         return asset
@@ -138,7 +141,10 @@ class Approvals:
 
 
 class FakeExecutor:
-    def __init__(self) -> None:
+    """Asks like the real one: the exact post, comments and all, is pinned on the request."""
+
+    def __init__(self, studio: FakeStudio) -> None:
+        self.studio = studio
         self.approvals = Approvals()
         self.requests: list[tuple[str, dict[str, str], str]] = []
 
@@ -147,11 +153,16 @@ class FakeExecutor:
         self.requests.append((tool, inputs, target))
         request = Request(
             id=f"appr{len(self.requests):04d}", tool=tool, level=Level.APPROVAL,
-            action="publish", target=target, consequences=consequences,
+            action="publish", target=target, consequences=consequences + self._pinned(inputs),
             requested_at=NOW, fingerprint=f"fp{len(self.requests)}",
         )
         self.approvals.save(request)
         return request
+
+    def _pinned(self, inputs: dict[str, str]) -> str:
+        asset = self.studio.assets.by_id[inputs["asset_id"]]
+        return describe(snapshot(asset, self.studio.file_of(asset),
+                                 inputs["platforms"].split(","), {}))
 
     def decide(self, request_id: str, *, granted: bool, via: Channel,
                chosen: tuple[tuple[str, str], ...] = ()) -> Request:
@@ -209,6 +220,15 @@ class World:
     def stored(self, folder: Path) -> dict[str, Any]:
         return json.loads((folder / "job.json").read_text(encoding="utf-8"))
 
+    def record(self, folder: Path) -> dict[str, Any]:
+        """The service's own state for a job, kept away from the inbox."""
+        return json.loads(state_path(folder).read_text(encoding="utf-8"))["state"]
+
+    def edit_record(self, folder: Path, **changes: Any) -> None:
+        held = json.loads(state_path(folder).read_text(encoding="utf-8"))
+        held["state"].update(changes)
+        state_path(folder).write_text(json.dumps(held), encoding="utf-8")
+
     def tracks(self, *names: str) -> None:
         for name in names:
             target = self.music / name
@@ -217,7 +237,7 @@ class World:
 
     def decide(self, folder: Path, *, granted: bool, live_urls: dict[str, str] | None = None) -> None:
         """The owner's tap. `live_urls` = what the publish left on the asset (live mode)."""
-        state = self.stored(folder)["studio"]
+        state = self.record(folder)
         via = Channel.TELEGRAM
         request = self.executor.decide(state["approval_id"], granted=granted, via=via)
         asset = self.studio.assets.by_id[state["asset_id"]]
@@ -256,9 +276,10 @@ def build_inbox(world: World, **over: Any) -> ChikuInbox:
 def make_world(root: Path) -> World:
     music = root / "music"
     music.mkdir()
+    studio = FakeStudio(root / "media")
     world = World(
-        root=root, inbox_dir=root / "inbox", music=music, studio=FakeStudio(root / "media"),
-        executor=FakeExecutor(), notified=[], mixes=[], stories=[],
+        root=root, inbox_dir=root / "inbox", music=music, studio=studio,
+        executor=FakeExecutor(studio), notified=[], mixes=[], stories=[],
         commenters={p: FakeCommenter(p) for p in ("instagram", "facebook", "youtube")},
         loudness=[-20.0], subject=None,  # type: ignore[arg-type]
     )

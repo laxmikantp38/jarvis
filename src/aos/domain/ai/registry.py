@@ -10,6 +10,8 @@ MAX_LADDER = 4
 DEFAULT_TIMEOUT_S = 300
 MIN_TIMEOUT_S = 10
 MAX_TIMEOUT_S = 1800
+SHORT_TIMEOUT_S = 45
+"""The most a simple request waits on one model while another is left to try."""
 DEFAULT_LIST = "default"
 VISION_LIST = "task:vision"
 VERIFY_LIST = "task:verify"

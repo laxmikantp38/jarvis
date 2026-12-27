@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 from pathlib import Path
 
@@ -64,15 +63,13 @@ def test_a_card_lost_after_its_claim_is_never_sent_twice(world: World) -> None:
     world.inbox().run_once()  # the send fails after the claim; the loop survives
     world.restart(notify=lost).run_once()
     assert len(sent) == 1
-    assert world.stored(folder)["studio"]["card"]["approval_id"]
+    assert world.record(folder)["card"]["approval_id"]
 
 
 def test_a_crash_between_the_request_and_the_card_still_sends_the_card_once(world: World) -> None:
     folder = world.drop(job())
     world.inbox().run_once()
-    data = world.stored(folder)
-    data["studio"]["card"] = None  # as if the process died before the claim was written
-    (folder / "job.json").write_text(json.dumps(data), encoding="utf-8")
+    world.edit_record(folder, card=None)  # as if the process died before the claim was written
     world.notified.clear()
     world.restart().run_once()
     world.restart().run_once()
@@ -85,9 +82,7 @@ def test_the_pick_is_the_same_after_a_restart_with_the_job_id_as_seed(world: Wor
     world.inbox().run_once()
     chosen = world.result(folder)["music"]["track"]
     (folder / "reel-final.mp4").unlink()  # even with the file gone, the recorded plan wins
-    data = world.stored(folder)
-    data["studio"].update({"approval_id": "", "asset_id": "", "card": None})
-    (folder / "job.json").write_text(json.dumps(data), encoding="utf-8")
+    world.edit_record(folder, approval_id="", asset_id="", card=None)
     world.restart().run_once()
     assert world.result(folder)["music"]["track"] == chosen
 

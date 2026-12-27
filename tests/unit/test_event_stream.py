@@ -162,8 +162,9 @@ def test_closing_ends_every_subscription(bus: EventBus) -> None:
 
 
 def test_every_spec_type_is_known() -> None:
-    assert len(TYPES) == 39
+    assert len(TYPES) == 43
     assert "system.quit_requested" in TYPES  # Quit, from the app or the voice
+    assert "system.role_changed" in TYPES  # main computer or standby
     assert "automation.fired" in TYPES  # an automation's job, linked in the activity log
     assert {"notify.voice", "notify.call", "notify.escalation"} <= TYPES  # voice, calls, chasing
     assert "approval.refused_changed" in TYPES

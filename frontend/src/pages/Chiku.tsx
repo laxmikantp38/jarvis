@@ -140,8 +140,19 @@ export function JobDetail({ id, onClose }: { id: string; onClose: () => void }) 
         <div className="space-y-3 text-sm">
           <p className="font-mono text-xs text-ink-dim">{d.id} | {d.status}{d.mode ? ` | ${d.mode}` : ""}</p>
           {Boolean(d.productUrl) && <p>Product link: <a href={d.productUrl} target="_blank" rel="noreferrer" className="break-all text-cyan underline">{d.productUrl}</a></p>}
-          <div><p className="label">Instagram caption</p><p className="whitespace-pre-wrap">{d.captionInstagram || "none"}</p></div>
-          <div><p className="label">Facebook caption</p><p className="whitespace-pre-wrap">{d.captionFacebook || "none"}</p></div>
+          {d.goesPublic.length > 0 ? (
+            <div className="space-y-3" data-testid="goes-public">
+              <p className="font-semibold">Goes public with your approval</p>
+              {d.goesPublic.map((w) => (
+                <div key={w.label}><p className="label">{w.label}</p><p className="whitespace-pre-wrap break-words">{w.text}</p></div>
+              ))}
+            </div>
+          ) : (
+            <>
+              <div><p className="label">Instagram caption</p><p className="whitespace-pre-wrap">{d.captionInstagram || "none"}</p></div>
+              <div><p className="label">Facebook caption</p><p className="whitespace-pre-wrap">{d.captionFacebook || "none"}</p></div>
+            </>
+          )}
           {d.finalVideo ? (
             <video controls preload="metadata" src={d.finalVideo} data-testid="final-preview" className="max-h-[420px] w-full rounded-lg bg-black" />
           ) : (

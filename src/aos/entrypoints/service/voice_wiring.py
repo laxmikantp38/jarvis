@@ -27,6 +27,7 @@ Builder = Callable[[Settings, "Activity", "StateView"], "App"]
 ON_A_CALL = "On a call"
 OFF_STATE: dict[str, Any] = {
     "state": "off",
+    "phase": "idle",
     "muted": False,
     "member": "",
     "mic_ok": False,
@@ -38,9 +39,13 @@ OFF_STATE: dict[str, Any] = {
 
 
 def _real_builder() -> Builder:
+    from aos.entrypoints.service.identity_wiring import identity_for
     from aos.voice_app.wiring import build
 
-    return build
+    def with_identity(settings: Settings, activity: Activity, view: StateView) -> App:
+        return build(settings, activity, view, identity_for(settings).talk)
+
+    return with_identity
 
 
 class VoiceLive:
@@ -146,6 +151,36 @@ class VoiceLive:
         if device is not None:
             app.pick_device(device)
         return sensitivity is None or app.pick_sensitivity(*sensitivity)
+
+    def choose_talk(self, picks: dict[str, Any]) -> bool:
+        with self._lock:
+            app = self._app
+        return app is not None and app.pick_talk(picks)
+
+    def say_something(self) -> bool:
+        app = self._app
+        return app is not None and app.say_something()
+
+    def talk(self, member: str = "") -> str:
+        """Start a talk without the wake word; the reason when it may not, else empty."""
+        with self._lock:
+            app, thread, on_call = self._app, self._thread, self._on_call
+            muted = self._muted
+        if self._view is None:
+            return "The voice is turned off in settings."
+        if self._read_power() == "off":
+            return "The system is off. Turn it on first."
+        if on_call:
+            return "A phone call is on now."
+        if muted:
+            return "The microphone is muted. Unmute it first."
+        if app is None or thread is None or not thread.is_alive():
+            return "The voice is not running."
+        return app.talk(member)
+
+    def mic_level(self) -> dict[str, Any]:
+        app = self._app
+        return app.mic_level() if app is not None else {"listening": False, "level": 0.0}
 
     # ------------------------------------------------------------------ a live Telegram call
 

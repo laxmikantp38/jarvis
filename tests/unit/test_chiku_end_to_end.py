@@ -150,8 +150,9 @@ def test_ready_to_music_to_final_reel_to_one_card_to_test_approved(tmp_path: Pat
     request = m.executor.approvals.get(result["approval_id"])
     assert request is not None
     card = m.cards.for_request(request)
-    assert card is not None and len(card.text) <= 760
-    for needed in ("Romansilk", "1,979", "XS", "TEST MODE", "shaadi-romantic", "Instagram"):
+    assert card is not None and len(card.text) <= 1024  # one media caption
+    for needed in ("Romansilk", "1,979", "XS", "TEST MODE", "shaadi-romantic", "Instagram",
+                   "Facebook caption", "YouTube title", "First comment", "Story picture"):
         assert needed in card.text
     taps = [data for row in card.rows for _label, data in row]
     assert f"post {request.id} reject" in taps and any(t.startswith(f"post {request.id} ") for t in taps)

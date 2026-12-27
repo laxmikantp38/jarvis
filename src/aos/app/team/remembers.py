@@ -12,9 +12,10 @@ from aos.app.team.persona import MARK, doing_text, voice_of
 from aos.app.team.presence import Line, Presences
 from aos.domain.execution.approval import Request
 from aos.domain.execution.brief import brief_of, card_payload
+from aos.domain.team.companion import MARKER
 from aos.domain.team.conversation import OWNER, channel_of
 from aos.domain.team.job import Job
-from aos.domain.team.members import Member
+from aos.domain.team.members import ASSISTANT, Member
 
 if TYPE_CHECKING:
     from aos.app.team.shared import Wiring
@@ -78,6 +79,12 @@ class Remembers:
     def _remember_owner(
         self, who: Member, project: str, text: str, origin: str, job_id: str
     ) -> None:
+        if self.wiring.facts is not None:  # a Telegram voice note is his account, not this room
+            here = spoken.get() and origin != "telegram"
+            self.wiring.facts.from_talk(job_id, spoken_here=here)
+        companion = self.wiring.companion
+        if companion is not None and (who.key == ASSISTANT or "mona" in text.lower()):
+            companion.heard(text, "mona")
         conversation = self.wiring.conversation
         if conversation is None:
             return
@@ -100,6 +107,9 @@ class Remembers:
             system += CHAT_STYLE
         if who is not None and MARK not in system:
             system += voice_of(who, system)
+        companion = self.wiring.companion
+        if companion is not None and who is not None and who.key == ASSISTANT:
+            system = system.split(f"{SEP}{MARKER}")[0] + SEP + companion.manner()
         agent.system = system  # type: ignore[attr-defined]
 
     def _remember_cards(self, job: Job, requests: list[Request]) -> None:
@@ -114,6 +124,9 @@ class Remembers:
             log.warning("could not store the approval cards of job %s", job.id, exc_info=True)
 
     def _remember_reply(self, job: Job, text: str) -> None:
+        companion = self.wiring.companion
+        if companion is not None and job.member == ASSISTANT and not job.parent:
+            companion.replied(text)
         conversation = self.wiring.conversation
         if conversation is None or job.parent:
             return

@@ -95,6 +95,13 @@ def test_config_has_audio_voice_tools_transcription_and_resumption() -> None:
         "team_status",
         "approvals_waiting",
         "system_power",
+        "play_media",
+        "control_media",
+        "open_app",
+        "window",
+        "browse",
+        "find_file",
+        "computer_status",
     ]
     assert config.input_audio_transcription is not None
     assert config.output_audio_transcription is not None

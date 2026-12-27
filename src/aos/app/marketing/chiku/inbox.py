@@ -6,6 +6,7 @@ The bridge kit owns the transport and writes, per job:
     inbox/<job_id>/reel-muted.mp4  the exact video, never touched here
     inbox/<job_id>/reel-final.mp4  written here: the reel with the chosen song mixed in
     inbox/<job_id>/result.json     written here: what happened
+    chiku-state/<job_id>.json      this service's own record (files.py); job.json is only a request
 
 A ready job is checked, given its music, imported as a studio asset and put through the normal
 road: QA gate -> ONE Telegram approval card (`post <approval id> <verb>`) -> the owner's tap ->
@@ -27,7 +28,13 @@ from aos.app.execution.executor import Executor
 from aos.app.marketing.chiku import reshuffle as _reshuffle
 from aos.app.marketing.chiku.approval import Asking, Notify, Refused
 from aos.app.marketing.chiku.briefs import BriefDesk
-from aos.app.marketing.chiku.files import read_json, set_status, state_of
+from aos.app.marketing.chiku.files import (
+    Job,
+    approval_id_of,
+    load_job,
+    set_status,
+    state_of,
+)
 from aos.app.marketing.chiku.followups import FollowUps
 from aos.app.marketing.chiku.jobspec import (
     BRAND,
@@ -47,6 +54,7 @@ from aos.app.marketing.chiku.results import (
     write_result,
 )
 from aos.app.marketing.chiku.screen import CheckUnavailable, check_no_price
+from aos.app.marketing.chiku.trust import MISMATCH, adopt_old, belongs
 from aos.app.marketing.studio import Studio
 from aos.domain.execution.approval import Outcome, Request
 from aos.domain.marketing.asset import Asset, AssetStatus
@@ -75,11 +83,11 @@ class ChikuInbox:
     reels: ReelMaker = field(default_factory=ReelMaker)
     followups: FollowUps | None = None
     briefs: BriefDesk | None = None
+    """Kabir's briefs: a briefed reel waits here until he has reviewed it."""
     vision: Vision | None = None
     """Checks the reel shows no price; None blocks every job (the rule cannot be checked)."""
     check_screen: bool = False
     """On in the service (post_wiring); tests that do not exercise it leave it off."""
-    """Kabir's briefs: a briefed reel waits here until he has reviewed it."""
     _last: datetime | None = field(default=None, init=False)
     lock: threading.RLock = field(default_factory=threading.RLock, init=False)
 
@@ -121,15 +129,21 @@ class ChikuInbox:
 
     def approval_for(self, job_id: str) -> str:
         """The approval id of a job's current card, or empty (the kit's callback maps on it)."""
-        job = read_json(self.inbox / job_id / "job.json") if _safe(job_id) else None
-        return str(state_of(job).get("approval_id") or "") if job else ""
+        return approval_id_of(self.inbox / job_id) if _safe(job_id) else ""
+
+    def load(self, folder: Path) -> Job | None:
+        """The job with this service's own state, an older job's adopted first; None: leave it."""
+        job = load_job(folder)
+        if job is None or not adopt_old(folder, job, self.studio, self.executor.approvals):
+            return None
+        return job
 
     # --- one job ---------------------------------------------------------------------------
 
     def _folder(self, folder: Path) -> bool:
-        job = read_json(folder / "job.json")
+        job = self.load(folder)
         if job is None or job.get("type") == "connection_test":
-            return False  # half-written, not a job, or a test message
+            return False  # half-written, not a job, a test message, or not readable now
         status = str(job.get("status", ""))
         state = state_of(job)
         held = self.briefs is not None and self.briefs.hold(folder.name)
@@ -161,7 +175,7 @@ class ChikuInbox:
             return self.finish(folder, job, "blocked", refusal.reason, asset_id=refusal.asset_id)
         return self.reconcile(folder, job, spec, asset, request)
 
-    def _precheck(self, job: dict[str, Any], spec: Spec, folder: Path) -> None:
+    def _precheck(self, job: Job, spec: Spec, folder: Path) -> None:
         if not self.approval_required:
             raise BlockedError(
                 "marketing.auto_publish is on, so a Telegram approval card would expire "
@@ -185,13 +199,15 @@ class ChikuInbox:
         if self.check_screen:
             check_no_price(self.vision, folder, job)
 
-    def _known(self, folder: Path, job: dict[str, Any]) -> bool:
+    def _known(self, folder: Path, job: Job) -> bool:
         """A job already imported and asked: only its approval's outcome moves it on."""
         state = state_of(job)
         asset = self.studio.assets.get(str(state["asset_id"]))
         request = self.executor.approvals.get(str(state["approval_id"]))
         if asset is None or request is None:
             return False
+        if not belongs(request, folder.name, asset.id):
+            return self.finish(folder, job, "blocked", MISMATCH)
         try:
             spec = validate(folder, job, need_video=False)
         except JobError as refusal:
@@ -205,7 +221,7 @@ class ChikuInbox:
 
     # --- reconciliation --------------------------------------------------------------------
 
-    def reconcile(self, folder: Path, job: dict[str, Any], spec: Spec, asset: Asset,
+    def reconcile(self, folder: Path, job: Job, spec: Spec, asset: Asset,
                    request: Request) -> bool:
         asset = self.studio.assets.get(asset.id) or asset
         outcome = request.status(self.now())
@@ -250,18 +266,17 @@ class ChikuInbox:
         return changed or before != status
 
     def _follow(  # noqa: PLR0913, PLR0917 - one job's facts
-        self, folder: Path, job: dict[str, Any], spec: Spec, asset: Asset,
+        self, folder: Path, job: Job, spec: Spec, asset: Asset,
                 request: Request, published: dict[str, str]) -> bool:
         if self.followups is None:
             return False
-        by = request.decided_by.value if request.decided_by else ""
         try:
-            return self.followups.run(folder, job, spec, asset, request.id, by, published)
+            return self.followups.run(folder, job, spec, asset, request, published)
         except Exception:  # never hides a publish that worked
             log.exception("chiku follow-ups for %s failed", spec.job_id)
             return False
 
-    def finish(self, folder: Path, job: dict[str, Any], status: str, error: str, *,
+    def finish(self, folder: Path, job: Job, status: str, error: str, *,
              asset_id: str = "") -> bool:
         """The job stops here: blocked or failed, with the reason in result.json."""
         state = state_of(job)

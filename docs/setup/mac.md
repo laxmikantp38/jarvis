@@ -77,6 +77,6 @@ Remove it with `~/.local/bin/limactl delete -f calls`. Calls then arrive as voic
 | Sign | Cause and fix |
 |---|---|
 | `CERTIFICATE_VERIFY_FAILED` | Python from python.org has no certificates. The service uses the ones from `certifi` (`machine.prepare`); your own scripts need `SSL_CERT_FILE=$(.venv/bin/python -m certifi)` |
-| Telegram log says `Conflict: terminated by other getUpdates request` | Another computer is running it. Stop that one |
+| Telegram log says `Conflict: terminated by other getUpdates request` | Another computer is running it. Current copies sort this out themselves ([several computers](../several-computers.md)); stop an older copy |
 | Voice hears nothing | `logs/autostart.log` says `microphone: allowed` or `not allowed` at each start. If not allowed, switch it on in System Settings > Privacy & Security > Microphone, then restart. If that line is missing, run `xcode-select --install`, then `run.py --install-autostart` |
 | `calling needs kurigram ...` | Run `scripts/mac/setup.sh` again |

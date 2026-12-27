@@ -1,0 +1,4 @@
+1600x960: 32 page states checked, 0 with faults
+1366x768: 32 page states checked, 0 with faults
+1920x1080: 32 page states checked, 0 with faults
+page errors: none

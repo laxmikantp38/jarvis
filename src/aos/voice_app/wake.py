@@ -5,14 +5,15 @@ detector (RMS against a slowly following noise floor). Only those segments are s
 transcript, and only a transcript that starts with the wake word opens a conversation.
 
 The parsing follows the browser's hands-free rules (`frontend/src/lib/wakeWord.ts`):
-"<name> ..." goes to the CEO, "<name> team <member> ..." to that member. Extra direct wake
-names (`[voice_app] wake_names`, name -> member key) open a conversation straight with their
+"<name> ..." goes to the Chief of Staff, "<name> team <member> ..." to that member. Extra direct
+wake names (`[voice_app] wake_names`, name -> member key) open a conversation straight with their
 member, with the same mishearing tolerance. Every name comes from configuration; nothing here
 knows what it is.
 """
 
 from __future__ import annotations
 
+import logging
 import math
 import re
 from array import array
@@ -25,6 +26,8 @@ from aos.voice_app.romanize import romanize
 
 if TYPE_CHECKING:
     from aos.voice_app.local_wake import Capture
+
+log = logging.getLogger(__name__)
 
 SAMPLE_RATE = 16_000
 BLOCK_SAMPLES = 1024
@@ -189,6 +192,19 @@ class Segmenter:
         return None
 
 
+def note_segment(segmenter: Segmenter, segment: bytes | None) -> None:
+    """Debug log of what the loudness gate did, so a missed wake can be told apart."""
+    if segment is not None:
+        log.info("wake gate: %.2f s sent (floor %.0f)", seconds_of(segment), segmenter.floor)
+    elif segmenter.dropped_s is not None:
+        log.info(
+            "wake gate: %.2f s dropped as too short (floor %.0f)",
+            segmenter.dropped_s,
+            segmenter.floor,
+        )
+        segmenter.dropped_s = None
+
+
 # --------------------------------------------------------------------------- wake parsing
 
 
@@ -202,11 +218,15 @@ class Person:
 @dataclass(frozen=True, slots=True)
 class Wake:
     member: str | None
-    """The member key (CHIEF for the CEO), or None when "team" named nobody known."""
+    """The member key (CHIEF for the Chief of Staff), or None when "team" named nobody known."""
     command: str
     """What followed the wake word (and the member), as heard."""
     capture: Capture | None = field(default=None, compare=False)
     """A local wake carries the audio instead: nothing was transcribed."""
+    greeting: str = ""
+    """Why she speaks first (he is back, or he pressed "say something"); nobody called."""
+    opening: str = ""
+    """For a greeting: what she is told, filled in just before the talk."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -280,8 +300,15 @@ def sounds(word: str, target: str, aliases: set[str] | frozenset[str] = frozense
     return (long_enough and levenshtein(word, target) <= 1) or word in aliases
 
 
+TITLE_ALIASES = {"ceo": CHIEF}
+"""The Chief of Staff was called CEO: that word still reaches them."""
+
+
 def find_member(word: str, people: list[Person]) -> str | None:
     """Key or first name exactly, then a title word, then the same with one letter off."""
+    alias = TITLE_ALIASES.get(word)
+    if alias and any(p.key == alias for p in people):
+        return alias
     named = [
         (
             p.key,

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -70,9 +69,7 @@ def test_a_claimed_comment_that_never_finished_is_not_retried(world: World) -> N
     folder = world.drop(job())
     world.inbox().run_once()
     world.decide(folder, granted=True, live_urls=LIVE)
-    data = world.stored(folder)
-    data["studio"]["followups"] = {"instagram": {"comment": {"status": "claimed"}}}
-    (folder / "job.json").write_text(json.dumps(data), encoding="utf-8")
+    world.edit_record(folder, followups={"instagram": {"comment": {"status": "claimed"}}})
     world.restart().run_once()
     assert world.commenters["instagram"].sent == []  # outcome unknown: not repeated
     assert len(world.commenters["facebook"].sent) == 1

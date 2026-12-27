@@ -11,7 +11,7 @@ import logging
 import signal
 import threading
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from aos.adapters.system.file_instance_lock import FileInstanceLock
@@ -109,6 +109,7 @@ class ServiceHost:
             finally:
                 self._require_runtime().role.stop()
                 self._require_runtime().watchdog.stop()
+                self._stop_devices()
                 self._stop_voice()
                 self._require_runtime().bus.close()
                 self._stop_interface()
@@ -282,6 +283,11 @@ class ServiceHost:
         except Exception:
             log.warning("the voice did not stop cleanly", exc_info=True)
 
+    def _stop_devices(self) -> None:
+        devices = getattr(self._require_runtime(), "devices", None)
+        if devices is not None:
+            devices.center.stop()
+
     def _stop_interface(self) -> None:
         if self._interface is not None:
             self._interface.stop()
@@ -320,7 +326,8 @@ class ServiceHost:
                     return
             except Exception:  # a failing record must not silence the owner
                 log.warning("could not record inbound %s", message.external_id, exc_info=True)
-        if message.reply_to_text:  # answering a reminder stops that item's escalation
+        # answering a reminder stops that item's escalation; forwarded words do not
+        if message.reply_to_text and not message.secondhand:
             runtime.escalation.replied(message.reply_to_text)
         try:
             runtime.intake.handle(message, reply)
@@ -368,16 +375,8 @@ class ServiceHost:
                 lead.catchup.run_if_due(now)
             except Exception:  # never stops the scheduler
                 log.exception("reels catch-up failed")
-        posts = getattr(runtime, "posts", None)
-        if posts is not None and not held:  # scheduled posts, once a minute; held while off
-            posts.schedule.tick(now)
-            try:  # an approval he granted whose job is gone is still carried out
-                posts.sweep.tick(now)
-            except Exception:  # never stops the scheduler
-                log.exception("granted publish sweep failed")
-            chiku = getattr(posts, "chiku", None)
-            if chiku is not None:  # Chiku bridge jobs -> studio assets -> approval card
-                chiku.tick(now)
+        if not held:
+            self._tick_posts(runtime, now)
         automations = getattr(runtime, "automations", None)
         if automations is not None and active:  # holds its own fires while switched off
             try:
@@ -385,7 +384,7 @@ class ServiceHost:
             except Exception:  # one bad automation must not stop the scheduler
                 log.exception("automations failed")
         growth = getattr(runtime, "growth", None)
-        if growth is not None and active:  # Kabir's morning and Monday reports; one cheap check per tick
+        if growth is not None and active:  # Kabir's morning and Monday reports; a cheap check
             try:
                 growth.run_if_due(now)
             except Exception:  # a failed report must not stop the scheduler
@@ -400,6 +399,20 @@ class ServiceHost:
         self._prune_events_if_due(runtime)
         runtime.bus.flush_due()
         runtime.heartbeat.beat()
+
+    def _tick_posts(self, runtime: Runtime, now: datetime) -> None:
+        """Scheduled posts (once a minute), the granted ones and the Chiku inbox."""
+        posts = getattr(runtime, "posts", None)
+        if posts is None:
+            return
+        posts.schedule.tick(now)
+        try:  # an approval he granted whose job is gone is still carried out
+            posts.sweep.tick(now)
+        except Exception:  # never stops the scheduler
+            log.exception("granted publish sweep failed")
+        chiku = getattr(posts, "chiku", None)
+        if chiku is not None:  # Chiku bridge jobs -> studio assets -> approval card
+            chiku.tick(now)
 
     def _backup_if_due(self) -> None:
         """One database backup per day, named by date, so a restart never doubles it."""

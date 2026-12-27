@@ -23,6 +23,24 @@ class State(StrEnum):
     OFF = "off"
 
 
+PHASES: dict[State, str] = {
+    State.WAKE: "activated",
+    State.THINKING: "processing",
+    State.SPEAKING: "responding",
+    State.DND: "sleeping",
+}
+
+
+def phase_of(state: State, member: str = "", hint: str = "") -> str:
+    """The conversation's step: idle, activated, listening, processing, executing,
+    responding, follow_up or sleeping. `hint` is what only the talk itself knows."""
+    if state is State.LISTENING:
+        return hint or ("listening" if member else "idle")
+    if state is State.THINKING and hint:
+        return hint
+    return PHASES.get(state, "idle")
+
+
 COLOURS: dict[State, str] = {
     State.LISTENING: "#00d4ff",
     State.WAKE: "#ffb547",

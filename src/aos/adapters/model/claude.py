@@ -20,7 +20,7 @@ from typing import Any, cast
 
 import anthropic
 
-from aos.ports.model import Completion, ContextItem, ModelTimeout, ModelUnavailable
+from aos.ports.model import Completion, ContextItem, ModelRetired, ModelTimeout, ModelUnavailable
 
 log = logging.getLogger(__name__)
 
@@ -144,7 +144,8 @@ class ClaudeProvider:
             raise ModelUnavailable(msg) from failure
         except anthropic.APIStatusError as failure:
             msg = f"the model refused the request ({failure.status_code}): {failure.message}"
-            raise ModelUnavailable(msg) from failure
+            kind = ModelRetired if failure.status_code in {404, 410} else ModelUnavailable
+            raise kind(msg) from failure
         except anthropic.APIConnectionError as failure:
             msg = f"could not reach the model: {failure}"
             raise ModelUnavailable(msg) from failure

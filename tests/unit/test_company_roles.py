@@ -1,4 +1,4 @@
-"""The company roles: Chief of Staff (the owner is the CEO), CTO, QA Manager, Social Media & Content Manager, Video Editor."""
+"""The company roles: Chief of Staff, CTO, QA Manager, Social Media & Content, Video Editor."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def test_the_titles_and_keys() -> None:
 
 def test_every_brief_frames_the_owner_as_boss_and_a_high_bar() -> None:
     for m in TEAM:
-        assert "He is the owner and your boss" in m.brief, m.key
+        assert "He is the Owner & CEO and your boss" in m.brief, m.key
         assert "one firm recommendation" in m.brief, m.key
         assert "ghumr.in" not in m.brief.lower()
         assert "Boss Assistant" not in m.brief
@@ -77,7 +77,7 @@ def test_a_personal_request_goes_to_the_ceo() -> None:
 def test_the_conversation_voice_keeps_the_boss_framing() -> None:
     for m in TEAM:
         voice = voice_of(m)
-        assert "He is the owner and your boss" in voice
+        assert "He is the Owner & CEO and your boss" in voice
         assert m.name in voice and m.title in voice
 
 

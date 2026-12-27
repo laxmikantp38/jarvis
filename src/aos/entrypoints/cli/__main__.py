@@ -119,6 +119,7 @@ def main(argv: list[str] | None = None) -> int:
     add_growth_parsers(sub)
     tuner = sub.add_parser("voice-test", help="tune the wake word (service stopped or muted)")
     tuner.add_argument("--files", help="measure WAV files instead of the mic")
+    tuner.add_argument("--echo", action="store_true", help="measure echo cancellation here")
 
     args = parser.parse_args(argv)
     if args.command == "set-secret":
@@ -136,6 +137,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "eval":
         return eval_dispatch(args)
     if args.command == "voice-test":
+        if args.echo:
+            return voice_test(["--echo"])
         return voice_test(["--files", args.files] if args.files else [])
     if args.command == "telegram-login":
         return telegram_login(KeyringSecretStore())

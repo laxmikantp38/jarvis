@@ -34,7 +34,7 @@ async function closeWindow(): Promise<void> {
   window.close();
 }
 
-/** The owner chip at the top right, with its menu: Quit stops the whole service. */
+/** The owner chip at the top right, with its menu: Shut down, at its end, stops the whole service. */
 export function OwnerMenu() {
   const { overview } = useLive();
   const owner = overview?.owner ?? "Owner";
@@ -69,40 +69,34 @@ export function OwnerMenu() {
   };
 
   return (
-    <div className="hidden items-center gap-2 md:flex">
-    <button
-      type="button"
-      data-testid="shutdown-button"
-      aria-label={`Shut down ${name}`}
-      title={`Shut down ${name} completely: this screen, the service and everything it runs`}
-      disabled={busy || !name}
-      onClick={() => void quit()}
-      className="flex items-center gap-2 rounded-2xl border border-bad/50 bg-[#2a0f18]/80 px-3 py-2.5 text-sm font-semibold text-bad shadow-[0_0_12px_rgba(255,77,109,0.18)] hover:border-bad hover:bg-[#3a1220] disabled:cursor-not-allowed disabled:opacity-40"
-    >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M12 3v9M6.3 6.3a8 8 0 1011.4 0" /></svg>
-      Shut down
-    </button>
-    <div ref={box} className="relative">
+    <div ref={box} className="relative hidden shrink-0 md:block">
       <button
         type="button"
         data-testid="owner-menu"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label={`${owner}, Owner & CEO: menu`}
+        title={`${owner}, Owner & CEO`}
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-3 rounded-2xl border border-cyan/30 bg-[#0b1a2e]/80 py-1.5 pl-2 pr-3 text-left shadow-[0_0_14px_rgba(0,191,255,0.15)] hover:border-cyan/60"
+        onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+        className="flex items-center gap-2 rounded-2xl border border-cyan/30 bg-[#0b1a2e]/80 py-1 pl-1 pr-2 text-left shadow-[0_0_14px_rgba(0,191,255,0.15)] hover:border-cyan/60"
       >
         <OwnerPhoto owner={owner} />
-        <span className="leading-tight">
+        <span className="hidden whitespace-nowrap leading-tight min-[1800px]:block">
           <span className="block text-sm font-semibold">{owner}</span>
           <span className="block text-xs text-ink-dim">Owner &amp; CEO</span>
         </span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={`text-ink-dim ${open ? "rotate-180" : ""}`} aria-hidden><path d="M6 9l6 6 6-6" /></svg>
       </button>
       {open && (
-        <div role="menu" aria-label="Owner" className="absolute right-0 top-full z-30 mt-2 w-56 rounded-xl border border-cyan/30 bg-[#0b1a2e] p-1.5 shadow-[0_0_18px_rgba(0,191,255,0.25)]">
-          <button type="button" role="menuitem" disabled={busy || !name} onClick={() => void quit()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-bad hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40">
+        <div role="menu" aria-label="Owner" onKeyDown={(e) => e.key === "Escape" && setOpen(false)} className="absolute right-0 top-full z-30 mt-2 w-60 rounded-xl border border-cyan/30 bg-[#0b1a2e] p-1.5 shadow-[0_0_18px_rgba(0,191,255,0.25)]">
+          <p className="border-b border-white/10 px-3 pb-2 pt-1 text-sm font-semibold">
+            {owner}
+            <span className="block text-xs font-normal text-ink-dim">Owner &amp; CEO</span>
+          </p>
+          <button type="button" role="menuitem" data-testid="shutdown-button" title={`Shut down ${name} completely: this screen, the service and everything it runs`} disabled={busy || !name} onClick={() => void quit()} className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-bad hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M12 3v9M6.3 6.3a8 8 0 1011.4 0" /></svg>
-            Quit {name}
+            Shut down {name}
           </button>
         </div>
       )}
@@ -120,7 +114,6 @@ export function OwnerMenu() {
           </div>
         </div>
       )}
-    </div>
     </div>
   );
 }

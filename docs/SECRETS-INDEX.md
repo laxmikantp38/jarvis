@@ -49,6 +49,13 @@ Listed 2026-12-27: 26 entries. This file never holds a value.
 | `bi_api_key_ghumr` | Read-only access to GHUMR store data |
 | `cloudflare_api_key` | Cloudflare |
 
+## Made by the program
+
+| Name | Used for |
+|---|---|
+| `identity_key_live`, `identity_key_dev` | The key of the encrypted voice and face profiles (Settings > People and voices). Made at the first enrolment, changed at every deletion. Never copy it: without it the profiles are locked and people enrol again |
+| `device_key_live`, `device_key_dev` | This computer's own key for its paired computers (Settings > Devices). Made the first time it is needed. Never copy it to another computer: two computers would be taken for one. Without it, pair again |
+
 ## Not in the keyring
 
 - `CHIKU_BRIDGE_TOKEN`: Windows user environment variable (Chiku bridge).

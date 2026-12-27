@@ -58,7 +58,7 @@ def test_repeated_reshuffles_never_repeat_a_pick_and_then_say_so(world: World) -
     last = world.inbox().reshuffle("ghumr-test-1")
     assert not last.ok and "no other one" in last.message
     assert world.result(folder)["music"]["track"] == done.chosen  # unchanged by the refusal
-    assert world.stored(folder)["studio"]["music"]["track_path"] == done.chosen
+    assert world.record(folder)["music"]["track_path"] == done.chosen
 
 
 def test_a_restart_after_a_reshuffle_keeps_the_new_version_and_sends_no_card(world: World) -> None:
@@ -107,7 +107,7 @@ def test_a_failed_mix_changes_nothing(world: World) -> None:
     done = world.inbox().reshuffle("ghumr-test-1")
     assert not done.ok and "silent" in done.message
     assert (folder / "reel-final.mp4").read_bytes() == before
-    assert world.stored(folder)["studio"]["music"]["track_path"] == first
+    assert world.record(folder)["music"]["track_path"] == first
     assert world.result(folder)["status"] == "awaiting_approval"
     world.restart().run_once()
     assert len(world.notified) == 1

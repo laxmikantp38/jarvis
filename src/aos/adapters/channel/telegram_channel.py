@@ -252,6 +252,7 @@ class TelegramChannel:
             text=text,
             received_at=utc_now(),
             reply_to_text=(quoted.text or quoted.caption or "") if quoted is not None else "",
+            secondhand=_secondhand(message),
         )
         # Hand back to the synchronous world; intake owns what happens next.
         await asyncio.get_running_loop().run_in_executor(None, self._handler, inbound)
@@ -293,6 +294,7 @@ class TelegramChannel:
             text=text,
             received_at=utc_now(),
             voice=True,
+            secondhand=_secondhand(message),
         )
         await loop.run_in_executor(None, self._handler, inbound)
 
@@ -436,6 +438,12 @@ def addressed_text(text: str, username: str) -> str | None:
     if username and bot.lower() == username.lower():
         return f"{command}{space}{rest}"
     return None
+
+
+def _secondhand(message: Any) -> bool:
+    """Forwarded from elsewhere, or not in a private chat."""
+    forwarded = getattr(message, "forward_origin", None) is not None
+    return forwarded or getattr(getattr(message, "chat", None), "type", "private") != "private"
 
 
 def _buttons(approvals: tuple[str, ...], feedback: str = "") -> InlineKeyboardMarkup | None:

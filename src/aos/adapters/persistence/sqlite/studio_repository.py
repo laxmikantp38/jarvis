@@ -132,6 +132,7 @@ def _asset(doc: dict[str, Any]) -> Asset:
         format=doc.get("format", ""),
         slides=_strings(doc.get("slides")),
         youtube=_mapping(doc.get("youtube")),
+        followups=_mapping(doc.get("followups")),
     )
 
 

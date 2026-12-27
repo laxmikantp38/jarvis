@@ -56,6 +56,7 @@ from aos.app.agent.loop import Agent
 from aos.app.ai.registry import AiRegistry
 from aos.app.ai.usage import UsageRecorder, UsageService
 from aos.app.briefing.commute import CommuteBriefing
+from aos.app.computer.control import ComputerControl
 from aos.app.content.footage_watch import FootageWatch
 from aos.app.context.modes import Modes
 from aos.app.deciding.advisor import Advisor
@@ -77,11 +78,8 @@ from aos.app.intake.router import Intake
 from aos.app.intake.slash import recent_videos
 from aos.app.marketing.autopilot import Autopilot
 from aos.app.marketing.destinations import PublishGuard, sync_connected
-from aos.app.marketing.post_snapshot import TOOL as PUBLISH
-from aos.app.marketing.post_snapshot import PostSnapshots, open_publish_approvals
 from aos.app.marketing.social_health import SocialHealth
 from aos.app.marketing.studio import Studio
-from aos.app.marketing.tools import studio_tools
 from aos.app.meeting.meeting import Meetings
 from aos.app.notification.escalator import Escalator
 from aos.app.review.weekly import WeeklyReview
@@ -104,9 +102,12 @@ from aos.domain.team.members import roster_of
 from aos.entrypoints.service.ai_wiring import build_ai_registry, build_usage
 from aos.entrypoints.service.automation_wiring import Automations, automations_for, quiet
 from aos.entrypoints.service.autopilot_wiring import autopilot_of, workspace_of
+from aos.entrypoints.service.browser_wiring import hold_screen
 from aos.entrypoints.service.call_wiring import member_talk, owner_ring
 from aos.entrypoints.service.channel_wiring import account_of, approvals_waiting
 from aos.entrypoints.service.channel_wiring import channels_for as _channels_for
+from aos.entrypoints.service.computer_wiring import with_computer
+from aos.entrypoints.service.device_wiring import Devices
 from aos.entrypoints.service.event_wiring import activity_timeline, approval_announcer, event_bus
 from aos.entrypoints.service.feedback_wiring import build_feedback, feedback_commands
 from aos.entrypoints.service.growth_wiring import attach_growth
@@ -117,8 +118,8 @@ from aos.entrypoints.service.live_call_wiring import live_calls
 from aos.entrypoints.service.media_wiring import Media, build_media
 from aos.entrypoints.service.meeting_wiring import build_meetings
 from aos.entrypoints.service.notify_wiring import TeamNotify
-from aos.entrypoints.service.post_wiring import PostFlow, attach_posts
-from aos.entrypoints.service.role_wiring import build_role, gate_channels, hold_publishing
+from aos.entrypoints.service.post_wiring import PostFlow, attach_posts, publish_tools
+from aos.entrypoints.service.role_wiring import build_role, gated
 from aos.entrypoints.service.scope_wiring import (
     job_scope,
     scoped_file_tools,
@@ -140,7 +141,6 @@ from aos.entrypoints.service.team_wiring import (
 from aos.entrypoints.service.tool_wiring import base_tools
 from aos.entrypoints.service.voice_wiring import VoiceLive
 from aos.ports.channel import Channel
-from aos.ports.execution import Tool
 from aos.ports.persistence.inbound import InboundRepository
 
 log = logging.getLogger(__name__)
@@ -203,21 +203,15 @@ class Runtime:
     posts: PostFlow | None = None
     growth: GrowthService | None = None
     lead: LeadRun | None = None
-
-
-def _studio_tools(studio: Studio, executor: Executor, teams: list[Team]) -> dict[str, Tool]:
-    """The studio's tools; a publish approval pins the exact post (media, caption, where, when)."""
-    executor.snapshots[PUBLISH] = PostSnapshots(studio)
-    open_approvals = open_publish_approvals(executor.approvals, utc_now)
-    return {t.name: t for t in studio_tools(studio, job_scope(teams), open_approvals)}
+    computer: ComputerControl | None = None
+    devices: Devices | None = None
 
 
 def build(settings: Settings, *, eval_mode: bool = False, service: bool = False) -> Runtime:
     # eval_mode leaves the job queue alone, so an evaluation can run beside the service.
     zone = settings.zone
 
-    engine = create_sqlite_engine(paths.database_file(settings.environment))
-    sessions = session_factory(engine)
+    sessions = session_factory(create_sqlite_engine(paths.database_file(settings.environment)))
     triggers = SqliteTriggerRepository(sessions)
     footage = SqliteFootageRepository(sessions)
     projects = SqliteProjectRepository(sessions)
@@ -267,8 +261,8 @@ def build(settings: Settings, *, eval_mode: bool = False, service: bool = False)
         settings, lambda: secret(NVIDIA_KEY), lambda: secret(ELEVENLABS_KEY), utc_now
     )
     role = build_role(settings, bus, service=service)  # which computer is the main one
-    found = _channels_for(settings, media, approvals_waiting(executor), role)
-    channels = gate_channels(found, role)
+    hold_screen(executor, role, pause)  # the browser waits on standby and while off
+    channels = gated(_channels_for(settings, media, approvals_waiting(executor), role), role)
     notifier = ChannelNotifier(
         channels=[c for c in channels if c is not account_of(channels)],
         account=account_of(channels),
@@ -278,6 +272,7 @@ def build(settings: Settings, *, eval_mode: bool = False, service: bool = False)
         modes=modes,
         workspace_name=lambda key: _workspace_name(projects, key),
         switched_off=switched_off(pause),
+        standby=role.refusal,
         **spoken_delivery(settings, media, bus),
     )
     # Only a live run is allowed to make the machine shriek. In dev the noisy
@@ -292,7 +287,7 @@ def build(settings: Settings, *, eval_mode: bool = False, service: bool = False)
         sessions,
         settings,
     )
-    tools.update(_studio_tools(studio, executor, teams))
+    tools.update(publish_tools(studio, executor, teams, role))
     fallback = model_talk(settings)
 
     def reload_studio() -> str:
@@ -324,9 +319,9 @@ def build(settings: Settings, *, eval_mode: bool = False, service: bool = False)
         recover=not eval_mode,
         member_states=SqliteMemberStateRepository(sessions),
         holds=lambda job: role.holds(job.created_at),
+        role=role,
     )
     teams.append(team)
-    hold_publishing(role, executor, studio)
     studio.guard = PublishGuard(projects, social_accounts, team.member, executor.actions, utc_now)
     tools.update(
         {t.name: t for t in team_and_memory_tools(team, project_memory)}
@@ -377,118 +372,120 @@ def build(settings: Settings, *, eval_mode: bool = False, service: bool = False)
         enabled=settings.telegram_caller.member_calls,
         limit_s=settings.telegram_caller.member_call_seconds,
     )
-    return Runtime(
-        posts=(
-            posts := attach_posts(
-                settings, studio, executor, sessions, channels, team, (ai, fallback, None)
-            )
-        ),
-        voice_live=voice_live,
-        role=role,
-        social_health=(social := attach_social(settings, studio, sessions, health_alert(channels))),
-        quit=QuitSwitch(paths.quit_flag(settings.environment), bus.emit, utc_now),
-        settings=settings,
-        automations=automations_for(settings, sessions, team, review, tools),
-        growth=attach_growth(
-            settings, team, executor, tools, pause, notifier,
-            briefs=posts.chiku.briefs if posts.chiku is not None else None,
-        ),
-        inbound=SqliteInboundRepository(sessions),
-        feedback=(feedback := build_feedback(sessions, project_memory, utc_now)),
-        activity=activity_timeline(sessions),
-        clock=SystemClock(zone),
-        zone=zone,
-        heartbeat=always_on.heartbeat,
-        triggers=triggers,
-        footage=footage,
-        projects=projects,
-        social_accounts=social_accounts,
-        project_memory=project_memory,
-        tasks=tasks,
-        events=events,
-        facts=facts,
-        goals=goal_store,
-        ledger=ledger,
-        goal_engine=goal_engine,
-        channels=channels,
-        notifier=notifier,
-        advisor=advisor,
-        modes=modes,
-        briefing=briefing,
-        reels=reels,
-        decisions=decisions,
-        experiments=experiments,
-        review=review,
-        executor=executor,
-        agent=None,
-        team=team,
-        bus=bus,
-        ai=ai,
-        usage=UsageService(usage_repo, ai, zone, utc_now, budget=budget),
-        studio=studio,
-        media=media,
-        autopilot=(
-            autopilot := autopilot_of(
-                settings, team, projects, studio, lambda: pause.paused, social=social
-            )
-        ),
-        lead=attach_lead(
-            settings,
-            team,
-            studio,
-            executor,
-            autopilot,
-            lambda: workspace_of(projects, autopilot.brands[0] if autopilot.brands else ""),
-            lambda: pause.paused,
-            notifier,
-        ),
-        waking=always_on.waking,
-        scheduler=always_on.scheduler,
-        footage_watch=FootageWatch(
-            footage=footage,
-            checks=SqliteDailyCheckLog(sessions),
-            notifier=notifier,
+    return with_computer(
+        Runtime(
+            posts=(
+                posts := attach_posts(
+                    settings, studio, executor, sessions, channels, team, (ai, fallback, None)
+                )
+            ),
+            voice_live=voice_live,
+            role=role,
+            social_health=(social := attach_social(settings, studio, sessions, health_alert(channels))),
+            quit=QuitSwitch(paths.quit_flag(settings.environment), bus.emit, utc_now),
+            settings=settings,
+            automations=automations_for(settings, sessions, team, review, tools),
+            growth=attach_growth(
+                settings, team, executor, tools, pause, notifier,
+                briefs=posts.chiku.briefs if posts.chiku is not None else None,
+            ),
+            inbound=SqliteInboundRepository(sessions),
+            feedback=(feedback := build_feedback(sessions, project_memory, utc_now)),
+            activity=activity_timeline(sessions),
+            clock=SystemClock(zone),
             zone=zone,
-            check_at=settings.content.check_time,
-            horizon_days=settings.content.horizon_days,
-        ),
-        intake=Intake(
+            heartbeat=always_on.heartbeat,
             triggers=triggers,
             footage=footage,
             projects=projects,
+            social_accounts=social_accounts,
+            project_memory=project_memory,
             tasks=tasks,
-            capture=capture,
-            money=MoneyCommands(ledger=ledger, goals=goal_engine),
-            deciding=DecidingCommands(advisor=advisor, zone=zone, now=utc_now),
-            execution=ExecutionCommands(executor=executor, zone=zone, now=utc_now),
-            commute=CommuteCommands(modes=modes, briefing=briefing),
-            reels=ContentCommands(content=reels, footage=footage, zone=zone, now=utc_now),
-            judgement=JudgementCommands(
-                decisions=decisions, experiments=experiments, zone=zone, now=utc_now
-            ),
+            events=events,
+            facts=facts,
+            goals=goal_store,
+            ledger=ledger,
+            goal_engine=goal_engine,
+            channels=channels,
+            notifier=notifier,
+            advisor=advisor,
+            modes=modes,
+            briefing=briefing,
+            reels=reels,
+            decisions=decisions,
+            experiments=experiments,
             review=review,
-            waking=always_on.waking,
+            executor=executor,
             agent=None,
-            zone=zone,
-            agent_name=settings.agent_name,
-            horizon_days=settings.content.horizon_days,
-            now=utc_now,
             team=team,
-            reload=reload_studio,
-            videos=lambda: recent_videos(SqliteAssetRepository(sessions)),
+            bus=bus,
+            ai=ai,
+            usage=UsageService(usage_repo, ai, zone, utc_now, budget=budget),
+            studio=studio,
+            media=media,
+            autopilot=(
+                autopilot := autopilot_of(
+                    settings, team, projects, studio, lambda: pause.paused, social=social
+                )
+            ),
+            lead=attach_lead(
+                settings,
+                team,
+                studio,
+                executor,
+                autopilot,
+                lambda: workspace_of(projects, autopilot.brands[0] if autopilot.brands else ""),
+                lambda: pause.paused,
+                notifier,
+            ),
+            waking=always_on.waking,
+            scheduler=always_on.scheduler,
+            footage_watch=FootageWatch(
+                footage=footage,
+                checks=SqliteDailyCheckLog(sessions),
+                notifier=notifier,
+                zone=zone,
+                check_at=settings.content.check_time,
+                horizon_days=settings.content.horizon_days,
+            ),
+            intake=Intake(
+                triggers=triggers,
+                footage=footage,
+                projects=projects,
+                tasks=tasks,
+                capture=capture,
+                money=MoneyCommands(ledger=ledger, goals=goal_engine),
+                deciding=DecidingCommands(advisor=advisor, zone=zone, now=utc_now),
+                execution=ExecutionCommands(executor=executor, zone=zone, now=utc_now),
+                commute=CommuteCommands(modes=modes, briefing=briefing),
+                reels=ContentCommands(content=reels, footage=footage, zone=zone, now=utc_now),
+                judgement=JudgementCommands(
+                    decisions=decisions, experiments=experiments, zone=zone, now=utc_now
+                ),
+                review=review,
+                waking=always_on.waking,
+                agent=None,
+                zone=zone,
+                agent_name=settings.agent_name,
+                horizon_days=settings.content.horizon_days,
+                now=utc_now,
+                team=team,
+                reload=reload_studio,
+                videos=lambda: recent_videos(SqliteAssetRepository(sessions)),
+                system=always_on.actions,
+                meetings=(meetings := build_meetings(settings, team, bus, projects, TeamNotify(channels))),
+                models=ModelCommand(ai, lambda: roster_of(settings), zone, utc_now),
+                feedback=feedback_commands(feedback, utc_now),
+                posts=posts.commands,
+            ),
+            meetings=meetings,
             system=always_on.actions,
-            meetings=(meetings := build_meetings(settings, team, bus, projects, TeamNotify(channels))),
-            models=ModelCommand(ai, lambda: roster_of(settings), zone, utc_now),
-            feedback=feedback_commands(feedback, utc_now),
-            posts=posts.commands,
-        ),
-        meetings=meetings,
-        system=always_on.actions,
-        health=always_on.health,
-        watchdog=always_on.watchdog,
-        lifecycle=always_on.lifecycle,
-        loop=always_on.loop,
-        escalation=always_on.escalation,
+            health=always_on.health,
+            watchdog=always_on.watchdog,
+            lifecycle=always_on.lifecycle,
+            loop=always_on.loop,
+            escalation=always_on.escalation,
+        )
     )
 
 

@@ -1,8 +1,10 @@
 """The words of a Chiku reel's approval card on Telegram: short, exact, readable on a phone.
 
 Product, price, sizes, the caption, where it goes and which song was chosen, under 700
-characters. The facts reach the card as asset notes (written here, read back here), so the generic
-post card needs no knowledge of Chiku beyond calling `card_html`.
+characters. Other words that go public (another caption, the YouTube title, the first comment,
+the story) follow, each cut to a line or two; the card says so, and the app has them in full. The
+facts reach the card as asset notes (written here, read back here), so the generic post card needs
+little knowledge of Chiku beyond calling `card_html`.
 """
 
 from __future__ import annotations
@@ -12,6 +14,12 @@ from dataclasses import dataclass
 from html import escape
 
 LIMIT = 700
+FULL_LIMIT = 1000
+"""With the other words too: still one Telegram media caption (1,024)."""
+MORE_ROOM, LEAST_ROOM = 130, 40
+CAPTION_LEAST = 120
+CUT_NOTE = "\u2026 = cut here; full text in the app"
+_QUERY = re.compile(r"(https?://[^\s?]+)\?\S+")
 TEST_LINE = "\U0001f9ea <b>TEST MODE</b>: nothing goes public"
 LIVE_LINE = "\U0001f7e2 <b>LIVE</b>: goes public when you approve"
 _PRODUCT = "Product: "
@@ -56,6 +64,25 @@ class Facts:
     live: bool
     approval_id: str
     version: str
+    more: tuple[tuple[str, str], ...] = ()
+    """(heading, words) for everything else that goes public with this approval."""
+
+
+def _cut(words: str, room: int) -> str:
+    """One line; a link's tags and longer text end in an ellipsis."""
+    line = _QUERY.sub("\\1?\u2026", " ".join(words.split()))
+    return line if len(line) <= room else line[: room - 1].rstrip() + "\u2026"
+
+
+def _more(sections: tuple[tuple[str, str], ...], left: int) -> list[str]:
+    """The other public words, sharing what the head and a short caption leave of the card."""
+    if not sections:
+        return []
+    fixed = sum(len(f"<b>{escape(label)}:</b> \n") for label, _ in sections)
+    room = (left - fixed - CAPTION_LEAST - len(CUT_NOTE)) // len(sections)
+    room = max(LEAST_ROOM, min(MORE_ROOM, room))
+    lines = [f"<b>{escape(label)}:</b> {escape(_cut(words, room))}" for label, words in sections]
+    return [*lines, f"<i>{CUT_NOTE}</i>"]
 
 
 def facts_from_notes(notes: tuple[str, ...]) -> tuple[str, str, str, str, str]:
@@ -89,9 +116,10 @@ def card_html(facts: Facts) -> str:
         song,
     ]
     foot = f"<i>approval {escape(facts.approval_id)} \u00b7 v{escape(facts.version)}</i>"
-    used = len("\n".join([*head, foot])) + len("<blockquote></blockquote>") + 8
-    room = max(60, LIMIT - used)
+    more = _more(facts.more, FULL_LIMIT - len("\n".join([*head, foot])))
+    used = len("\n".join([*head, *more, foot])) + len("<blockquote></blockquote>") + 8
+    room = max(60, (FULL_LIMIT if more else LIMIT) - used)
     caption = " ".join(facts.caption.split())
     if len(caption) > room:
         caption = caption[: room - 1].rsplit(" ", 1)[0] + "\u2026"
-    return "\n".join([*head, f"<blockquote>{escape(caption)}</blockquote>", foot])
+    return "\n".join([*head, f"<blockquote>{escape(caption)}</blockquote>", *more, foot])

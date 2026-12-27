@@ -11,6 +11,7 @@ import { Budgets } from "./ai/Budgets";
 import { Feedback } from "./ai/Feedback";
 import { Models } from "./ai/Models";
 import { Providers } from "./ai/Providers";
+import { RetiredModels } from "./ai/RetiredModels";
 import { Router } from "./ai/Router";
 import { Health, Usage } from "./ai/Usage";
 import { Capabilities } from "./ai/Capabilities";
@@ -71,6 +72,7 @@ export function AiControl() {
         </Card>
       )}
       {registry.error && reg && <p role="alert" className="text-sm text-warn">Could not refresh: {registry.error}</p>}
+      {reg && <RetiredModels reg={reg} done={done} />}
       {reg && tab === "router" && <Router reg={reg} done={done} />}
       {reg && tab === "providers" && <Providers reg={reg} done={done} />}
       {reg && tab === "models" && <Models reg={reg} done={done} />}

@@ -67,6 +67,7 @@ class VoiceMemory:
         self._turns: list[dict[str, str]] = []
         self._follow_ups: list[dict[str, str]] = []
         self._quiet: dict[str, str] = {}
+        self._action: dict[str, str] = {}
         self._load()
 
     @classmethod
@@ -93,6 +94,20 @@ class VoiceMemory:
         oldest = utc_now() - TURN_AGE
         with self._lock:
             return [t for t in self._turns if _when(t) >= oldest]
+
+    # ------------------------------------------------------------------ the last action
+
+    def acted(self, tool: str, target: str, status: str) -> None:
+        """The last tool used, so "close it" or "continue" has something to refer to."""
+        entry = {"tool": tool, "target": target, "status": status, "at": utc_now().isoformat()}
+        with self._lock:
+            self._action = entry
+            self._save()
+
+    def last_action(self) -> dict[str, str]:
+        with self._lock:
+            fresh = self._action and _when(self._action) >= utc_now() - TURN_AGE
+            return dict(self._action) if fresh else {}
 
     # ------------------------------------------------------------------ follow-ups
 
@@ -162,6 +177,7 @@ class VoiceMemory:
             self._turns = [_strings(t) for t in data.get("turns", [])][-TURNS_KEPT:]
             self._follow_ups = [_strings(f) for f in data.get("follow_ups", [])]
             self._quiet = _strings(data.get("quiet") or {})
+            self._action = _strings(data.get("last_action") or {})
         except (OSError, ValueError, AttributeError, TypeError):
             log.warning("the voice memory file could not be read; starting empty", exc_info=True)
             self._turns, self._follow_ups, self._quiet = [], [], {}
@@ -173,6 +189,8 @@ class VoiceMemory:
         body: dict[str, Any] = {"turns": self._turns, "follow_ups": self._follow_ups}
         if self._quiet:
             body["quiet"] = self._quiet
+        if self._action:
+            body["last_action"] = self._action
         temporary = self.path.with_suffix(".tmp")
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -221,7 +239,7 @@ def recap(sources: RecapSources) -> str:
         f"Now: {local:%a} {local.day} {local:%b %Y}, {local:%H:%M} ({sources.zone.key}). "
         "Every time you say or set is in this zone.",
     ]
-    for section in (_remembered, _reminders, _follow_ups):
+    for section in (_remembered, _reminders, _follow_ups, _last_action):
         lines += _safely(section, sources, now)
     title, *turns = _safely(_recent, sources, now) or [""]
     # The oldest turns go first when it is too long: the newest matter most.
@@ -279,6 +297,17 @@ def _follow_ups(sources: RecapSources, _now: datetime) -> list[str]:
     if not items:
         return []
     return ["Work you handed to the team and promised to report on:", *items]
+
+
+def _last_action(sources: RecapSources, _now: datetime) -> list[str]:
+    done = sources.memory.last_action()
+    if not done:
+        return []
+    at = _when(done).astimezone(sources.zone)
+    return [
+        f"last_action: tool={done.get('tool', '')}, target={done.get('target', '')}, "
+        f"status={done.get('status', '')}, time={at:%a %H:%M}"
+    ]
 
 
 def _recent(sources: RecapSources, now: datetime) -> list[str]:

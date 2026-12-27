@@ -89,6 +89,8 @@ class InboundMessage:
     """Whose thread the owner has open when this is free text; empty for the chief."""
     reply_to_text: str = ""
     """The text of the message this one answers, where the channel says; empty otherwise."""
+    secondhand: bool = False
+    """Forwarded, or from a group: not his own words here, so never a command or a decision."""
 
 
 @dataclass(frozen=True, slots=True)

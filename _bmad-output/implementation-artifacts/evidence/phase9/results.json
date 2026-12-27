@@ -1,0 +1,578 @@
+{
+ "1600x960-command-center": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-office": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-workspaces": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-workspace-ghumr": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-projects": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-team": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-tasks": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-social": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-chiku": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-creator": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-content": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-calendar": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-dev": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-desktop": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-reports": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-activity": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-ai": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-alarms": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-automations": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-notifications": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-approvals": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-settings": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-settings-general": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-settings-voice": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-settings-mona": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-settings-people": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-settings-devices": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-worst-command-center": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-worst-creator": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-worst-desktop": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-worst-reports": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1600x960-worst-social": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-command-center": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-office": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-workspaces": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-workspace-ghumr": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-projects": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-team": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-tasks": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-social": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-chiku": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-creator": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-content": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-calendar": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-dev": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-desktop": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-reports": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-activity": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-ai": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-alarms": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-automations": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-notifications": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-approvals": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-settings": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-settings-general": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-settings-voice": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-settings-mona": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-settings-people": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-settings-devices": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-worst-command-center": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-worst-creator": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-worst-desktop": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-worst-reports": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1366x768-worst-social": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-command-center": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-office": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-workspaces": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-workspace-ghumr": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-projects": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-team": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-tasks": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-social": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-chiku": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-creator": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-content": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-calendar": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-dev": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-desktop": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-reports": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-activity": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-ai": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-alarms": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-automations": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-notifications": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-approvals": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-settings": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-settings-general": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-settings-voice": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-settings-mona": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-settings-people": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-settings-devices": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-worst-command-center": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-worst-creator": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-worst-desktop": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-worst-reports": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ },
+ "1920x1080-worst-social": {
+  "bar": [],
+  "scroll": 0,
+  "nan": false,
+  "failed": false
+ }
+}

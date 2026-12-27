@@ -68,6 +68,12 @@ class _Input(ctypes.Structure):
     _fields_ = (("type", wintypes.DWORD), ("u", _InputUnion))
 
 
+PROCESS_QUERY_LIMITED_INFORMATION, TOKEN_QUERY = 0x1000, 0x0008
+TOKEN_ELEVATION_TYPE, ELEVATION_FULL = 18, 2
+"""Full: more rights than his other programs. With UAC off nothing has more than the rest."""
+ERROR_ACCESS_DENIED = 5
+
+
 def _win32() -> tuple[Any, Any, Any]:
     """user32, kernel32 and dwmapi, or DesktopUnavailable off Windows."""
     windll = getattr(ctypes, "windll", None)
@@ -75,6 +81,34 @@ def _win32() -> tuple[Any, Any, Any]:
         msg = "this desktop adapter only runs on Windows"
         raise DesktopUnavailable(msg)
     return windll.user32, windll.kernel32, windll.dwmapi
+
+
+def is_elevated(pid: int) -> bool:
+    """Whether that program was started "as administrator". One that may not be looked at is."""
+    if getattr(ctypes, "WinDLL", None) is None:
+        return False
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined,unused-ignore]
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)  # type: ignore[attr-defined,unused-ignore]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    process = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not process:
+        denied: int = ctypes.get_last_error()  # type: ignore[attr-defined,unused-ignore]
+        return denied == ERROR_ACCESS_DENIED  # else it has ended
+    token = wintypes.HANDLE()
+    try:
+        if not advapi32.OpenProcessToken(
+            wintypes.HANDLE(process), TOKEN_QUERY, ctypes.byref(token)
+        ):
+            return True
+        kind, size = wintypes.DWORD(0), wintypes.DWORD(0)
+        read = advapi32.GetTokenInformation(
+            token, TOKEN_ELEVATION_TYPE, ctypes.byref(kind), ctypes.sizeof(kind), ctypes.byref(size)
+        )
+        return not read or kind.value == ELEVATION_FULL
+    finally:
+        if token:
+            kernel32.CloseHandle(token)
+        kernel32.CloseHandle(wintypes.HANDLE(process))
 
 
 def _keys(text: str) -> list[tuple[int, int, int]]:

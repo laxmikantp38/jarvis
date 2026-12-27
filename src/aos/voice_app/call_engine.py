@@ -1,11 +1,11 @@
 """The same live conversation on a Telegram call: his phone in place of the PC mic and speaker.
 
-What differs from the desktop: there is no wake gate (he answered, so the CEO speaks first with
-"Yes sir, <name> here."); saying a wake name ("Mona") switches member exactly as at the PC; and
-the call ends when he hangs up, after 30 s of quiet (with "I'll be here if you need me, sir.")
-or at a hard cap of 15 minutes. When the live connection is lost, the service's own voice says
-so on the call, the call ends and the hooks send him a text. Everything else (persona, voice
-style, tools, claim rules, echo gate, reconnects) is the desktop engine's own code.
+What differs from the desktop: there is no wake gate (he answered, so the Chief of Staff speaks
+first with "Yes sir, <name> here."); saying a wake name ("Mona") switches member exactly as at
+the PC; and the call ends when he hangs up, after 30 s of quiet (with "I'll be here if you need
+me, sir.") or at a hard cap of 15 minutes. When the live connection is lost, the service's own
+voice says so on the call, the call ends and the hooks send him a text. Everything else
+(persona, voice style, tools, claim rules, echo gate, reconnects) is the desktop engine's code.
 
 The engine is the `LiveTalk` the call adapter drives: `hear()` takes his audio, `hang_up()`
 ends it, `converse()` runs it on the call's own event loop.

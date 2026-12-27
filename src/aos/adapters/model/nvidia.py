@@ -27,16 +27,23 @@ from dataclasses import dataclass
 from typing import Any
 
 from aos.common import service_wait
-from aos.ports.model import Completion, ContextItem, ModelTimeout, ModelUnavailable
+from aos.ports.model import (
+    Completion,
+    ContextItem,
+    ModelRetired,
+    ModelTimeout,
+    ModelUnavailable,
+)
 
 log = logging.getLogger(__name__)
 
 NVIDIA_BASE = "https://integrate.api.nvidia.com/v1"
-DEFAULT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
+DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 MAX_TOKENS = 16_384
 # No streaming, so the socket is silent until the whole answer is ready.
 TIMEOUT = 600
 RATE_LIMITED = 429
+GONE = {404, 410}
 RETRY_STATUSES = {RATE_LIMITED, 500, 502, 503, 504}
 RETRY_WAITS = (3, 10)
 NO_IMAGES = "[An image was produced here, but this model cannot see images.]"
@@ -155,7 +162,8 @@ class OpenAICompatibleProvider:
                     with service_wait.waits_on(f"{self.label} answered {failure.code}; retrying"):
                         time.sleep(wait)
                     continue
-                raise ModelUnavailable(_explain(self.label, failure.code, detail)) from failure
+                kind = ModelRetired if failure.code in GONE else ModelUnavailable
+                raise kind(_explain(self.label, failure.code, detail)) from failure
             except TimeoutError as failure:
                 raise ModelTimeout(_late(limit)) from failure
             except (OSError, http.client.HTTPException) as failure:

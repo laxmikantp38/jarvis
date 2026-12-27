@@ -2,15 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { CommandBar } from "../components/CommandBar";
-import { HandsFree } from "../components/HandsFree";
 import { OwnerMenu } from "../components/OwnerMenu";
-import { PowerSwitch } from "../components/PowerSwitch";
-import { RoleSwitch } from "../components/RoleSwitch";
 import { ScreenGlow } from "../components/ScreenGlow";
-import { StatusPill } from "../components/StatusPill";
+import { StatusGroup } from "../components/status/StatusGroup";
 import { CountBadge } from "../components/ui";
 import { useNow } from "../lib/clock";
-import { systemHealth } from "../lib/health";
 import { ALL, useLive } from "../lib/live";
 import { MachineMeter } from "../components/MachineMeter";
 import { useBellCount } from "../lib/unread";
@@ -50,7 +46,7 @@ function Mark({ size = 44 }: { size?: number }) {
 
 /** Sidebar order from designs 07 and 08; "Workspaces" is a group between Virtual Office and Projects. */
 const NAV_BEFORE = ["", "office"];
-const NAV_AFTER = ["projects", "team", "tasks", "social", "chiku", "creator", "content", "calendar", "dev", "reports", "activity", "ai", "alarms", "automations", "notifications", "settings"];
+const NAV_AFTER = ["projects", "team", "tasks", "social", "chiku", "creator", "content", "calendar", "dev", "desktop", "reports", "activity", "ai", "alarms", "automations", "notifications", "settings"];
 /** The workspace tile colours of design 07. */
 const TILE: Record<string, string> = { ghumr: "#E8445A", bazaar: "#F58A1F", railzy: "#19B5C8", etu: "#8A5CF6" };
 const NAV_LABEL: Record<string, string> = { office: "Virtual Office (3D)", team: "AI Team" };
@@ -192,7 +188,7 @@ function Sidebar({
 
 function Bell({ badge }: { badge: number }) {
   return (
-    <Link to="/approvals" title="Waiting on you" aria-label={`${badge} waiting on you`} className="relative grid h-10 w-10 place-items-center rounded-full text-ink hover:text-cyan">
+    <Link to="/approvals" title="Waiting on you" aria-label={`${badge} waiting on you`} className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink hover:text-cyan">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M6 17V11a6 6 0 1112 0v6l2 2H4zM10 21h4" />
       </svg>
@@ -214,8 +210,8 @@ function DateTimeCard() {
   const date = at.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: zone });
   const time = at.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: zone });
   return (
-    <div className="hidden items-center gap-3 rounded-2xl border border-cyan/40 bg-[#0b1a2e]/80 px-4 py-1.5 shadow-[0_0_14px_rgba(0,191,255,0.2)] lg:flex">
-      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#7fdcff" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+    <div className="hidden h-[52px] shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl border border-cyan/40 bg-[#0b1a2e]/80 px-3 py-1 shadow-[0_0_14px_rgba(0,191,255,0.2)] lg:flex">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#7fdcff" strokeWidth="1.6" strokeLinecap="round" aria-hidden className="hidden 2xl:block">
         <rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M8 3v4M16 3v4" />
       </svg>
       <span className="leading-tight">
@@ -243,7 +239,7 @@ function TopBar({
   collapsed: boolean;
   menuRef: React.RefObject<HTMLButtonElement>;
 }) {
-  const { overview, workspaces, connected, error, checks, project, setProject } = useLive();
+  const { overview, workspaces, project, setProject } = useLive();
   const options = selectorOptions(workspaces, overview?.projects);
   const { pathname } = useLocation();
   const section = sectionFor(pathname);
@@ -252,14 +248,12 @@ function TopBar({
   const title = onSpace ? (options.find((w) => w.key === onSpace)?.name ?? section?.label) : section?.label;
   const subtitle = onSpace ? "Workspace" : subtitleFor(pathname, overview?.owner ?? "");
   const owner = overview?.owner ?? "Owner";
-  const health = systemHealth({ online: Boolean(overview?.online), connected, error, checks });
-  const paused = Boolean(overview?.paused);
   const hour = overview ? Number.parseInt(new Date(overview.now).toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: overview.zone }), 10) || 0 : 12;
   return (
-    <header className={`sticky top-0 z-20 flex h-[80px] items-center gap-3 px-6 ${onHome ? "md:pl-[45px]" : "border-b border-cyan/20 bg-[#071321]/85 backdrop-blur"}`}>
+    <header data-testid="topbar" className={`sticky top-0 z-20 flex h-[80px] items-center gap-2 px-3 2xl:gap-3 2xl:px-6 ${onHome ? "md:pl-[30px]" : "border-b border-cyan/20 bg-[#071321]/85 backdrop-blur"}`}>
       <button
         ref={menuRef}
-        className="rounded-lg border border-white/10 px-2.5 py-1.5 md:hidden"
+        className="shrink-0 rounded-lg border border-white/10 px-2.5 py-1.5 md:hidden"
         onClick={onMenu}
         aria-label="Open menu"
         aria-expanded={menuOpen}
@@ -268,7 +262,7 @@ function TopBar({
         ☰
       </button>
       <button
-        className={`hidden rounded-lg border border-white/10 px-2.5 py-1.5 text-ink-dim hover:text-ink ${onHome ? "" : "md:block"}`}
+        className={`hidden shrink-0 rounded-lg border border-white/10 px-2.5 py-1.5 text-ink-dim hover:text-ink ${onHome ? "" : "md:block"}`}
         onClick={onCollapse}
         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         aria-expanded={!collapsed}
@@ -277,43 +271,38 @@ function TopBar({
         ☰
       </button>
       {home ? (
-        <div className="min-w-0">
-          <h1 className="truncate font-display text-[24px] font-bold leading-tight">{greetingWord(hour)}, {owner} <span aria-hidden>👋</span></h1>
-          <p className="truncate text-[14px] text-ink/85">Here&apos;s your complete business &amp; creator overview</p>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate font-display text-[19px] font-bold leading-tight 2xl:text-[24px]">{greetingWord(hour)}, {owner} <span aria-hidden>👋</span></h1>
+          <p className="hidden truncate text-[14px] text-ink/85 min-[1800px]:block">Here&apos;s your complete business &amp; creator overview</p>
         </div>
       ) : (
-        <div className="flex min-w-0 items-center gap-3">
-          {section && section.icon && <span className="text-cyan"><Icon d={section.icon} /></span>}
-          <h1 className="truncate font-display text-[26px] font-bold leading-tight">{title ?? "Not found"}</h1>
-          {subtitle && <span className="hidden items-center gap-3 text-ink-dim lg:flex"><span aria-hidden>›</span><span className="truncate text-[15px]">{subtitle}</span></span>}
-        </div>
+        <>
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            {section && section.icon && <span className="hidden shrink-0 text-cyan 2xl:block"><Icon d={section.icon} /></span>}
+            <div className="min-w-0">
+              <h1 className="truncate font-display text-[17px] font-bold leading-tight 2xl:text-[23px]">{title ?? "Not found"}</h1>
+              {subtitle && <p className="hidden truncate text-[13px] text-ink-dim min-[1800px]:block">{subtitle}</p>}
+            </div>
+          </div>
+          <select
+            value={project}
+            onChange={(e) => setProject(e.target.value)}
+            aria-label="Workspace"
+            title={options.find((p) => p.key === project)?.name ?? "All Workspaces"}
+            className="w-[8.25rem] shrink-0 rounded-xl border border-cyan/40 bg-[#0b1a2e] py-2.5 pl-1.5 pr-0 text-[13px] font-medium shadow-[0_0_14px_rgba(0,191,255,0.18)] 2xl:w-[11rem] 2xl:px-2 2xl:text-sm"
+          >
+            <option value={ALL}>All Workspaces</option>
+            {options.map((p) => (
+              <option key={p.key} value={p.key}>{p.name}</option>
+            ))}
+          </select>
+        </>
       )}
-      <div className="ml-auto flex items-center gap-3 sm:gap-4">
-        {home ? (
-          <DateTimeCard />
-        ) : (
-          <>
-            <select
-              value={project}
-              onChange={(e) => setProject(e.target.value)}
-              aria-label="Workspace"
-              className="max-w-[9.5rem] rounded-xl border border-cyan/40 bg-[#0b1a2e] px-3 py-2.5 text-sm font-medium shadow-[0_0_14px_rgba(0,191,255,0.18)] sm:min-w-[12rem] sm:max-w-none"
-            >
-              <option value={ALL}>All Workspaces</option>
-              {options.map((p) => (
-                <option key={p.key} value={p.key}>{p.name}</option>
-              ))}
-            </select>
-            <StatusPill healthy={health.healthy} paused={paused} passed={health.passed} total={health.total} />
-          </>
-        )}
-        <RoleSwitch />
-        <PowerSwitch />
-        <HandsFree />
-        <MachineMeter />
-        <Bell badge={badge} />
-        <OwnerMenu />
-      </div>
+      {home && <DateTimeCard />}
+      <StatusGroup />
+      <MachineMeter />
+      <Bell badge={badge} />
+      <OwnerMenu />
     </header>
   );
 }

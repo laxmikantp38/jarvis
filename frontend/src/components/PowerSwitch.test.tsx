@@ -5,7 +5,7 @@ import type { PowerBody } from "./PowerSwitch";
 
 let answer: PowerBody | null = null;
 const reload = vi.fn();
-vi.mock("../lib/live", () => ({ useLive: () => ({ overview: { paused: false } }) }));
+vi.mock("../lib/live", () => ({ useLive: () => ({ overview: { paused: false, online: true }, connected: true, error: "", checks: [] }) }));
 vi.mock("../lib/resource", () => ({ useResource: () => ({ data: answer, error: "", loading: false, updatedAt: 1, reload }) }));
 
 afterEach(() => {
@@ -13,19 +13,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("shows ON, PAUSING with the running count, and OFF", () => {
+it("shows On, Pausing with the running count, and Off", () => {
   answer = { state: "on", since: null, running: 0 };
   const { rerender } = render(<PowerSwitch />);
-  expect(screen.getByTestId("power-switch").textContent).toBe("ON");
+  expect(screen.getByTestId("power-switch").textContent).toBe("SystemOn");
 
   answer = { state: "pausing", since: "2026-12-05T10:00:00Z", running: 2 };
   rerender(<PowerSwitch />);
-  expect(screen.getByTestId("power-switch").textContent).toBe("PAUSING (2)");
+  expect(screen.getByTestId("power-switch").textContent).toBe("SystemPausing 2");
   expect(screen.getByTestId("power-switch").dataset.state).toBe("pausing");
 
   answer = { state: "off", since: "2026-12-05T10:00:00Z", running: 0 };
   rerender(<PowerSwitch />);
-  expect(screen.getByTestId("power-switch").textContent).toBe("OFF");
+  expect(screen.getByTestId("power-switch").textContent).toBe("SystemOff");
 });
 
 it("asks before turning off and posts the new state", async () => {

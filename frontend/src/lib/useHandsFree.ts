@@ -14,6 +14,8 @@ export type VoiceLiveState = "listening" | "wake" | "thinking" | "speaking" | "m
 
 export interface VoiceLive {
   state: VoiceLiveState;
+  /** The talk's finer step: idle, activated, listening, processing, executing, responding, follow_up, sleeping. */
+  phase: string;
   muted: boolean;
   /** Who is talking (a first name), empty in the wake gate. */
   member: string;
@@ -42,7 +44,7 @@ export const VOICE_COLOURS: Record<VoiceLiveState, string> = {
 const STATES = new Set<string>(Object.keys(VOICE_COLOURS));
 
 /** Before the service has answered: nothing is claimed, and nothing glows. */
-export const UNKNOWN: VoiceLive = { state: "off", muted: false, member: "", mic_ok: false, enabled: false, level: 0, text: "" };
+export const UNKNOWN: VoiceLive = { state: "off", phase: "", muted: false, member: "", mic_ok: false, enabled: false, level: 0, text: "" };
 
 let current: VoiceLive = UNKNOWN;
 let known = false;
@@ -56,6 +58,7 @@ export function voiceOf(body: unknown): VoiceLive | null {
   const level = typeof raw.level === "number" && Number.isFinite(raw.level) ? Math.max(0, Math.min(1, raw.level)) : 0;
   return {
     state: raw.state as VoiceLiveState,
+    phase: typeof raw.phase === "string" ? raw.phase : "",
     muted: raw.muted === true,
     member: typeof raw.member === "string" ? raw.member : "",
     mic_ok: raw.mic_ok === true,
@@ -122,6 +125,24 @@ export async function setVoiceMuted(muted: boolean): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Start a talk on the service's own microphone, without the wake word. Empty when it opened, else why not. */
+export async function startTalk(member = ""): Promise<string> {
+  try {
+    const response = await fetch("/api/voice/live/talk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(member ? { member } : {}),
+    });
+    const body = (await response.json().catch(() => null)) as { message?: unknown } | null;
+    const next = voiceOf(body);
+    if (next) setVoiceLive(next);
+    if (response.ok) return "";
+    return typeof body?.message === "string" && body.message ? body.message : "The talk could not be started.";
+  } catch {
+    return "The service cannot be reached.";
   }
 }
 

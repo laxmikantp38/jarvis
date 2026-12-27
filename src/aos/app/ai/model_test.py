@@ -132,6 +132,8 @@ def run_model_test(
         except Exception as failure:  # building the adapter must not break the page either
             log.warning("model test could not start: %s", type(failure).__name__)
             errors["chat"] = f"could not start the test ({type(failure).__name__})"
+    if provider is not None and result["chat"]:
+        registry.retired.answered(provider, ref)
     result["latency_ms"] = int((clock() - started) * 1000)
     result["checked_at"] = datetime.now(UTC).isoformat(timespec="seconds")
     result["errors"] = errors

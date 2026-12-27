@@ -171,6 +171,15 @@ def watch(  # noqa: PLR0913 - the window's helper thread takes everything it wat
         closed.wait(NUDGE_CHECK_S)
 
 
+def keep_window_to_the_app(webview: Any) -> None:
+    """Links that ask for a new window go to the system browser, never replace the app, and
+    nothing is downloaded by the page. pywebview's defaults today, set so they stay."""
+    settings = getattr(webview, "settings", None)
+    if settings is not None:
+        settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
+        settings["ALLOW_DOWNLOADS"] = False
+
+
 def open_window(
     spec: WindowSpec,
     instance: SingleInstance,
@@ -199,6 +208,7 @@ def open_window(
     windows.append(window)
     closed = threading.Event()
     window.events.closed += closed.set
+    keep_window_to_the_app(webview)
     spec.storage.mkdir(parents=True, exist_ok=True)
     options: dict[str, Any] = {"private_mode": False, "storage_path": str(spec.storage)}
     if spec.icon.is_file():

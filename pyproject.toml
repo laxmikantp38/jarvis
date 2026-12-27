@@ -13,6 +13,8 @@ dependencies = [
     "SQLAlchemy>=2.0",
     "alembic>=1.13",
     "python-telegram-bot>=22.8",
+    # The assistant's own browser window (docs/browser.md).
+    "playwright>=1.66",
     "fastapi>=0.115",
     "uvicorn>=0.30",
     # Form posts (POST /ask, POST /agent/decide): Starlette needs it even for urlencoded bodies.
@@ -32,9 +34,14 @@ dependencies = [
     # The service's voice: Gemini Live audio, and the PC mic/speaker via PortAudio.
     "google-genai>=1.50",
     "sounddevice>=0.5",
+    "pywebrtc-audio==0.2.0",  # echo cancellation for the voice
+    "numpy>=2",
     # The wake word, heard on this computer (keyword spotting; its model is fetched by run.py).
     "sherpa-onnx>=2.0.4",
     "sentencepiece>=0.2",
+    # Settings > People and voices: the encrypted profiles, and faces where there is a camera.
+    "cryptography>=43",
+    "opencv-python-headless>=4.10",
 ]
 
 [project.optional-dependencies]
@@ -96,6 +103,9 @@ ignore = [
 "src/aos/voice_app/*" = ["PLC0415"]         # heavy modules load on first use, to stay light
 "src/aos/entrypoints/service/voice_wiring.py" = ["PLC0415"]  # the voice loads only if enabled
 "src/aos/voice_app/voice_test.py" = ["T20"] # a terminal tool: it prints its table
+"src/aos/voice_app/echo_test.py" = ["T20"]  # the same, for the echo measurement
+"src/aos/app/identity/*" = ["PLC0415"]       # numpy and the models load on first use
+"src/aos/adapters/identity/*" = ["PLC0415"]
 "src/aos/desktop/*" = ["PLC0415"]           # pywebview loads only when the window opens
 "src/aos/platforms/*" = ["PLC0415"]         # each system's own libraries load only when used
 "src/aos/desktop/__main__.py" = ["T20", "PLC0415"]  # the app window's own entrypoint
@@ -120,7 +130,7 @@ mypy_path = "src"
 packages = ["aos"]
 
 [[tool.mypy.overrides]]
-module = ["keyring.*", "riva.*", "sounddevice", "sherpa_onnx", "sentencepiece", "webview", "webview.*"]
+module = ["keyring.*", "riva.*", "sounddevice", "pywebrtc_audio", "sherpa_onnx", "sentencepiece", "webview", "webview.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

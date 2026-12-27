@@ -39,11 +39,10 @@ from aos.domain.work.memory import MemoryKind
 from aos.entrypoints.api.feedback_api import register_feedback_api
 from aos.entrypoints.service.notify_wiring import TeamNotify
 from aos.ports.channel import DeliveryResult, InboundMessage, OutboundMessage
-from tests.unit.test_durable_jobs import (  # restore_agents: autouse, puts real agents back
+from tests.unit.test_durable_jobs import (
     Desk,
     MemoryJobs,
     build,
-    restore_agents,  # noqa: F401
     until,
 )
 from tests.unit.test_intake import build as build_intake

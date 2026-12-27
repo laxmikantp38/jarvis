@@ -66,7 +66,9 @@ A soft glow around the edge of the window shows the state, easing over a quarter
 
 The state comes from `GET /api/voice/live` (`{state, muted, member, mic_ok, ...}`) and live
 from the event stream as `voice.state` (never written to the event log). `POST /api/voice/live
-{"muted": true|false}` mutes and unmutes.
+{"muted": true|false}` mutes and unmutes. `POST /api/voice/live/talk {"member": "..."}` starts a
+talk without the wake word: the Talk button beside the command bar in the app window. It answers
+409 with the reason while the voice is muted, off, in do not disturb or already in a talk.
 
 ## The app window
 
@@ -121,17 +123,52 @@ Per OS for the voice:
 | `enabled` | true | the voice starts with the service; false: its modules are never loaded |
 | `start_muted` | false | start with the mic closed |
 | `live_model` | `models/gemini-3.1-flash-live-preview` | the `models/` prefix is required |
-| `idle_close_s` | 30 | quiet seconds before a conversation closes |
+| `follow_up_s` | 15 | after a reply, go on without the name for this long (5-60) |
+| `follow_up_sound` | true | a soft sound when that time is over |
+| `idle_close_s` | unset | the older name of the same wait; if written, it wins over `follow_up_s` |
+| `quiet_hours` | `""` | e.g. `23:00-07:00`: wake still works, nothing unasked, softer |
 | `vad_threshold` | 500 | mic loudness (16-bit RMS) that counts as speech |
 | `barge_threshold` | 2500 | loudness that counts as really speaking over the echo tail |
 | `echo_tail_s` | 0.25 | kept after playback on top of the measured output latency |
-| `barge_in` | false | speaking over the voice interrupts it |
+| `barge_in` | `"auto"` | speaking over the voice interrupts it: `"auto"` (only with echo cancellation), true, false |
+| `interrupt_level` | 700 | echo-cancelled loudness that counts as speaking over the voice |
 | `proactive_audio` | true | the live model ignores speech not addressed to it |
 | `voices.<member>` | Charon, Puck, Kore, Aoede, Leda | prebuilt live voice per member key (any key) |
 | `wake_names` | `{}` | direct wake names, name -> member key |
 | `wake_extra_aliases` | `[]` | other spellings the transcript may give the name |
 | `api_base` | `http://127.0.0.1:8420` | the service's own API, which the team tools call |
 | `debug_audio` | false | logs what each wake check heard; audio is never written to disk |
+
+## Talking
+
+- After a reply, go on without the name until the follow-up time is over.
+- Speak over the voice to interrupt it. "Stop", "ruko", "bas" or "chup" alone silences it and
+  keeps the talk open. "Emergency stop" also cancels the running tool and switches the whole
+  system off; turn it on again from the header. It also works during do not disturb, said with
+  the name ("<name>, emergency stop"); there it needs the transcription (Groq) key, because the
+  words cannot be read without it.
+- A spoken "yes" never approves anything.
+- Without a Groq key the local wake word and talking work; "I'm back" after do not disturb and
+  the typed-out fallback do not.
+- Check echo cancellation on this computer (voice muted): `python run.py voice-test --echo`.
+- Settings > Voice has interruption, follow-up time, sounds, quiet hours and a mic test.
+
+## The personal assistant's manner
+
+- Three modes: Companion (default), Professional ("sir") and Quiet (one short sentence, nothing
+  unasked). Say "be professional", "quiet mode" or "be yourself" (also in chat), or use
+  Settings > Mona. "Stop flirting" turns the flirting off until "be yourself".
+- Professional is used by itself on calls and in anything written for other people. A switch
+  for an unknown speaker is ready in the code but speaker recognition does not drive it yet.
+- Greetings on your return after 45 minutes away are off until you turn them on; never in the
+  quiet hours, do not disturb, a talk, a call, quiet mode or while muted.
+- A camera greeting is not built; the rule it would have to pass is off.
+
+## A silent microphone
+
+A constant offset some USB mics add is removed before anything measures a level. When the mic
+is open but nothing comes in for 20 seconds, the header and Settings > Voice say so; the mic is
+not reopened or swapped by itself.
 
 ## Privacy and resources
 

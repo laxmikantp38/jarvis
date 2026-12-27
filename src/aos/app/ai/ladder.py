@@ -2,7 +2,8 @@
 
 The list is read fresh each time, so an edit on the AI Control Center applies
 to the next turn with no restart. The first rung that answers wins; a rung
-whose provider has no key is skipped as unavailable. Every attempt, including
+whose provider has no key is skipped as unavailable, and so is a model the
+provider has retired (see `retired.py`). Every attempt, including
 a skipped or failed one, is written to the usage ledger.
 
 When a shared health tracker is given, a model that keeps failing cools down
@@ -12,6 +13,9 @@ nothing: if every rung is cooling, the least recently failed one is tried.
 The recorder's budget gate is asked before each paid rung: in free-only mode, or
 with a budget covering the call at its limit, that rung is skipped with the reason,
 so a free rung further down answers. Free models are never stopped.
+
+A simple request (one that asks for the quick list) waits only `SHORT_TIMEOUT_S`
+on a model while another is left to try; the last one gets its full time.
 """
 
 from __future__ import annotations
@@ -25,20 +29,30 @@ from functools import partial
 from typing import Protocol
 
 from aos.app.ai.health import ModelHealthTracker
+from aos.app.ai.images import has_image, without_images
 from aos.app.ai.registry import AiRegistry
 from aos.app.ai.usage import UsageRecorder
 from aos.common import service_wait
-from aos.domain.ai.registry import DEFAULT_TIMEOUT_S, VISION_LIST, Kind, ModelEntry, Provider, Rung
+from aos.domain.ai.registry import (
+    DEFAULT_TIMEOUT_S,
+    QUICK_LIST,
+    SHORT_TIMEOUT_S,
+    VISION_LIST,
+    Kind,
+    ModelEntry,
+    Provider,
+    Rung,
+)
 from aos.domain.ai.usage import Outcome
-from aos.ports.model import Completion, ModelTimeout, ModelUnavailable
+from aos.ports.model import Completion, ModelRetired, ModelTimeout, ModelUnavailable
 
 log = logging.getLogger(__name__)
 
 Talk = Callable[[list[dict[str, object]], str, list[dict[str, object]]], Completion]
-NO_SIGHT = "[image not shown: no model that can see images is set up]"
 NO_VERIFIERS = "no verify models are set up"
 NO_INDEPENDENT = "no independent model"
 NO_KEY = "no model key is stored yet - add one on the AI Control Center (/ai)"
+RETIRED = "retired by the provider"
 
 
 class Converser(Protocol):
@@ -79,42 +93,6 @@ def run_within[T](call: Callable[[], T], limit: float) -> T:
     if errors:
         raise errors[0]
     return box[0]
-
-
-def _is_image(block: object) -> bool:
-    return isinstance(block, dict) and block.get("type") in {"image", "image_url"}
-
-
-def has_image(messages: list[dict[str, object]]) -> bool:
-    """Whether any message, or any tool result inside one, carries an image block."""
-
-    def seen(content: object) -> bool:
-        if not isinstance(content, list):
-            return False
-        return any(
-            _is_image(b) or (isinstance(b, dict) and seen(b.get("content"))) for b in content
-        )
-
-    return any(seen(m.get("content")) for m in messages)
-
-
-def without_images(messages: list[dict[str, object]]) -> list[dict[str, object]]:
-    """The same turn with every image replaced by a note, so a text-only model knows."""
-
-    def clean(content: object) -> object:
-        if not isinstance(content, list):
-            return content
-        out: list[object] = []
-        for block in content:
-            if _is_image(block):
-                out.append({"type": "text", "text": NO_SIGHT})
-            elif isinstance(block, dict) and isinstance(block.get("content"), list):
-                out.append({**block, "content": clean(block["content"])})
-            else:
-                out.append(block)
-        return out
-
-    return [{**m, "content": clean(m.get("content"))} for m in messages]
 
 
 def _exhausted(tried: list[str], stopped: list[str]) -> ModelUnavailable:
@@ -173,7 +151,7 @@ class ModelLadder:
             return self._with_images(rungs, messages, system, tools)
         if not rungs:
             return self._global(messages, system, tools)
-        return self._walk(rungs, messages, system, tools)
+        return self._walk(rungs, messages, system, tools, short=prefer == QUICK_LIST)
 
     def preferring(self, list_key: str) -> Talk:
         """This list with the shared `list_key` tried first (after any override)."""
@@ -226,13 +204,15 @@ class ModelLadder:
             return self._global(text_only, system, tools)
         return self._walk(rungs, text_only, system, tools)
 
-    def _walk(
+    def _walk(  # noqa: PLR0912, PLR0913 - one branch per way a rung ends
         self,
         rungs: list[Rung],
         messages: list[dict[str, object]],
         system: str,
         tools: list[dict[str, object]] | None,
         blind: list[Rung] | None = None,
+        *,
+        short: bool = False,
     ) -> Completion:
         tried: list[str] = []
         said: list[str] = []
@@ -245,7 +225,7 @@ class ModelLadder:
             previous = rung.model.ref
         keys = {rung.model.ref: self._registry.key_of(rung.provider) for rung in rungs}
         blocked = self._blocked(rungs, keys)
-        skip = self._cooling(rungs, {r: "" if r in blocked else k for r, k in keys.items()})
+        passed, left = self._passed_over(rungs, keys, blocked)
         for rung in rungs:
             model = rung.model
             label = model.label or model.model_id
@@ -253,53 +233,90 @@ class ModelLadder:
             key = keys[model.ref]
             if not key:
                 self._note(rung, Outcome.NO_KEY, started, previous, "no key stored")
-                previous = model.ref
-                continue
-            if model.ref in blocked:
-                self._note(rung, Outcome.SKIPPED, started, previous, blocked[model.ref])
-                said.append(f"{label} was skipped ({blocked[model.ref]})")
-                previous = model.ref
-                continue
-            if model.ref in skip:
-                self._note(rung, Outcome.SKIPPED, started, previous, "cooling down")
-                said.append(f"{label} was skipped (cooling down after repeated failures)")
-                previous = model.ref
-                continue
-            try:
-                done = self._call(rung, key, messages, system, tools)
-            except ModelUnavailable as failure:
-                log.warning("%s failed on %s: %s", self._member, model.model_id, failure)
-                late = isinstance(failure, ModelTimeout)
-                self._note(
-                    rung,
-                    Outcome.TIMEOUT if late else Outcome.FAILED,
-                    started,
-                    previous,
-                    str(failure),
-                    key,
-                )
-                if self._health:
-                    self._health.failed(model.ref)
-                said.append(f"{label} {'timed out' if late else 'failed'}")
-                tried.append(f"{model.model_id} ({failure})")
-                previous = model.ref
-                continue
-            except Exception as failure:
-                self._note(rung, Outcome.FAILED, started, previous, str(failure), key)
-                raise
-            self._note(rung, Outcome.OK, started, previous, done=done)
-            if self._health:
-                self._health.answered(model.ref)
-            return dataclasses.replace(done, answered_by=label, fell_back_from="; ".join(said))
-        raise _exhausted(tried, list(dict.fromkeys(blocked.values())))
+            elif model.ref in passed:
+                noted, told = passed[model.ref]
+                self._note(rung, Outcome.SKIPPED, started, previous, noted)
+                said.append(f"{label} was skipped ({told})")
+            else:
+                if model.ref in left:
+                    left.remove(model.ref)
+                limit = min(model.timeout, SHORT_TIMEOUT_S) if short and left else model.timeout
+                try:
+                    done = self._call(rung, key, messages, system, tools, limit)
+                except ModelRetired as failure:
+                    if self._retire(rung, failure, started, previous, key):
+                        passed[model.ref] = (RETIRED, RETIRED)
+                        said.append(f"{label} was skipped ({RETIRED})")
+                    else:  # nothing shows the provider works: an ordinary failure
+                        said.append(
+                            f"{label} {self._failed(rung, failure, started, previous, key)}"
+                        )
+                        tried.append(f"{model.model_id} ({failure})")
+                except ModelUnavailable as failure:
+                    said.append(f"{label} {self._failed(rung, failure, started, previous, key)}")
+                    tried.append(f"{model.model_id} ({failure})")
+                except Exception as failure:
+                    self._note(rung, Outcome.FAILED, started, previous, str(failure), key)
+                    raise
+                else:
+                    self._note(rung, Outcome.OK, started, previous, done=done)
+                    if self._health:
+                        self._health.answered(model.ref)
+                    self._registry.retired.answered(rung.provider, model.ref)
+                    fell = "; ".join(said)
+                    return dataclasses.replace(done, answered_by=label, fell_back_from=fell)
+            previous = model.ref
+        stopped = list(dict.fromkeys(blocked.values()))
+        stopped += [
+            f"{ref.split(':', 1)[1]} was {RETIRED}"
+            for ref, (noted, _) in passed.items()
+            if noted == RETIRED
+        ]
+        raise _exhausted(tried, stopped)
 
-    def _call(
+    def _passed_over(
+        self, rungs: list[Rung], keys: dict[str, str], blocked: dict[str, str]
+    ) -> tuple[dict[str, tuple[str, str]], list[str]]:
+        """The rungs not to call (ref -> ledger note, what the owner is told) and those left."""
+        gone = self._registry.retired
+        dead = {r.model.ref for r in rungs if gone.skipping(r.provider, r.model.ref)}
+        open_keys = {r: "" if r in blocked or r in dead else k for r, k in keys.items()}
+        skip = self._cooling(rungs, open_keys)
+        passed = dict.fromkeys(skip, ("cooling down", "cooling down after repeated failures"))
+        passed.update(dict.fromkeys(dead, (RETIRED, RETIRED)))
+        passed.update({ref: (why, why) for ref, why in blocked.items()})
+        return passed, [r for r, k in open_keys.items() if k and r not in skip]
+
+    def _retire(
+        self, rung: Rung, failure: ModelRetired, started: float, previous: str, key: str
+    ) -> bool:
+        """A 404 or 410: mark the model if the provider evidently works. Not a failure then."""
+        listing = partial(self._registry.listing, rung.provider)
+        if not self._registry.retired.report(rung.provider, rung.model, listing):
+            return False
+        self._note(rung, Outcome.SKIPPED, started, previous, f"{RETIRED}: {failure}", key)
+        return True
+
+    def _failed(
+        self, rung: Rung, failure: ModelUnavailable, started: float, previous: str, key: str
+    ) -> str:
+        """Record a failure or timeout; the word for it."""
+        log.warning("%s failed on %s: %s", self._member, rung.model.model_id, failure)
+        late = isinstance(failure, ModelTimeout)
+        outcome = Outcome.TIMEOUT if late else Outcome.FAILED
+        self._note(rung, outcome, started, previous, str(failure), key)
+        if self._health:
+            self._health.failed(rung.model.ref)
+        return "timed out" if late else "failed"
+
+    def _call(  # noqa: PLR0913, PLR0917 - one call's facts
         self,
         rung: Rung,
         key: str,
         messages: list[dict[str, object]],
         system: str,
         tools: list[dict[str, object]] | None,
+        limit: float,
     ) -> Completion:
         """One rung's answer. A cooling rung tried because every rung cools is a service wait."""
         model = rung.model
@@ -308,13 +325,13 @@ class ModelLadder:
             messages,
             system,
             tools,
-            timeout_s=model.timeout,
+            timeout_s=limit,
         )
         if self._health is None or not self._health.cooling(model.ref):
-            return run_within(call, model.timeout)
+            return run_within(call, limit)
         label = model.label or model.model_id
         with service_wait.waits_on(f"{label} is cooling down; trying it again"):
-            return run_within(call, model.timeout)
+            return run_within(call, limit)
 
     def _blocked(self, rungs: list[Rung], keys: dict[str, str]) -> dict[str, str]:
         """Ref -> why the budget gate stops it, for each rung that has a key."""

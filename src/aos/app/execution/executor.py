@@ -94,6 +94,8 @@ class Executor:
     """tool -> what must hold before he is even asked; a refusal goes back to the asker."""
     holds: dict[str, Callable[[], str | None]] = field(default_factory=dict)
     """tool -> why it may not run on this computer now (standby); the approval is not spent."""
+    decisions: list[Callable[[Request, bool], None]] = field(default_factory=list)
+    """Told each approval answered: (request, granted)."""
 
     def run(
         self,
@@ -159,6 +161,15 @@ class Executor:
         given = self.approvals.get(approval_id) if approval_id else None
         return {**inputs, **dict(given.chosen)} if given is not None and given.chosen else inputs
 
+    def refuse(self, tool_name: str, inputs: dict[str, str], reason: str) -> Action:
+        """Record a call a caller would not make at all (switched off, not on its list)."""
+        bare = _Attempt(tool_name, inputs, self.now(), _fingerprint(tool_name, inputs))
+        try:
+            level = self.registry.get(tool_name).level_for(inputs)
+        except UnregisteredTool:
+            level = Level.HIGH_RISK
+        return self._refused(bare, level, reason)
+
     def ask(self, tool_name: str, inputs: dict[str, str], target: str) -> Action | Pending:
         """Ask him, unless the tool's gate says it is not ready; then the asker is told why."""
         try:
@@ -209,6 +220,11 @@ class Executor:
         decided = request.grant(now, via, chosen) if granted else request.refuse(now, via)
         self.approvals.save(decided)
         self._announce("approval.approved" if granted else "approval.rejected", decided)
+        for told in self.decisions:
+            try:
+                told(decided, granted)
+            except Exception:  # a follow-on must never undo the decision
+                log.warning("could not follow up %s", decided.id, exc_info=True)
         return decided
 
     def covers(self, request: Request, inputs: dict[str, str]) -> bool:
@@ -356,7 +372,7 @@ class Executor:
             id=uuid4().hex[:8],
             tool=attempt.tool,
             level=self.registry.get(attempt.tool).level_for(attempt.inputs),
-            inputs=attempt.inputs,
+            inputs=self.registry.shown(attempt.tool, attempt.inputs),
             started_at=attempt.started,
             finished_at=self.now(),
             result=_result_of(outcome),
@@ -379,7 +395,7 @@ class Executor:
             id=uuid4().hex[:8],
             tool=attempt.tool,
             level=level,
-            inputs=attempt.inputs,
+            inputs=self.registry.shown(attempt.tool, attempt.inputs),
             started_at=attempt.started,
             finished_at=self.now(),
             result=Result.REFUSED,

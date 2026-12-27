@@ -13,8 +13,10 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from aos.app.marketing.chiku.words import after_the_post
 from aos.app.marketing.package import version_of as package_version
 from aos.app.marketing.post_snapshot import TOOL as PUBLISH
+from aos.app.marketing.youtube_post import YOUTUBE
 from aos.domain.execution.brief import CHECK_PREFIX, EXTRA_MARK, POST_MARK
 from aos.domain.marketing.insight import STAGES, SocialInsight
 from aos.domain.marketing.publication import LIVE, TEST, Publication
@@ -133,7 +135,17 @@ def package_of(asset: Any) -> dict[str, Any]:
         "platforms": list(field("platforms", ())),
         "proposed_time": _stamp(field("proposed_time", None)),
         "format": getattr(asset, "post_format", "") or field("format"),
+        "also_public": also_public(asset),
     }
+
+
+def also_public(asset: Any) -> list[dict[str, str]]:
+    """The words beside the two captions that go out on the same approval (a Chiku reel's
+    YouTube title, first comments and story), in full."""
+    if not getattr(asset, "followups", None):
+        return []
+    platforms = (*asset.platforms, *((YOUTUBE,) if asset.youtube else ()))
+    return [{"label": label, "text": text} for label, text in after_the_post(asset, platforms)]
 
 
 def media_json(asset: Any) -> dict[str, Any]:

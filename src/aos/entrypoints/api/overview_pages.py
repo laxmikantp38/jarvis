@@ -44,7 +44,8 @@ IMMUTABLE = {"Cache-Control": "public, max-age=31536000, immutable"}
 NO_STORE = {"Cache-Control": "no-store"}
 APP_ROUTES = frozenset(
     {"approvals", "ai", "office", "projects", "team", "tasks", "content", "calendar"}
-    | {"dev", "development", "reports", "alarms", "notifications", "settings", "activity"}
+    | {"dev", "development", "desktop", "reports", "alarms", "notifications", "settings"}
+    | {"activity"}
 )
 """First path segments the single-page app routes itself, so a dotted name below them is a page."""
 RESERVED = ("api/", "assets/", "media/", "static/", "legacy/")

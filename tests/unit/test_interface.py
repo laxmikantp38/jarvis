@@ -276,7 +276,8 @@ class _Clock:
 
 
 def client(runtime: Runtime) -> TestClient:
-    return TestClient(create_app(runtime))  # type: ignore[arg-type]
+    app = create_app(runtime)  # type: ignore[arg-type]
+    return TestClient(app, base_url="http://127.0.0.1:8420")
 
 
 def a_trigger() -> Trigger:

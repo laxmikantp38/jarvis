@@ -15,10 +15,12 @@ import sys
 import threading
 import time
 import wave
+from array import array
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from aos.voice_app.dc import DcBlocker
 from aos.voice_app.wake import BLOCK_SAMPLES, SAMPLE_RATE, rms
 
 log = logging.getLogger(__name__)
@@ -27,6 +29,8 @@ OUTPUT_RATE = 24_000
 OUTPUT_BLOCK = 1024
 LINUX_HINT = "sudo apt install libportaudio2"
 NO_MIC = "no microphone found"
+SILENT_RMS = 5.0
+"""A working mic in a quiet room is above this once its offset is taken out."""
 PORTAUDIO = threading.RLock()
 """Held while a stream opens or a whole reply plays, so a device rescan never cuts one off."""
 
@@ -93,6 +97,12 @@ class Microphone:
         self._stream: Any = None
         self.last_chunk = 0.0
         """When audio last arrived (monotonic), for noticing a dead stream."""
+        self.latency_s = 0.0
+        self.through: Callable[[bytes], bytes] = lambda chunk: chunk
+        """What each chunk goes through first (echo cancellation during a talk)."""
+        self.sounded_at = 0.0
+        """When real sound last arrived (monotonic), for noticing a silent mic."""
+        self._dc = DcBlocker()
 
     @property
     def is_open(self) -> bool:
@@ -143,9 +153,9 @@ class Microphone:
             raise AudioUnavailable(f"{device} is not connected" if device else NO_MIC) from missing
 
         def callback(data: Any, _frames: int, _time: Any, _status: Any) -> None:
-            self.last_chunk = time.monotonic()
-            self._on_chunk(bytes(data))
+            self.deliver(bytes(data))
 
+        self._dc.reset()
         try:
             with PORTAUDIO:
                 stream = sd.RawInputStream(
@@ -160,7 +170,16 @@ class Microphone:
         except Exception as failure:  # PortAudioError and friends
             raise AudioUnavailable(f"The microphone could not be opened ({failure}).") from failure
         self.last_chunk = time.monotonic()
+        self.latency_s = float(getattr(stream, "latency", 0.0) or 0.0)
         self._stream = stream
+
+    def deliver(self, data: bytes) -> None:
+        """One chunk from the device: its offset is removed once, here, for every listener."""
+        self.last_chunk = time.monotonic()
+        clean = self._dc.process(data)
+        if rms(clean) >= SILENT_RMS:
+            self.sounded_at = self.last_chunk
+        self._on_chunk(self.through(clean))
 
     def close(self) -> None:
         stream, self._stream = self._stream, None
@@ -190,6 +209,9 @@ class Speaker:
         """The output latency is measured on the first open only, then kept for the process."""
         self._ended_at = 0.0
         self._was_playing = False
+        self.volume = 1.0
+        self.tap: Callable[[bytes], None] | None = None
+        """Told what was just played, silence included (the echo canceller's far end)."""
 
     def open(self) -> None:
         if self._stream is not None:
@@ -230,8 +252,11 @@ class Speaker:
             self._ended_at = time.monotonic()
         out[: len(chunk)] = chunk
         out[len(chunk) :] = b"\x00" * (wanted - len(chunk))
+        if self.tap is not None:
+            self.tap(chunk + b"\x00" * (wanted - len(chunk)))
 
     def play(self, pcm: bytes) -> None:
+        pcm = scaled(pcm, self.volume)
         with self._lock:
             self._buffer.extend(pcm)
 
@@ -252,7 +277,7 @@ class Speaker:
         return time.monotonic() - self._ended_at if self._ended_at else 1e9
 
     def play_wav(self, data: bytes) -> None:
-        play_wav(data)
+        play_wav(data, self.volume)
 
     def close(self) -> None:
         self.clear()
@@ -264,7 +289,15 @@ class Speaker:
                 stream.close()
 
 
-def play_wav(data: bytes) -> None:
+def scaled(pcm: bytes, volume: float) -> bytes:
+    """16-bit audio made softer (the quiet hours)."""
+    if volume >= 1.0:
+        return pcm
+    samples = array("h", pcm[: len(pcm) // 2 * 2])
+    return array("h", (int(s * volume) for s in samples)).tobytes()
+
+
+def play_wav(data: bytes, volume: float = 1.0) -> None:
     """Play a whole WAV file (the fallback voice) and wait for it to finish."""
     sd = sound_device()
     with wave.open(io.BytesIO(data), "rb") as wav:
@@ -273,4 +306,4 @@ def play_wav(data: bytes) -> None:
     if width != 2:  # noqa: PLR2004 - 16-bit is all the service produces
         raise AudioUnavailable("the spoken reply was not 16-bit audio")
     with PORTAUDIO, sd.RawOutputStream(samplerate=rate, channels=channels, dtype="int16") as out:
-        out.write(frames)
+        out.write(scaled(frames, volume))

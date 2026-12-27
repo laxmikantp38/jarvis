@@ -12,9 +12,9 @@ export default defineConfig({
     // server presents the service's own origin on the way through.
     proxy: {
       "/api": { target: SERVICE, changeOrigin: true, headers: { Origin: SERVICE } },
-      "/static": SERVICE,
-      "/media": SERVICE,
-      "/agent": SERVICE,
+      "/static": { target: SERVICE, changeOrigin: true },
+      "/media": { target: SERVICE, changeOrigin: true },
+      "/agent": { target: SERVICE, changeOrigin: true },
     },
   },
 });

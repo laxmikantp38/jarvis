@@ -9,6 +9,7 @@ publish time is not the approved one, names what changed with `diff`.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -17,7 +18,7 @@ from pathlib import Path
 
 from aos.app.marketing.package import version_of
 from aos.app.marketing.studio import Studio, StudioError
-from aos.domain.execution.approval import Outcome
+from aos.domain.execution.approval import Outcome, Request
 from aos.domain.execution.brief import CHECK_PREFIX, EXTRA_MARK, POST_MARK
 from aos.domain.marketing.asset import Asset, AssetKind
 from aos.ports.execution import ApprovalRepository
@@ -42,6 +43,8 @@ FIELDS = (
     "version",
 )
 """What the approval pins, in the order a change is named."""
+FOLLOWUPS = "followups"
+"""Pinned too, but only for a post that has them, so every other approval keeps its digest."""
 CAPTION_SHOWN = 300
 MISSING = "missing"
 _HASHTAG = re.compile(r"#\w+")
@@ -61,6 +64,7 @@ _LABELS = {
     "campaign": "the campaign",
     "proposed_time": "the proposed time",
     "version": "the content",
+    FOLLOWUPS: "the first comment or story",
 }
 _RECENT = 200
 
@@ -90,7 +94,7 @@ def snapshot(  # noqa: PLR0913 - the post's facts; the version is keyword-only
     """
     chosen = sorted(dict.fromkeys(p.strip().lower() for p in platforms if p.strip()))
     tags = asset.hashtags or tuple(hashtags(asset.caption))
-    return {
+    found = {
         "asset": asset.id,
         "kind": asset.kind.value,
         "media_name": file_path.name,
@@ -110,11 +114,28 @@ def snapshot(  # noqa: PLR0913 - the post's facts; the version is keyword-only
         "proposed_time": asset.proposed_time,
         "version": version,
     }
+    if asset.followups:
+        found[FOLLOWUPS] = _packed(asset)
+    return found
 
 
 def digests(snap: Mapping[str, str]) -> dict[str, str]:
     """A short digest per pinned field, so a later post can say which one moved."""
-    return {f: hashlib.sha256(snap.get(f, "").encode()).hexdigest()[:10] for f in FIELDS}
+    named = (*FIELDS, FOLLOWUPS) if snap.get(FOLLOWUPS) else FIELDS
+    return {f: hashlib.sha256(snap.get(f, "").encode()).hexdigest()[:10] for f in named}
+
+
+def _packed(asset: Asset) -> str:
+    return json.dumps(asset.followups, sort_keys=True, ensure_ascii=False)
+
+
+def approved_followups(request: Request, asset: Asset) -> dict[str, str]:
+    """The comments and story words he approved with this post; empty when the approval does not
+    cover the ones the asset holds now (or predates them), so nothing unapproved is posted."""
+    then = (recorded(request.consequences) or {}).get(FOLLOWUPS)
+    if not asset.followups or then != digests({FOLLOWUPS: _packed(asset)})[FOLLOWUPS]:
+        return {}
+    return dict(asset.followups)
 
 
 def describe(snap: Mapping[str, str]) -> str:
@@ -140,6 +161,9 @@ def describe(snap: Mapping[str, str]) -> str:
         own = " ".join(snap.get(name, "").split())
         if own:
             lines.append(f"  {label} caption: {own[: CAPTION_SHOWN - 3]}")
+    for name, words in json.loads(snap.get(FOLLOWUPS) or "{}").items():
+        label = name.replace("_", " ") if name.startswith("story_") else f"first comment on {name}"
+        lines.append(f"  {label}: {' '.join(words.split())}")
     if snap.get("link"):
         lines.append(f"  link: {snap['link']}")
     if snap.get("version"):
@@ -171,7 +195,7 @@ def diff(approved: str, current: Mapping[str, str]) -> str | None:
     if then is None:
         return "the approval was given without the post's details"
     now = digests(current)
-    changed = [f for f in FIELDS if then.get(f) != now[f]]
+    changed = [f for f in (*FIELDS, FOLLOWUPS) if then.get(f) != now.get(f)]
     if len(changed) > 1 and "version" in changed:  # the version moves with any other field
         changed.remove("version")
     if not changed:

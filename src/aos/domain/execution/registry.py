@@ -56,6 +56,9 @@ class ToolSpec:
     For a tool that is safe in general but not for some inputs, e.g. a click on "Send".
     """
 
+    masks: Callable[[Mapping[str, str]], dict[str, str]] | None = field(default=None, compare=False)
+    """What the action record and the logs may show of the inputs, when not all of them."""
+
     def __post_init__(self) -> None:
         if not self.name:
             msg = "a tool without a name cannot be looked up"
@@ -92,6 +95,11 @@ class Registry:
         except KeyError:
             msg = f"{name} is not a registered tool"
             raise UnregisteredTool(msg) from None
+
+    def shown(self, name: str, inputs: Mapping[str, str]) -> dict[str, str]:
+        """The inputs as they may be written down; `name` may carry a "refused:" prefix."""
+        spec = self._tools.get(name.rsplit(":", 1)[-1])
+        return spec.masks(inputs) if spec and spec.masks else dict(inputs)
 
     def usable(self, name: str) -> ToolSpec:
         spec = self.get(name)

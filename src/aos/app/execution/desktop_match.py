@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import difflib
 import re
+import unicodedata
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 
@@ -15,9 +16,14 @@ TYPED_SHOWN = 80
 SNAP_SLACK_PX = 24
 APP_PATHS = "app-paths"
 
+# The one list of control names that wait for his approval, for desktop and browser clicks.
 _RISKY = re.compile(
-    r"\b(send|pay|buy|purchase|delete|remove|submit|confirm|place\s+order)\b", re.IGNORECASE
+    r"\b(send|pay|buy|purchase|delete|remove|submit|confirm|place\s+order|check\s*out|"
+    r"sign[\s-]*(in|up)|log[\s-]*in|subscribe|follow|post|publish|install|download|transfer|"
+    r"agree|accept\s+(all\s+|the\s+|our\s+)?terms)\b",
+    re.IGNORECASE,
 )
+_INVISIBLE = re.compile("[\u00ad\u200b-\u200f\u2060\ufeff]")
 _WORD = re.compile(r"[a-z0-9+#]+")
 
 # Spoken names whose process is called something else.
@@ -42,8 +48,12 @@ _SELF = frozenset({"yourself", "you", "your window", "assistant", "the assistant
 
 
 def is_risky_click(inputs: Mapping[str, str]) -> bool:
-    """A click whose control means sending, paying, buying, deleting or submitting."""
-    return bool(_RISKY.search(inputs.get("control", "")))
+    """A click whose control means sending, paying, signing in, posting, deleting or the like.
+
+    `control` is the desktop tool's input, `name` the browser's.
+    """
+    wanted = f"{inputs.get('control', '')} {inputs.get('name', '')}"
+    return bool(_RISKY.search(_INVISIBLE.sub("", unicodedata.normalize("NFKC", wanted))))
 
 
 def norm(text: str) -> str:

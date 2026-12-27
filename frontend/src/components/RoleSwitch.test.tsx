@@ -17,23 +17,28 @@ afterEach(() => {
 });
 
 describe("RoleSwitch", () => {
-  it("says it is the main computer, with nothing to press", async () => {
+  it("says it is the main computer, with nothing to take over", async () => {
     serve("active");
     render(<RoleSwitch />);
-    expect(await screen.findByText("Main computer")).toBeTruthy();
-    expect(screen.queryByRole("button")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Computer: main computer" }));
+    expect(screen.getByText("Main computer")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Make this the main computer" })).toBeNull();
   });
 
   it("asks before taking over from standby, and says each computer keeps its own data", async () => {
     const fetch = serve("standby");
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
     render(<RoleSwitch />);
-    const button = await screen.findByRole("button", { name: "Make this the main computer" });
+    const chip = await screen.findByRole("button", { name: "Computer: standby" });
+    const press = () => {
+      fireEvent.click(chip);
+      fireEvent.click(screen.getByRole("button", { name: "Make this the main computer" }));
+    };
     const posts = () => fetch.mock.calls.filter(([, init]) => init?.method === "POST");
-    fireEvent.click(button);
+    press();
     expect(posts()).toHaveLength(0);
     expect(String(confirm.mock.calls[0][0])).toContain("its own database");
-    fireEvent.click(button);
+    press();
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(String(posts()[0][0])).toContain("/api/system/role/take-over");
   });

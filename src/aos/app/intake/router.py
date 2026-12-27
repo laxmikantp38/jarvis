@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from aos.app.agent.loop import Agent
+from aos.app.computer.commands import ComputerCommands
 from aos.app.intake import bare_decision as bare
 from aos.app.intake import slash, suggest
 from aos.app.intake.commute_commands import CommuteCommands
@@ -130,6 +131,7 @@ class Intake(Routing):
     models: ModelCommand | None = None
     feedback: FeedbackCommands | None = None
     posts: PostCommands | None = None  # a post card's buttons: post <id> <verb>, slot <id> ..
+    computer: ComputerCommands | None = None  # "open chrome", "pause": no model needed
     changes: dict[str, tuple[datetime, str]] = field(default_factory=dict)
     """channel -> (when, approval id) that is waiting on one line of feedback.
 
@@ -141,7 +143,8 @@ class Intake(Routing):
         token = spoken.set(message.voice)
         picked = talking_to.set(self._thread_of(message))
         try:
-            if not self._rated(message, reply):
+            taken = self._not_his_words(message, reply) or self._rated(message, reply)
+            if not (taken or self._computed(message, reply)):
                 self._handle(message, reply)
         finally:
             talking_to.reset(picked)

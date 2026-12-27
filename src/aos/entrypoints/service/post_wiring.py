@@ -42,16 +42,22 @@ from aos.app.marketing.paid_video import PaidVideos
 from aos.app.marketing.post_card import TOOL, Card, Cards, Rows, asset_of
 from aos.app.marketing.post_report import ReportingPublish
 from aos.app.marketing.post_schedule import ScheduledPosts
+from aos.app.marketing.post_snapshot import TOOL as PUBLISH
+from aos.app.marketing.post_snapshot import PostSnapshots, open_publish_approvals
 from aos.app.marketing.qa import PROOF_SYSTEM, QA_CHECK, ContentQa
 from aos.app.marketing.studio import Studio
-from aos.app.marketing.tools import StudioTool
+from aos.app.marketing.tools import StudioTool, studio_tools
+from aos.app.system.role import RoleKeeper
 from aos.app.team.team import Team
 from aos.common import paths
 from aos.common.timeutil import utc_now
 from aos.entrypoints.service import notify_wiring
 from aos.entrypoints.service.ai_wiring import _prose_of, adapter_builder
+from aos.entrypoints.service.role_wiring import hold_publishing
+from aos.entrypoints.service.scope_wiring import job_scope
 from aos.entrypoints.service.team_wiring import brand_kit
 from aos.ports.channel import Channel
+from aos.ports.execution import Tool
 
 
 @dataclass(frozen=True)
@@ -238,3 +244,13 @@ def proofreader(
         return _prose_of(done.text)
 
     return proofread
+
+
+def publish_tools(
+    studio: Studio, executor: Executor, teams: list[Team], role: RoleKeeper
+) -> dict[str, Tool]:
+    """The studio's tools; a publish approval pins the exact post (media, caption, where, when)."""
+    hold_publishing(role, executor, studio)
+    executor.snapshots[PUBLISH] = PostSnapshots(studio)
+    open_approvals = open_publish_approvals(executor.approvals, utc_now)
+    return {t.name: t for t in studio_tools(studio, job_scope(teams), open_approvals)}

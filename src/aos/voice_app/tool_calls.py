@@ -17,6 +17,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from aos.voice_app import activity as mark
+from aos.voice_app import computer_tools
 from aos.voice_app.activity import short
 from aos.voice_app.live import ToolCall
 from aos.voice_app.look import State
@@ -52,6 +53,12 @@ NOT_ON_A_CALL = (
 ASK_FIRST = 'not confirmed: ask him "Shut down everything, sir?" and call again only after his yes'
 
 
+def target_of(args: dict[str, Any]) -> str:
+    """What a tool was about, in a few words of his (for "close it", "do it again")."""
+    keys = ("member", "request", "text", "query", "about")
+    return short(" ".join(str(args[k]) for k in keys if args.get(k)), 80)
+
+
 class ToolRunner:
     def __init__(self, conversation: Conversation) -> None:
         self.conversation = conversation
@@ -61,6 +68,11 @@ class ToolRunner:
     @property
     def busy(self) -> bool:
         return bool(self.tasks)
+
+    def cancel(self) -> None:
+        """Emergency stop: nothing more is waited for or delivered."""
+        for task in list(self.tasks):
+            task.cancel()
 
     def _track(self, task: asyncio.Task[None]) -> None:
         self.tasks.add(task)
@@ -79,20 +91,31 @@ class ToolRunner:
         args = ", ".join(str(v) for v in call.args.values())
         self.parts.activity.note(mark.CALL, f"{call.name}({short(args, 60)})")
         self.parts.view.show(State.THINKING, self.conversation.name)
+        self.conversation.hint("executing")
+        if call.name in computer_tools.NAMES:
+            target = computer_tools.target_of(call.name, call.args)
+        else:
+            target = target_of(call.args)
+        self.parts.memory.acted(call.name, target, "running")
         try:
-            result = await self.result(call)
+            refused = self.parts.identity.refuses(call.name) if self.parts.identity else ""
+            result = failed(reason=refused) if refused else await self.result(call)
         except Exception as failure:  # a tool must answer something, never hang the voice
             result = failed(reason=short(str(failure), 200))
         took = time.monotonic() - began
+        self.parts.memory.acted(call.name, target, str(result.get("status", "")))
         self.parts.activity.note(
             mark.RESULT,
             f"{call.name} ({took:.1f} s) → {short(json.dumps(result, ensure_ascii=False))}",
         )
         session = self.conversation.session
         if session is not None and self.conversation.standing_by_at is None:
-            await session.send_tool_result(call, result)
+            aside = self.conversation.with_aside("")
+            await session.send_tool_result(call, {**result, "aside": aside} if aside else result)
 
     async def result(self, call: ToolCall) -> Result:
+        if call.name in computer_tools.NAMES:
+            return await computer_tools.run(self, call)
         tools = self.parts.tools
         if call.name == "ask_team":
             return await self.ask_team(call.args)
@@ -241,7 +264,7 @@ class ToolRunner:
         stop = time.monotonic() + SESSION_WAIT_S
         while self.conversation.session is None and time.monotonic() < stop:
             await asyncio.sleep(0.2)
-        if self.conversation.engine.quiet is not None:
+        if self.conversation.engine.quiet is not None or self.conversation.withheld():
             self.conversation.engine.hold(text)
             return False
         if self.conversation.session is None:

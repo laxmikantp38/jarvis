@@ -23,6 +23,8 @@ from pathlib import Path
 log = logging.getLogger(__name__)
 
 CHECK_NAME = "backup"
+NEVER_COPIED = (".enc",)
+"""Encrypted stores (the voice and face templates) stay on this computer."""
 COUNTED_TABLES = ("trigger", "project", "task", "event", "user_fact")
 
 
@@ -104,7 +106,7 @@ class BackupService:
             partial.replace(target)
             log.info("backup copied to %s", target)
         for extra in extras:
-            if extra.is_file():
+            if extra.is_file() and extra.suffix not in NEVER_COPIED:
                 shutil.copy2(extra, copy_to / extra.name)
         BackupService(self.database, copy_to, keep_days, self.now).prune()
         return target

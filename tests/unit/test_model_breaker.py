@@ -13,10 +13,11 @@ from aos.app.ai.usage import UsageRecorder
 from aos.domain.ai.registry import ModelEntry
 from aos.domain.ai.usage import Attempt, Outcome, cost_of
 from aos.ports.model import Completion, ModelTimeout, ModelUnavailable
+from tests.unit.sample_models import add_sample_models
 from tests.unit.test_model_ladder import Keys, Repo
 
 KIMI = "moonshotai/kimi-k3.1-pro"
-MISTRAL = "mistralai/mistral-large-4-1t-a52b"
+STEADY = "sample/steady-70b"
 
 
 class Clock:
@@ -59,12 +60,13 @@ class Adapter:
 
 
 class Rig:
-    def __init__(self, models: tuple[str, ...] = (KIMI, MISTRAL)) -> None:
+    def __init__(self, models: tuple[str, ...] = (KIMI, STEADY)) -> None:
         repo = Repo()
         self.registry = AiRegistry(
             repo, Keys({"nvidia_api_key": "k"}), lambda p, k: None, ("engineer",)
         )  # type: ignore[arg-type,return-value]
         self.registry.seed()
+        add_sample_models(self.registry)
         self.registry.set_ladder("engineer", [f"nvidia:{m}" for m in models])
         self.clock = Clock()
         self.health = ModelHealthTracker(clock=self.clock)
@@ -101,11 +103,11 @@ def test_three_failures_cool_the_model_and_the_next_call_skips_it() -> None:
     rig = Rig()
     rig.broken[KIMI] = "timeout"
     for _ in range(3):
-        assert rig.ladder([], "").text == MISTRAL
+        assert rig.ladder([], "").text == STEADY
     rig.calls.clear()
     done = rig.ladder([], "")
-    assert done.text == MISTRAL
-    assert rig.calls == [MISTRAL]
+    assert done.text == STEADY
+    assert rig.calls == [STEADY]
     assert rig.outcomes()[-2] == (KIMI, Outcome.SKIPPED)
     assert rig.ledger.rows[-2].error == "cooling down"
 
@@ -148,12 +150,12 @@ def test_a_failed_probe_after_the_cooldown_cools_it_again_at_once() -> None:
     rig.ladder([], "")
     rig.calls.clear()
     rig.ladder([], "")
-    assert rig.calls == [MISTRAL]
+    assert rig.calls == [STEADY]
 
 
 def test_when_every_rung_is_cooling_the_least_recently_failed_is_tried() -> None:
     rig = Rig()
-    rig.broken.update({KIMI: "fail", MISTRAL: "fail"})
+    rig.broken.update({KIMI: "fail", STEADY: "fail"})
     for _ in range(3):
         with pytest.raises(ModelUnavailable):
             rig.ladder([], "")
@@ -165,7 +167,7 @@ def test_when_every_rung_is_cooling_the_least_recently_failed_is_tried() -> None
     assert rig.calls[0] == KIMI  # failed earlier than the other
     rig.broken.clear()
     rig.calls.clear()
-    assert rig.ladder([], "").text == MISTRAL  # kimi just failed again, so mistral is older
+    assert rig.ladder([], "").text == STEADY  # kimi just failed again, so steady is older
 
 
 def test_no_key_never_counts_as_a_failure() -> None:
@@ -181,7 +183,7 @@ def test_fallback_answer_carries_the_note() -> None:
     rig = Rig()
     rig.broken[KIMI] = "timeout"
     done = rig.ladder([], "")
-    assert done.answered_by == "Mistral Large 4"
+    assert done.answered_by == "Steady 70B"
     assert done.fell_back_from == "Kimi K3.1 Pro timed out"
 
 
@@ -209,7 +211,7 @@ def test_outcome_words_the_fallback_note_once() -> None:
     from aos.app.agent.loop import Outcome as Done
 
     note = Done(
-        reply="ok", answered_by="Mistral Large 4", fell_back_from="Kimi K3.1 Pro timed out"
+        reply="ok", answered_by="Steady 70B", fell_back_from="Kimi K3.1 Pro timed out"
     ).fallback_note
-    assert note == "(answered by Mistral Large 4; Kimi K3.1 Pro timed out)"
+    assert note == "(answered by Steady 70B; Kimi K3.1 Pro timed out)"
     assert Done(reply="ok").fallback_note == ""

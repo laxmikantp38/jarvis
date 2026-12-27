@@ -10,6 +10,7 @@ import { Automations } from "../pages/Automations";
 import { Calendar } from "../pages/Calendar";
 import { CommandCenter } from "../pages/CommandCenter";
 import { Creator } from "../pages/Creator";
+import { Desktop } from "../pages/Desktop";
 import { Dev } from "../pages/Dev";
 import { Notifications } from "../pages/Notifications";
 import { Office } from "../pages/Office";
@@ -53,6 +54,7 @@ function Routed() {
       <Route path="alarms/*" element={<Alarms />} />
       <Route path="automations/*" element={<Automations />} />
       <Route path="dev/*" element={<Dev />} />
+      <Route path="desktop/*" element={<Desktop />} />
       <Route path="development/*" element={<Navigate to="/dev" replace />} />
       <Route path="content/*" element={<Studio />} />
       <Route path="workspaces/*" element={<Workspaces />} />

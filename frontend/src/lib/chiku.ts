@@ -38,6 +38,8 @@ export interface ChikuJobDetail extends ChikuJob {
   captionInstagram: string;
   captionFacebook: string;
   firstComment: string;
+  /** Every word the approval covers, in full, as it is posted. */
+  goesPublic: { label: string; text: string }[];
   finalVideo: string;
   comments: ChikuComment[];
   stories: ChikuStory[];
@@ -146,6 +148,7 @@ export function parseDetail(raw: unknown): ChikuJobDetail {
     captionInstagram: str(d.caption_instagram),
     captionFacebook: str(d.caption_facebook),
     firstComment: str(d.first_comment),
+    goesPublic: (Array.isArray(d.goes_public) ? d.goes_public : []).map((w) => ({ label: str(obj(w).label), text: str(obj(w).text) })),
     finalVideo: str(d.final_video),
     comments, stories,
     result: d.result ?? null,

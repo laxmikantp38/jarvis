@@ -161,6 +161,10 @@ export interface AiModel {
   free: boolean;
   chats: boolean;
   no_thinking: boolean;
+  /** The provider answered 404 or 410 for it. */
+  retired?: boolean;
+  /** Offered only while a retired model is still on a list. */
+  replacement?: { ref: string; label: string } | null;
   /** The last model test; null when it was never run. */
   verified: AiVerified | null;
 }

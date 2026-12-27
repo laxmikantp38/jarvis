@@ -7,12 +7,14 @@ import json
 import pytest
 
 from aos.adapters.model.nvidia import OpenAICompatibleProvider
-from aos.app.ai.ladder import NO_SIGHT, ModelLadder, has_image
+from aos.app.ai.images import NO_SIGHT, has_image
+from aos.app.ai.ladder import ModelLadder
 from aos.app.ai.model_test import run_model_test
 from aos.app.ai.registry import AiRegistry
 from aos.app.ai.seeds import VISION_MODEL
 from aos.domain.ai.registry import DEFAULT_LIST, VISION_LIST, AiError
 from aos.ports.model import Completion, ModelUnavailable
+from tests.unit.sample_models import add_sample_models
 from tests.unit.test_model_ladder import Keys, Repo
 
 IMAGE = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "AA=="}}
@@ -36,6 +38,7 @@ def make(broken: set[str] | None = None, key: str = "k"):  # type: ignore[no-unt
     repo = Repo()
     registry = AiRegistry(repo, Keys({"nvidia_api_key": key}), lambda p, k: None, ("engineer",))  # type: ignore[arg-type,return-value]
     registry.seed()
+    add_sample_models(registry)
     ladder = ModelLadder(
         "engineer",
         registry,
@@ -87,9 +90,9 @@ def test_failing_vision_rung_falls_to_placeholder() -> None:
 def test_empty_member_list_uses_default_list() -> None:
     ladder, registry, seen = make()
     registry.set_ladder("engineer", [])
-    registry.set_ladder(DEFAULT_LIST, ["nvidia:mistralai/mistral-large-4-1t-a52b"])
+    registry.set_ladder(DEFAULT_LIST, ["nvidia:sample/steady-70b"])
     ladder([{"role": "user", "content": "hi"}])
-    assert seen[0][0] == "mistralai/mistral-large-4-1t-a52b"
+    assert seen[0][0] == "sample/steady-70b"
     registry.set_ladder(DEFAULT_LIST, [])
     assert ladder([{"role": "user", "content": "hi"}]).text == "global"
 

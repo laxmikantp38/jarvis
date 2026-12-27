@@ -39,6 +39,7 @@ from aos.platforms.windows.win32_parts import (
     _text_of,
     _type_of,
     _win32,
+    is_elevated,
 )
 from aos.ports.desktop import (
     MAXIMISED,
@@ -165,6 +166,7 @@ class WindowsDesktop:
                     state=self._state(hwnd),
                     rect=self._rect(hwnd),
                     focused=hwnd == front,
+                    elevated=self._elevated(pid),
                 )
             )
         return found
@@ -341,6 +343,9 @@ class WindowsDesktop:
             return str(psutil.Process(pid).name())
         except (psutil.Error, OSError):
             return ""
+
+    def _elevated(self, pid: int) -> bool:
+        return is_elevated(pid)
 
     def _state(self, hwnd: int) -> str:
         user32, _, _ = _win32()

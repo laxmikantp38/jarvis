@@ -33,7 +33,6 @@ from tests.unit.test_persistent_conversation import (  # noqa: F401 - fixtures u
     Heard,
     conversation_for,
     engine,
-    restore_agents,
     team_for,
     until,
     web,

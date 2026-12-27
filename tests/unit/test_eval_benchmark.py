@@ -30,12 +30,13 @@ from aos.domain.execution.action import Result
 from aos.entrypoints.api import eval_api
 from aos.entrypoints.cli import evaluate
 from aos.ports.model import Completion, ModelUnavailable
+from tests.unit.sample_models import add_sample_models
 from tests.unit.test_eval_baseline import action
 from tests.unit.test_model_ladder import Keys, Repo
 
 PAID = "nvidia:paid-model"
 FREE = "nvidia:free-model"
-UNPRICED = "nvidia:nvidia/nemotron-3-ultra-550b-a55b"
+UNPRICED = "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b"
 OWN = "nvidia:moonshotai/kimi-k3.1-pro"
 MEMBERS = ("chief", "engineer")
 
@@ -87,6 +88,7 @@ def registry(stored: dict[str, str] | None = None) -> AiRegistry:
     keys = Keys({"nvidia_api_key": "k"} if stored is None else stored)
     ai = AiRegistry(Repo(), keys, lambda p, k: None, MEMBERS)  # type: ignore[arg-type,return-value]
     ai.seed()
+    add_sample_models(ai)
     ai.add_model("nvidia", "paid-model", "", ["chat"], "2", "10")
     ai.add_model("nvidia", "free-model", "", ["chat"], "0", "0")
     ai.add_model("nvidia", "image-only", "", ["image"])

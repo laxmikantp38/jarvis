@@ -10,7 +10,9 @@ from aos.app.agent.loop import See, Talk
 from aos.app.events.bus import EventBus
 from aos.app.execution.executor import Executor
 from aos.app.review.answer_check import Verifier
+from aos.app.team.companion import Companion
 from aos.app.team.conversation import Conversation
+from aos.app.team.facts import Facts
 from aos.domain.team.job import Job
 from aos.domain.team.members import CHIEF, Member
 from aos.domain.work.project import Division
@@ -97,6 +99,10 @@ class Wiring:
     """True during a global pause: no worker picks a new job until it is false again."""
     holds: Callable[[Job], bool] = lambda _job: False
     """True for a queued job this computer must leave waiting (it is on standby)."""
+    companion: Companion | None = None
+    """How his personal assistant talks just now; without it her persona stands alone."""
+    facts: Facts | None = None
+    """The short facts every member is told: owner, speaker, computer, last done."""
     conversation: Conversation | None = None
     """The stored conversation; without it chats keep their thread in memory only."""
     verifier: Verifier | None = None

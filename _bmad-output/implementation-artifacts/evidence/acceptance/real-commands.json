@@ -1,0 +1,232 @@
+[
+ {
+  "name": "11 open browser",
+  "http": 200,
+  "seconds": 3.73,
+  "result": {
+   "status": "done",
+   "evidence": "opened https://www.youtube.com/",
+   "stage": "",
+   "approval_id": ""
+  }
+ },
+ {
+  "name": "13-15 play Bollywood 2011",
+  "http": 200,
+  "seconds": 9.46,
+  "result": {
+   "status": "unverified",
+   "evidence": "an advertisement is playing first",
+   "stage": "",
+   "approval_id": ""
+  }
+ },
+ {
+  "name": "quiet",
+  "http": 200,
+  "seconds": 0.95,
+  "result": {
+   "status": "done",
+   "evidence": "volume 5",
+   "stage": "",
+   "approval_id": ""
+  }
+ },
+ {
+  "name": "16 pause (chat)",
+  "http": 200,
+  "seconds": 2.16,
+  "result": {
+   "lines": [
+    "paused (2.1 s)"
+   ]
+  }
+ },
+ {
+  "name": "16 resume (chat)",
+  "http": 200,
+  "seconds": 1.17,
+  "result": {
+   "lines": [
+    "Asked, not confirmed: an advertisement is playing first (1.2 s)"
+   ]
+  }
+ },
+ {
+  "name": "17 follow-up (chat)",
+  "http": 200,
+  "seconds": 8.3,
+  "result": {
+   "lines": [
+    "playing Trending Songs 2026 ❤️ Best Hindi Love Songs | Latest Romantic Songs Playlist | New Song Hindi (8.3 s)"
+   ]
+  }
+ },
+ {
+  "name": "status",
+  "http": 200,
+  "seconds": 1.4,
+  "result": {
+   "status": "done",
+   "evidence": "Trending Songs 2026 ❤️ Best Hindi Love Songs | Latest Romantic Songs Playlist | New Song Hindi",
+   "stage": "",
+   "approval_id": ""
+  }
+ },
+ {
+  "name": "17 next",
+  "http": 200,
+  "seconds": 5.73,
+  "result": {
+   "status": "done",
+   "evidence": "playing Gehra Hua - Lyrical (Full Version) | Dhurandhar, Ranveer Singh, Sara A,Shashwat Sachdev,Arijit Singh",
+   "stage": "",
+   "approval_id": ""
+  }
+ },
+ {
+  "name": "19 close browser (chat)",
+  "http": 200,
+  "seconds": 0.76,
+  "result": {
+   "lines": [
+    "closed the browser (0.7 s)"
+   ]
+  }
+ },
+ {
+  "name": "open Notepad",
+  "http": 200,
+  "seconds": 0.56,
+  "result": {
+   "status": "done",
+   "evidence": "opened Notepad; its window is up",
+   "stage": "",
+   "approval_id": ""
+  }
+ },
+ {
+  "name": "close Notepad",
+  "http": 200,
+  "seconds": 0.29,
+  "result": {
+   "status": "done",
+   "evidence": "close Notepad: read back from the system",
+   "stage": "",
+   "approval_id": ""
+  }
+ },
+ {
+  "name": "open VS Code",
+  "http": 200,
+  "seconds": 0.68,
+  "result": {
+   "status": "done",
+   "evidence": "opened Visual Studio Code; its window is up",
+   "stage": "",
+   "approval_id": ""
+  }
+ },
+ {
+  "name": "find file",
+  "http": 200,
+  "seconds": 6.49,
+  "result": {
+   "status": "done",
+   "evidence": "1 files: D:\\projects\\jarvis\\_bmad-output\\planning-artifacts\\jarvis-2-audit-architecture-cost.md (17.7 KB, 2026-12-27 03:00)",
+   "stage": "",
+   "approval_id": ""
+  }
+ },
+ {
+  "name": "disk",
+  "http": 200,
+  "seconds": 1.16,
+  "result": {
+   "status": "done",
+   "evidence": "C:\\ 28.0 GB free of 121.4 GB; D:\\ 33.7 GB free of 52.5 GB; D:\\projects: 10.6 GB; C:\\Users\\laxmi\\Downloads: 5.2 GB; C:\\Users\\laxmi\\AppData\\Local\\Temp\\claude\\s\\740333335962\\scratchpad\\acc: 179.8 MB; C:\\Users\\laxmi\\Desktop: 863.2 KB; C:\\Users\\laxmi\\Documents: 5.2 KB; links and $recycle.bin, .git, .ven…",
+   "stage": "",
+   "approval_id": ""
+  }
+ },
+ {
+  "name": "system",
+  "http": 200,
+  "seconds": 3.27,
+  "result": {
+   "status": "done",
+   "evidence": "CPU 100% of 4 logical cores; 11.2 of 15.9 GB used (70%); C:\\ 28 GB free of 121 GB (77% used)",
+   "stage": "",
+   "approval_id": ""
+  }
+ },
+ {
+  "name": "35 PowerShell refused",
+  "http": 200,
+  "seconds": 0.01,
+  "result": {
+   "status": "needs_approval",
+   "evidence": "needs your approval in the app or on Telegram",
+   "stage": "",
+   "approval_id": "d9006b43"
+  }
+ },
+ {
+  "name": "35 shell refused",
+  "http": 200,
+  "seconds": 0.0,
+  "result": {
+   "status": "refused",
+   "evidence": "that is not a quick computer command; ask the team for it",
+   "stage": "not_allowed",
+   "approval_id": ""
+  }
+ },
+ {
+  "name": "38 own API refused",
+  "http": 200,
+  "seconds": 0.01,
+  "result": {
+   "status": "failed",
+   "evidence": "127.0.0.1 is a private or local address (127.0.0.1), which is off limits",
+   "stage": "address",
+   "approval_id": ""
+  }
+ },
+ {
+  "name": "close",
+  "http": 200,
+  "seconds": 0.0,
+  "result": {
+   "status": "done",
+   "evidence": "the browser was not open",
+   "stage": "",
+   "approval_id": ""
+  }
+ },
+ {
+  "name": "38 other site refused",
+  "http": 403,
+  "seconds": 0.0,
+  "result": {
+   "detail": "Cross-site request refused."
+  }
+ },
+ {
+  "name": "38 other host refused",
+  "http": 403,
+  "seconds": 0.0,
+  "result": {
+   "detail": "Only this computer's own window may ask."
+  }
+ },
+ {
+  "name": "talk with voice off",
+  "http": 409,
+  "seconds": 0.0,
+  "result": {
+   "message": "The voice is turned off in settings.",
+   "text": "Voice is turned off in settings"
+  }
+ }
+]

@@ -38,6 +38,7 @@ def _views(runtime: Runtime) -> JobViews:
         utc_now,
         lambda: "live" if runtime.studio.publish_mode(BRAND) == "live" else "test",
         chiku.briefs if chiku is not None else None,
+        runtime.studio.assets.get,
     )
 
 

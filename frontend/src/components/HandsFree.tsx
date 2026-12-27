@@ -1,28 +1,39 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useLive } from "../lib/live";
 import { VOICE_COLOURS, fetchVoiceLive, setVoiceMuted, useVoiceLive } from "../lib/useHandsFree";
 import type { VoiceLive } from "../lib/useHandsFree";
+import { Chip, ITEM, type Tone } from "./status/Chip";
 
-/** The line by the icon: the service's own words, or a plain fallback before it has said anything. */
-export function statusLine(voice: VoiceLive, name: string): string {
-  if (voice.text) return voice.text;
-  if (!voice.enabled) return "Voice is off";
-  if (voice.state === "dnd") return `Do not disturb — say '${name}, I'm back'`;
-  if (voice.muted) return "Muted";
-  return name ? `Listening for '${name}'` : "Listening";
-}
+const MIC = "M12 3a3 3 0 013 3v6a3 3 0 01-6 0V6a3 3 0 013-3zM5 11a7 7 0 0014 0M12 18v3";
+const MIC_OFF = `${MIC}M4 4l16 16`;
 
-function title(voice: VoiceLive, line: string): string {
-  if (!voice.enabled) return `${line}. Turn it on with [voice_app] enabled = true.`;
-  if (voice.state === "error") return `${line}. Click to try again.`;
-  if (voice.state === "dnd") return `${line}. Click to end do not disturb.`;
-  return voice.muted ? `${line}. Click to listen again.` : `${line}. Click to mute (the mic closes).`;
+/** The talk's step (`phase`) as a short word and in full. */
+const PHASE: Record<string, [string, string]> = {
+  activated: ["Awake", "heard its name"],
+  listening: ["Listening", "listening to you"],
+  processing: ["Thinking", "working out what you said"],
+  executing: ["Working", "doing what you asked"],
+  responding: ["Speaking", "speaking"],
+  follow_up: ["Listening", "still listening for a follow-up"],
+  sleeping: ["Resting", "do not disturb"],
+};
+
+/** What the microphone is doing, in plain words. */
+export function micWords(voice: VoiceLive, name: string): { value: string; detail: string; tone: Tone } {
+  if (!voice.enabled) return { value: "Off", detail: "off", tone: "dim" };
+  if (voice.state === "off") return { value: "Off", detail: "off while the system is off", tone: "dim" };
+  if (voice.state === "muted" || voice.muted) return { value: "Muted", detail: "muted", tone: "bad" };
+  if (voice.state === "error" || !voice.mic_ok) return { value: "No sound", detail: "no sound from the microphone", tone: "bad" };
+  if (voice.state === "dnd") return { value: "Resting", detail: "do not disturb", tone: "warn" };
+  const phase = PHASE[voice.phase] ?? (voice.state === "speaking" ? PHASE.responding : voice.state === "thinking" ? PHASE.processing : voice.state === "wake" ? PHASE.activated : voice.member ? PHASE.listening : null);
+  if (phase) return { value: phase[0], detail: phase[1], tone: "info" };
+  return { value: "Waiting", detail: name ? `waiting for its name, ${name}` : "waiting for its name", tone: "ok" };
 }
 
 /**
- * The header mic: the service's own voice, always listening by default. A click mutes it (the mic stream on
- * the PC closes) and another click unmutes it. The icon takes the state's colour, and a short line beside it
- * says what is happening.
+ * The top bar's microphone: the service's own voice on this computer, never the page's. Its details
+ * mute it (the mic stream closes) or unmute it.
  */
 export function HandsFree() {
   const { overview, connected } = useLive();
@@ -41,33 +52,30 @@ export function HandsFree() {
     setBusy(false);
   };
 
-  const line = statusLine(voice, name);
-  const colour = VOICE_COLOURS[voice.state];
-  const live = voice.enabled && !voice.muted && voice.mic_ok && voice.state !== "dnd";
+  const { value, detail, tone } = micWords(voice, name);
+  const action = voice.state === "dnd" ? "End do not disturb" : voice.muted ? "Unmute the voice" : "Mute the voice";
   return (
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        data-testid="hands-free"
-        data-status={voice.state}
-        aria-pressed={live}
-        aria-label={voice.state === "dnd" ? "End do not disturb" : voice.muted ? "Unmute the voice" : "Mute the voice"}
-        title={title(voice, line)}
-        disabled={!voice.enabled || busy}
-        onClick={() => void toggle()}
-        style={{ color: colour, borderColor: `${colour}b3`, backgroundColor: `${colour}1f`, boxShadow: voice.enabled ? `0 0 16px ${colour}73` : undefined }}
-        className="voice-mic relative grid h-10 w-10 shrink-0 place-items-center rounded-full border disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-          <rect x="9" y="3" width="6" height="12" rx="3" fill={live ? "currentColor" : "none"} fillOpacity=".35" />
-          <path d="M5 11a7 7 0 0014 0M12 18v3" />
-          {(voice.muted || !voice.enabled) && <path d="M4 4l16 16" />}
-        </svg>
-        {live && <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-bad shadow-[0_0_8px_rgba(255,77,94,0.9)]" />}
-      </button>
-      <span data-testid="voice-status" aria-live="polite" className="hidden max-w-[11rem] truncate text-[13px] xl:inline" style={{ color: colour }}>
-        {line}
-      </span>
-    </div>
+    <Chip
+      caption="Mic"
+      value={<span data-testid="voice-status" aria-live="polite">{value}</span>}
+      detail={detail}
+      icon={voice.muted || !voice.enabled ? MIC_OFF : MIC}
+      tone={tone}
+      testid="hands-free"
+      data={{ "data-status": voice.state }}
+    >
+      {(close) => (
+        <>
+          <p className="font-semibold" style={{ color: voice.enabled ? VOICE_COLOURS[voice.state] : undefined }}>Microphone: {detail}</p>
+          {voice.text && <p className="mt-1 text-xs text-ink-dim">{voice.text}</p>}
+          {voice.enabled ? (
+            <button type="button" className={`${ITEM} mt-2 border border-cyan/40`} disabled={busy} onClick={() => void toggle()}>{action}</button>
+          ) : (
+            <p className="mt-1 text-xs text-ink-dim">Turn the voice on with [voice_app] enabled = true.</p>
+          )}
+          <Link to="/settings?section=voice" onClick={close} className="mt-2 inline-block text-xs font-semibold text-cyan underline">Voice settings</Link>
+        </>
+      )}
+    </Chip>
   );
 }

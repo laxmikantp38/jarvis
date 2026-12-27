@@ -77,6 +77,8 @@ class SystemActions:
         """(once-key, text) to the owner's phone; the interface hears it on the live feed."""
         self._zone = zone
         self._lock = threading.RLock()  # one of pause, resume and stop at a time
+        self.on_emergency: list[Callable[[], object]] = []
+        """What else the emergency stop halts: music and a running browser call."""
 
     def power(self) -> Power:
         """ON, PAUSING (with how many still finish their step) or OFF."""
@@ -153,6 +155,11 @@ class SystemActions:
     def _emergency_stop(self, by: str) -> ActionResult:
         self.state.pause(self._now())
         self._hold_running()
+        for stop in self.on_emergency:
+            try:
+                stop()
+            except Exception:
+                log.warning("part of the emergency stop failed", exc_info=True)
         cancelled = apply_to_jobs(self._team, "cancel")
         silenced = self._waking.acknowledge() is not None
         self._record(

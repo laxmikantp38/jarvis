@@ -7,7 +7,8 @@ own path (the transcript to `/api/command`, the reply spoken by the service's vo
 
 On the desk, sound alone never keeps a talk open (a call or a room is loud): only being
 answered does, so speech the voice stays silent on lets it close. `stand_by` ends the talk at
-once, after at most the short acknowledgement already on its way.
+once, after at most the short acknowledgement already on its way. What happens on the mic side
+(being talked over, stop words, going quiet) is `listening`.
 """
 
 from __future__ import annotations
@@ -19,10 +20,11 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
+from aos.app.team.facts import live_block
 from aos.voice_app import activity as mark
-from aos.voice_app import local_wake, standby
+from aos.voice_app import computer_tools, local_wake, manner, stopwords
 from aos.voice_app.activity import short
-from aos.voice_app.audio import EchoGate
+from aos.voice_app.listening import TURN_GRACE_S, Listening
 from aos.voice_app.live import (
     AudioOut,
     Event,
@@ -46,24 +48,23 @@ from aos.voice_app.persona import TOOLS, greeting_turn, instruction
 from aos.voice_app.tool_calls import ToolRunner
 from aos.voice_app.tools import ServiceDown
 from aos.voice_app.turns import Quiet, Reconnect, Switch, Turn
-from aos.voice_app.wake import Wake, rms
+from aos.voice_app.wake import Wake
 
 if TYPE_CHECKING:
     from aos.voice_app.engine import Engine
+
+__all__ = ["TURN_GRACE_S", "Conversation"]
 
 MAX_FAILURES = 3
 FIRST_BACKOFF_S = 3.0
 MAX_BACKOFF_S = 60.0
 WATCHDOG_S = 30.0
 TICK_S = 0.1
-TURN_GRACE_S = 10.0
-"""Words he has just said keep the talk open this long while the reply is on its way."""
-ACK_S = 1.0
-"""After stand_by: only audio already on its way in this time (the "Okay, sir.") plays."""
-STAND_BY_CAP_S = 3.0
+SWITCH_TURNS = 6
+"""Turns the new member is told when the talk is passed on by name."""
 
 
-class Conversation:
+class Conversation(Listening):
     max_failures = MAX_FAILURES
     """Failed connections in a row before the fallback; a phone call gives up sooner."""
     channel = "desk"
@@ -81,10 +82,12 @@ class Conversation:
         and the text of the fallback turn."""
         self.capture = wake.capture
         """A local wake's audio: what he said with the name, sent once the session is up."""
-        self.pending_text = wake.command or ("" if wake.capture else greeting_turn())
+        self.pending_text = wake.command or wake.opening
+        if not (self.pending_text or wake.capture):
+            self.pending_text = greeting_turn()
         self.named = wake.capture is not None
         """This turn began with a local wake, so the name in its transcript is handled."""
-        held = engine.take_held()
+        held = [] if self.withheld() else engine.take_held()
         self.held_jobs = [job for _text, job in held if job]
         """Follow-ups held during do not disturb: told first, settled once sent."""
         if held:
@@ -93,19 +96,14 @@ class Conversation:
         self.session: Session | None = None
         self.last_activity = time.monotonic()
         """When he woke it or was last answered: the room's sound or words alone do not count."""
-        self.standing_by_at: float | None = None
-        """When stand_by was called: the talk ends now, and nothing more is sent or said."""
         self.waiting_since: float | None = None
         self.turn = Turn()
         self.tools = ToolRunner(self)
-        settings = self.parts.settings
-        self.gate = EchoGate(
-            tail_s=settings.echo_tail_s,
-            latency_s=self.parts.audio.latency_s,
-            barge_in=settings.barge_in,
-            barge_threshold=settings.barge_threshold,
-        )
-        self.speaking = False
+        self._listening_setup()
+        self.switched_from = ""
+        """The member who was talking before he called this one by name."""
+        self.spoken_as = ""
+        """Her mode as this session was last told it."""
         self.handle = self.parts.memory.handle(self.handle_key)
         """The latest resumable session handle: in memory only, never written anywhere. The
         last conversation's, when it is recent, so a new wake carries straight on."""
@@ -124,24 +122,39 @@ class Conversation:
         settings = self.parts.settings
         persona, title = await asyncio.to_thread(self._persona)
         memory = await asyncio.to_thread(self._recap)
-        wanted = settings.voices.get(self.member, "")
+        wanted = manner.voice_for(self)
         voice = voice_or_default(wanted)
         if wanted and voice != wanted:
             self.parts.activity.note(mark.WARN, f"Voice {wanted!r} unknown; using {voice}")
         full = instruction(
             persona, f"{self.name} ({title})" if title else self.name, self.parts.owner, memory
         )
+        facts = await asyncio.to_thread(live_block)  # holds back private work by itself
+        full = "\n\n".join(p for p in (full, facts, manner.addition(self)) if p)
+        if self.switched_from:
+            full = f"{full}\n\n{self._handover()}"
         return Setup(
             model=settings.live_model,
             instruction=full,
             voice=voice,
-            tools=TOOLS,
-            handle=self.handle,
+            tools=computer_tools.offered(TOOLS, others=self.parts.turn.shared),
+            handle="" if self.withheld() else self.handle,
             proactive=settings.proactive_audio,
         )
 
+    def _handover(self) -> str:
+        turns = [] if self.withheld() else self.parts.memory.turns()[-SWITCH_TURNS:]
+        said = [f"- {t.get('who', '')}: {t.get('text', '')}" for t in turns]
+        head = (
+            f"He has just switched to you from {self.engine.display(self.switched_from)} "
+            "in the same talk. The last turns:"
+        )
+        return "\n".join([head, *said])
+
     def _recap(self) -> str:
         """Earlier turns, promises, reminders and his memory: a fresh session starts from them."""
+        if self.withheld():
+            return ""
         try:
             zone = ZoneInfo(self.parts.zone)
         except (ValueError, KeyError):
@@ -167,13 +180,23 @@ class Conversation:
         It opens in a thread while the live connection is made, not before it.
         """
         speaker = self.parts.audio
-        self.opening = asyncio.create_task(asyncio.to_thread(speaker.open))
-        try:
-            await self.converse()
-        finally:
-            with contextlib.suppress(Exception):
-                await self.opening
-            speaker.close()
+        if self.switched_from:
+            self.handle = ""  # an older session of theirs knows nothing of this talk
+        if self.stop_word(self.unanswered) == stopwords.EMERGENCY:
+            await self.emergency()
+            return
+        self.engine.set_volume()
+        desk = self.channel != "call"
+        async with computer_tools.ducked(self.parts.tools.api, desk):
+            self.opening = asyncio.create_task(asyncio.to_thread(speaker.open))
+            try:
+                await self.with_speaker_check(self.converse())
+            finally:
+                if self.echo is not None:
+                    self.echo.stop()
+                with contextlib.suppress(Exception):
+                    await self.opening
+                speaker.close()
 
     async def _speaker_up(self) -> bool:
         """Waits for the speaker opened in parallel; False (with the reason) when it failed."""
@@ -186,6 +209,8 @@ class Conversation:
             self.parts.activity.note(mark.WARN, short(str(failure), 160))
             return False
         self.speaker_ready = True
+        if self.echo is not None:
+            self.echo.start(speaker.latency_s)
         self.gate.latency_s = speaker.latency_s
         self.parts.activity.note(
             mark.SPEAKER,
@@ -198,6 +223,7 @@ class Conversation:
         setup = await self.setup()
         failures, backoff = 0, FIRST_BACKOFF_S
         self.parts.view.show(State.LISTENING, self.name)
+        self.hint("listening")
         while not self.engine.stopping and self.standing_by_at is None:  # never reconnect then
             self.parts.activity.note(mark.CONNECTING, "Connecting…")
             try:
@@ -248,7 +274,7 @@ class Conversation:
     async def _next(self, setup: Setup) -> Setup:
         """Resume with the handle; without one the new session gets a fresh recap, this talk
         included, so a drop does not wipe what was just said."""
-        if self.handle:
+        if self.handle and not self.withheld():
             return replace(setup, handle=self.handle)
         fresh = await self.setup()
         return replace(fresh, optional=setup.optional)
@@ -296,7 +322,8 @@ class Conversation:
     async def send_text(self, text: str) -> None:
         if self.session is None or self.standing_by_at is not None:
             return
-        await self.session.send_text(text)
+        self.hush = False
+        await self.session.send_text(self.with_aside(text))
         self.waiting_since = time.monotonic()
 
     # ------------------------------------------------------------------ mic -> session
@@ -313,6 +340,9 @@ class Conversation:
             self._track_playback()
             if self._stood_by():
                 return True
+            if self.emergency_due():
+                await self.emergency()
+                return True
             if isinstance(item, bytes) and self.standing_by_at is None:
                 await self._forward(session, item)
             if await self.should_end():
@@ -323,66 +353,9 @@ class Conversation:
 
     async def should_end(self) -> bool:
         """Checked every tick: the desktop ends a conversation once he has gone quiet."""
-        return self._idle()
-
-    async def _forward(self, session: Session, chunk: bytes) -> None:
-        speaker = self.parts.audio
-        level = rms(chunk)
-        if not self.gate.allows(level, speaker.playing, speaker.since_end_s()):
-            return
-        loud = level >= self.parts.settings.vad_threshold and not speaker.playing
-        if loud and self.sound_is_owner:
-            self.last_activity = time.monotonic()  # the owner speaking, not the voice's echo
-        if self.named and self.capture:
-            self.capture.keep(chunk)  # "<name> team <member>": they get the whole request
-        await session.send_audio(chunk)
-
-    def _track_playback(self) -> None:
-        playing = self.parts.audio.playing
-        if playing == self.speaking:
-            return
-        self.speaking = playing
-        if not playing:
-            # The owner gets the full idle window to answer once the voice stops.
-            self.last_activity = time.monotonic()
-            busy = self.tools.busy
-            self.parts.view.show(State.THINKING if busy else State.LISTENING, self.name)
-
-    def _idle(self) -> bool:
-        if self.speaking or self.tools.busy:
+        if not self._idle():
             return False
-        now = time.monotonic()
-        if self.turn.started is not None and now - self.turn.started < TURN_GRACE_S:
-            return False  # he is speaking or waiting for the reply
-        return now - self.last_activity > self.parts.settings.idle_close_s
-
-    # ------------------------------------------------------------------ do not disturb
-
-    def stand_by(self, args: dict[str, Any]) -> None:
-        """The stand_by tool: do not disturb starts and this talk closes at once."""
-        if self.standing_by_at is not None:
-            return
-        until = str(args.get("until", "")).strip()
-        minutes = standby.minutes_of(args.get("minutes"))
-        self.engine.enter_quiet(standby.Quiet.starting(minutes, until))
-        self.standing_by_at = time.monotonic()
-
-    def _stood_by(self) -> bool:
-        """True once the acknowledgement has played (or the cap passed): the talk is over."""
-        if self.standing_by_at is None:
-            return False
-        waited = time.monotonic() - self.standing_by_at
-        if waited > STAND_BY_CAP_S:
-            self.parts.audio.clear()
-            return True
-        return waited > ACK_S and not self.parts.audio.playing
-
-    def _after_stand_by(self, event: Event, now: float) -> bool:
-        """Standing by, every event is dropped but the acknowledgement already on its way."""
-        if self.standing_by_at is None:
-            return False
-        if isinstance(event, AudioOut) and now - self.standing_by_at < ACK_S:
-            self.parts.audio.play(event.data)
+        await self.closing_sound()
         return True
 
     # ------------------------------------------------------------------ session -> speaker
@@ -396,27 +369,51 @@ class Conversation:
         if self._after_stand_by(event, now):
             return
         if isinstance(event, AudioOut):
-            self._answered(now)
-            if not self.speaking:
-                self.parts.view.show(State.SPEAKING, self.name)
-            self.parts.audio.play(event.data)
+            self._audio_out(event.data, now)
         elif isinstance(event, Interrupted):
+            self.generating, self.late_since = False, 0.0
             self.parts.audio.clear()
         elif isinstance(event, HeardText):
+            self._hearing(event.text, now)
             await self._heard(event.text, now)
         elif isinstance(event, SaidText):
             self._answered(now)
-            self.turn.said.append(event.text)
+            if not self._silenced():
+                self.turn.said.append(event.text)
         elif isinstance(event, ToolCall):
-            self._answered(now)
-            self.tools.start(event)
+            self._tool_call(event, now)
         elif isinstance(event, TurnComplete):
+            self.generating, self.late_since = False, 0.0
             self._finish_turn()
         elif isinstance(event, Resumable):
             self.handle = event.handle  # in memory only, and only when marked resumable
             self.parts.memory.keep_handle(self.handle_key, event.handle)
         elif isinstance(event, GoAway):
             raise Quiet if self._idle() else Reconnect("server time limit")
+
+    def _audio_out(self, data: bytes, now: float) -> None:
+        self._answered(now)
+        self.generating = True
+        if self._silenced():
+            return
+        self.cut = False
+        if not self.speaking:
+            self.parts.view.show(State.SPEAKING, self.name)
+        self.parts.audio.play(data)
+
+    def _hearing(self, text: str, now: float) -> None:
+        """A word of his: the follow-up time is extended, and the screen says listening."""
+        if not text.strip():
+            return
+        self.heard_at = now
+        if self.phase == "follow_up" and not self.speaking:
+            self.parts.view.show(State.LISTENING, self.name)
+            self.hint("listening")
+
+    def _tool_call(self, call: ToolCall, now: float) -> None:
+        self._answered(now)
+        if not self.emergency_at:  # he is stopping everything: nothing new starts
+            self.tools.start(call)
 
     def _answered(self, _now: float) -> None:
         self.waiting_since = None  # the reply does not count as the owner speaking
@@ -427,7 +424,8 @@ class Conversation:
         if text.strip():
             if self.turn.started is None:
                 self.turn.started = now
-            await self._rewake()
+            if not self.check_stop():
+                await self._rewake()
 
     async def _rewake(self) -> None:
         """A wake name mid-conversation: another member's opens theirs; our own is answered."""
@@ -457,6 +455,12 @@ class Conversation:
             self.parts.view.transcript("You", heard)
             self.parts.activity.note(mark.TALK, f"You: {short(heard)}")
             self.parts.memory.add_turn(self.member, OWNER, heard)
+        stopped = self.stop_word(heard)
+        if stopped:  # nothing is owed, and the talk stays open
+            self.unanswered = ""
+            self.last_activity = time.monotonic()
+            if stopped == stopwords.EMERGENCY:
+                self.emergency_at = time.monotonic()
         if said:
             if heard:
                 self.last_activity = time.monotonic()  # he was answered: he was talking to it
@@ -464,8 +468,12 @@ class Conversation:
             self.parts.memory.add_turn(self.member, self.name, said)
             self.parts.view.transcript(self.name, said)
             self.parts.activity.note(mark.VOICE, f"{self.name}: {short(said)}")
+        manner.finished(self, heard, said)
         self.turn = Turn()
         self.named = self.named and not heard
+        if self.phase == "processing" and not self.speaking:  # nothing was said back
+            self.parts.view.show(State.LISTENING, self.name)
+            self.hint("follow_up")
 
     # ------------------------------------------------------------------ fallback
 
@@ -475,7 +483,7 @@ class Conversation:
             return  # standing by: nothing more is said
         self.parts.activity.note(mark.WARN, "Live unavailable; answering through the team")
         self.unanswered = self.unanswered or await local_wake.request_in(self)
-        if not self.unanswered:
+        if not self.unanswered or self.withheld():
             await self.engine.say_fallback(self.member, "Sorry, I lost the connection.")
             return
         self.parts.view.show(State.THINKING, self.name)

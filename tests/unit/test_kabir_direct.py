@@ -37,7 +37,6 @@ from tests.unit.test_persistent_conversation import (
     conversation_for,
     engine,  # noqa: F401 - the fixture
     intake_for,
-    restore_agents,  # noqa: F401 - the autouse fixture
     say,
     team_for,
     web,  # noqa: F401 - the fixture
@@ -271,7 +270,7 @@ def a_job(key: str, job_id: str, parent: str = "") -> Job:
                parent=parent, project="ghumr")  # fmt: skip
 
 
-def test_kabir_hands_work_to_a_colleague_and_it_shows_who_asked(restore_agents: None) -> None:  # noqa: F811
+def test_kabir_hands_work_to_a_colleague_and_it_shows_who_asked(restore_agents: None) -> None:
     team, bus, _ = crew()
     token = as_running(team, a_job("growth", "k1"))
     try:
@@ -295,7 +294,7 @@ def test_kabir_hands_work_to_a_colleague_and_it_shows_who_asked(restore_agents: 
     team.shutdown()
 
 
-def test_the_owners_own_request_has_no_requester(restore_agents: None) -> None:  # noqa: F811
+def test_the_owners_own_request_has_no_requester(restore_agents: None) -> None:
     team, bus, _ = crew()
     made = team.assign("engineer", "Look at the tracking script.")
     until(lambda: (j := team.job(made.id)) is not None and j.status is JobStatus.COMPLETED)
@@ -304,7 +303,7 @@ def test_the_owners_own_request_has_no_requester(restore_agents: None) -> None: 
     team.shutdown()
 
 
-def test_the_ceo_and_kabir_cannot_hand_the_same_work_back_and_forth(restore_agents: None) -> None:  # noqa: F811
+def test_the_ceo_and_kabir_cannot_hand_the_same_work_back_and_forth(restore_agents: None) -> None:
     team, _, _ = crew()
     first = a_job("chief", "c1")
     token = as_running(team, first)
@@ -321,7 +320,7 @@ def test_the_ceo_and_kabir_cannot_hand_the_same_work_back_and_forth(restore_agen
     team.shutdown()
 
 
-def test_a_chain_of_hand_offs_stops_at_the_depth_cap(restore_agents: None) -> None:  # noqa: F811
+def test_a_chain_of_hand_offs_stops_at_the_depth_cap(restore_agents: None) -> None:
     team, _, _ = crew(max_handoff_depth=3)
     jobs: MemoryJobs = team.wiring.jobs  # type: ignore[assignment]
     jobs.save(replace(a_job("chief", "j1"), status=JobStatus.COMPLETED))
@@ -341,7 +340,7 @@ def test_a_chain_of_hand_offs_stops_at_the_depth_cap(restore_agents: None) -> No
     team.shutdown()
 
 
-def test_one_member_cannot_hand_over_more_than_the_hourly_cap(restore_agents: None) -> None:  # noqa: F811
+def test_one_member_cannot_hand_over_more_than_the_hourly_cap(restore_agents: None) -> None:
     team, _, _ = crew(max_handoffs_per_hour=2)
     token = as_running(team, a_job("growth", "k1"))
     try:
@@ -359,7 +358,7 @@ def test_one_member_cannot_hand_over_more_than_the_hourly_cap(restore_agents: No
     team.shutdown()
 
 
-def test_the_cap_does_not_count_hand_offs_older_than_an_hour(restore_agents: None) -> None:  # noqa: F811
+def test_the_cap_does_not_count_hand_offs_older_than_an_hour(restore_agents: None) -> None:
     team, _, jobs = crew(max_handoffs_per_hour=1)
     old = replace(a_job("manager", "old", "k1"), created_at=BASE - timedelta(hours=3),
                   status=JobStatus.COMPLETED)  # fmt: skip

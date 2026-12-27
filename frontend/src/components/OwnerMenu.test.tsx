@@ -17,7 +17,7 @@ it("asks before quitting, posts the confirmed quit and closes the desktop window
   (window as unknown as { pywebview: unknown }).pywebview = { api: { quit } };
   render(<OwnerMenu />);
   fireEvent.click(screen.getByTestId("owner-menu"));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Quit Marvis" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Shut down Marvis" }));
   expect(confirm).toHaveBeenCalledWith(quitConfirm("Marvis"));
   expect(quitConfirm("Marvis")).toBe("Stop Marvis completely? Voice, team work, Telegram and reminders stop until you open Marvis again.");
   await waitFor(() => expect(quit).toHaveBeenCalled());
@@ -32,27 +32,14 @@ it("does nothing when the owner cancels", () => {
   const fetched = vi.spyOn(globalThis, "fetch");
   render(<OwnerMenu />);
   fireEvent.click(screen.getByTestId("owner-menu"));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Quit Marvis" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Shut down Marvis" }));
   expect(fetched).not.toHaveBeenCalled();
 });
 
-it("has a visible Shut down button that asks first and posts the confirmed quit", async () => {
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-  const fetched = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ ok: true, message: "Marvis is shutting down." }), { status: 200 }));
-  const quit = vi.fn().mockResolvedValue(undefined);
-  (window as unknown as { pywebview: unknown }).pywebview = { api: { quit } };
+it("keeps Shut down only inside the menu, as its last item", () => {
   render(<OwnerMenu />);
-  fireEvent.click(screen.getByTestId("shutdown-button"));
-  expect(confirm).toHaveBeenCalledWith(quitConfirm("Marvis"));
-  await waitFor(() => expect(fetched).toHaveBeenCalled());
-  expect(fetched.mock.calls[0][0]).toBe("/api/system/quit");
-  expect((await screen.findByRole("alert")).textContent).toContain("Marvis is shutting down.");
-});
-
-it("does not shut down when the owner cancels the Shut down button", () => {
-  vi.spyOn(window, "confirm").mockReturnValue(false);
-  const fetched = vi.spyOn(globalThis, "fetch");
-  render(<OwnerMenu />);
-  fireEvent.click(screen.getByTestId("shutdown-button"));
-  expect(fetched).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("shutdown-button")).toBeNull();
+  fireEvent.click(screen.getByTestId("owner-menu"));
+  const items = screen.getAllByRole("menuitem");
+  expect(items[items.length - 1]).toBe(screen.getByTestId("shutdown-button"));
 });

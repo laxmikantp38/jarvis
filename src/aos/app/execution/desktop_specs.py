@@ -2,12 +2,13 @@
 
 Kept apart from `catalogue.py` only for its length. Opening, arranging and reading are L0;
 typing and clicking are L1; a click on a control that sends, pays, buys, deletes or submits is
-raised to L2 by its inputs, so it waits for his tap every time.
+raised to L2 by its inputs, so it waits for his tap every time. So is anything to do with a
+terminal or another program that runs commands (`launch_guard.py`).
 """
 
 from __future__ import annotations
 
-from aos.app.execution.desktop_match import is_risky_click
+from aos.app.execution.launch_guard import is_risky_app, is_risky_press, is_risky_typing
 from aos.domain.execution.permission import Level
 from aos.domain.execution.registry import ToolSpec
 
@@ -40,9 +41,11 @@ DESKTOP = (
         "the app starts and its window opens on his screen",
         Level.OBSERVE,
         "app",
+        raises=is_risky_app,
         guidance=(
             f"{_APP} status ambiguous lists the matches: ask him which, then open the full "
-            "name. Not installed fails with close matches. For URLs and files use system.open."
+            "name. Not installed fails with close matches. For URLs and files use system.open. "
+            "A terminal, script host, interpreter or installer needs his approval."
         ),
     ),
     _spec(
@@ -76,9 +79,11 @@ DESKTOP = (
         Level.SAFE,
         "app",
         "text",
+        raises=is_risky_typing,
         guidance=(
             f"{_APP} The app is brought to the front first; nothing is typed if it cannot be. "
-            "A new line presses Enter."
+            "A new line presses Enter. Into a terminal, Explorer or the Run box it needs his "
+            "approval."
         ),
     ),
     _spec(
@@ -89,7 +94,7 @@ DESKTOP = (
         "app",
         "control",
         reads_untrusted_content=True,
-        raises=is_risky_click,
+        raises=is_risky_press,
         guidance=(
             f"{_APP} control is the control's visible name or label (Save, File, OK); never "
             "coordinates. A missing control fails with the visible ones. A click on send, pay, "

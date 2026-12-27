@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from aos.app.ai.ladder import Build, ModelLadder, Talk, has_image, without_images
+from aos.app.ai.images import has_image, without_images
+from aos.app.ai.ladder import Build, ModelLadder, Talk
 from aos.app.ai.registry import AiRegistry
 from aos.app.ai.usage import UsageRecorder
 from aos.app.eval.cases import EvalError

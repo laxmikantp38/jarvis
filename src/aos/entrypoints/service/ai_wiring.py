@@ -24,6 +24,7 @@ from aos.app.ai.budget import BudgetGate, FreeOnlySwitch
 from aos.app.ai.health import MINUTE, ModelHealthTracker
 from aos.app.ai.ladder import Build, Converser, ModelLadder, Talk
 from aos.app.ai.registry import AiRegistry
+from aos.app.ai.retired import RetiredModels
 from aos.app.ai.usage import UsageRecorder
 from aos.app.eval.forced import ForcedLadder, ModelTalk
 from aos.app.review.answer_check import Rules, Verifier
@@ -31,8 +32,9 @@ from aos.common import paths
 from aos.common.logging_setup import register_secret
 from aos.domain.ai.budget import Budget, Scope
 from aos.domain.ai.registry import VERIFY_LIST, Kind, ModelEntry, Provider
+from aos.domain.scheduling.trigger import NotificationClass
 from aos.domain.team.members import roster_of
-from aos.ports.notification import Notifier
+from aos.ports.notification import NotificationRequest, Notifier
 from aos.ports.persistence.ai import AiRepository
 
 log = logging.getLogger(__name__)
@@ -72,6 +74,7 @@ def build_ai_registry(
         members=tuple(m.key for m in roster_of(settings)),
         on_key_change=on_key_change,
     )
+    registry.retired = RetiredModels(paths.state_dir(settings.environment) / "retired_models.json")
     try:
         if registry.seed():
             log.info("AI registry seeded with the default providers and models")
@@ -92,9 +95,27 @@ def build_usage(
     job_scope: Callable[[], tuple[str, str]],
 ) -> tuple[SqliteUsageRepository, BudgetGate]:
     """The usage ledger and the one budget gate that reads it."""
+    registry.retired.on_new = _retired_notice(notifier)
     return SqliteUsageRepository(sessions), build_budget(
         settings, sessions, registry, notifier, job_scope
     )
+
+
+def _retired_notice(notifier: Notifier) -> Callable[[Provider, ModelEntry], None]:
+    def send(provider: Provider, model: ModelEntry) -> None:
+        label = model.label or model.model_id
+        notifier.submit(
+            NotificationRequest(
+                dedupe_key=f"ai-model-retired:{model.ref}",
+                title="A model was retired",
+                body=f"{provider.name} no longer serves {label}. It is skipped, and the next "
+                "model answers. Pick a replacement on the AI Control Center.",
+                notification_class=NotificationClass.NORMAL,
+                due_at=datetime.now(UTC),
+            )
+        )
+
+    return send
 
 
 def build_budget(

@@ -149,6 +149,10 @@ class ServiceApi:
     def power(self) -> str:
         return str(self.get("/api/system/power").get("state", "on"))
 
+    def power_off(self) -> None:
+        """The header switch's "off"; turning it on again is done by hand."""
+        self.post("/api/system/power", {"state": "off"})
+
     def team(self) -> list[dict[str, Any]]:
         return list(self.get("/api/team").get("members", []))
 
@@ -351,8 +355,10 @@ class Tools:
             return failed(reason="the service is not running")
         except (urllib.error.URLError, ValueError, OSError) as failure:
             return failed(reason=f"could not record it: {failure}")
-        return done(**{k: v for k, v in dict(answer).items() if k != "ok"}) if answer.get("ok") else failed(
-            reason=str(answer.get("message", "refused"))
+        return (
+            done(**{k: v for k, v in dict(answer).items() if k != "ok"})
+            if answer.get("ok")
+            else failed(reason=str(answer.get("message", "refused")))
         )
 
     def system_power(self) -> Result:

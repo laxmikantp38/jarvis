@@ -17,6 +17,7 @@ from aos.app.ai.usage import UsageRecorder, UsageService
 from aos.domain.ai.registry import AiError, ProbeResult
 from aos.domain.ai.usage import Attempt, ModelHealth, Outcome, Totals, UsageLine
 from aos.ports.model import Completion, ModelTimeout, ModelUnavailable
+from tests.unit.sample_models import add_sample_models
 from tests.unit.test_model_ladder import Keys, Repo
 
 PRIMARY = "moonshotai/kimi-k3.1-pro"
@@ -89,6 +90,7 @@ def make(
     ledger = Ledger()
     registry = AiRegistry(Repo(), Keys(stored), lambda p, k: ProbeResult(True, "ok"), members)  # type: ignore[arg-type]
     registry.seed()
+    add_sample_models(registry)
     registry.set_ladder("engineer", [f"nvidia:{PRIMARY}", f"nvidia:{BACKUP}"])
     scripted = Scripted(script, {})
     recorder = UsageRecorder(ledger, lambda: "job42", lambda: NOW)
@@ -264,6 +266,7 @@ def test_listing_is_cached_for_ten_minutes() -> None:
 
     registry = AiRegistry(Repo(), Keys({"nvidia_api_key": "k"}), probe, (), clock=lambda: clock[0])  # type: ignore[arg-type]
     registry.seed()
+    add_sample_models(registry)
     nvidia_provider = next(p for p in registry.providers() if p.id == "nvidia")
     assert registry.listing(nvidia_provider) == (PRIMARY,)
     clock[0] = 599
@@ -282,6 +285,7 @@ def test_health_reports_listed_and_unknown() -> None:
         (),
     )
     registry.seed()
+    add_sample_models(registry)
     service = UsageService(Ledger(), registry, ZoneInfo("UTC"), lambda: NOW)
     rows = {r["model"]: r for r in service.health()}
     assert rows[PRIMARY]["listed"] is True

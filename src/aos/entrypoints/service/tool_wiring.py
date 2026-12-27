@@ -11,6 +11,7 @@ from aos.adapters.execution.work_tools import CreateTask
 from aos.adapters.system.settings import Settings
 from aos.app.work.capture import TaskCapture
 from aos.common import paths
+from aos.entrypoints.service.browser_wiring import screen_tools
 from aos.entrypoints.service.desktop_wiring import desktop_tools_for
 from aos.ports.execution import Tool
 
@@ -57,4 +58,8 @@ def base_tools(settings: Settings, capture: TaskCapture) -> dict[str, Tool]:
         repo_tools.RepoIssue(repos),
         repo_tools.RepoRun(repos),
     ]
-    return {tool.name: tool for tool in found} | desktop_tools_for(settings.agent_name)
+    return (
+        {tool.name: tool for tool in found}
+        | desktop_tools_for(settings.agent_name)
+        | screen_tools(settings, roots)
+    )

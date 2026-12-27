@@ -11,7 +11,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Protocol
 
 from aos.voice_app.audio import AudioUnavailable
@@ -24,12 +24,18 @@ MAX_RETRY_S = 30.0
 LOOK_EVERY_S = 15.0
 """On the fallback device: how often to look for the chosen one again."""
 TICK_S = 1.0
+SILENT_S = 20.0
+SILENT = (
+    "The microphone is on but no sound is coming in: check its mute switch, plug or the "
+    "chosen microphone"
+)
 
 CLOSED, OK, FALLBACK, LOST = "closed", "ok", "fallback", "lost"
 
 
 class Input(Protocol):
     last_chunk: float
+    sounded_at: float
 
     @property
     def is_open(self) -> bool: ...
@@ -70,9 +76,12 @@ class MicSupervisor:
         self._next_try = 0.0
         self._looked = 0.0
         self._opened = 0.0
+        self._since = 0.0
+        """Since when this device has been listened to (for noticing that it is silent)."""
         self._dead: tuple[str, float] = ("", 0.0)
         """A chosen device that opened and then gave nothing, and until when to leave it."""
         self.status = MicStatus()
+        self._missed = ""
         self.reconnects = 0
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -133,6 +142,7 @@ class MicSupervisor:
                     return
                 if self.mic.last_chunk > self._opened:  # audio flows: start the backoff over
                     self._retry_s = FIRST_RETRY_S
+                self._listen_for_sound(now)
                 if self.status.state == FALLBACK and now - self._looked >= LOOK_EVERY_S:
                     self._look_again(now)
             elif now >= self._next_try:
@@ -140,6 +150,14 @@ class MicSupervisor:
                 if self._try():
                     self.reconnects += 1
                     log.info("voice counters: %d mic reconnects", self.reconnects)
+
+    def _listen_for_sound(self, now: float) -> None:
+        """Only reported: a silent mic is never reopened or swapped for another by itself."""
+        silent = now - max(self.mic.sounded_at, self._since) >= SILENT_S
+        if silent == (self.status.problem == SILENT):
+            return
+        usual = self._missed if self.status.state == FALLBACK else ""
+        self._set(replace(self.status, problem=SILENT if silent else usual))
 
     def _lost(self, now: float) -> None:
         self.mic.close()
@@ -156,6 +174,7 @@ class MicSupervisor:
         self.mic.close()
         self.mic.refresh()
         self._try()
+        self._listen_for_sound(now)
 
     def _rescan(self) -> None:
         if self._idle():
@@ -174,11 +193,13 @@ class MicSupervisor:
                 problem = str(failure)
                 continue
             self._looked = self._opened = self._clock()
+            if self.status.state not in (OK, FALLBACK) or self.status.device != device:
+                self._since = self._opened  # a look for the chosen mic restarts nothing
             if device == wanted:
                 self._set(MicStatus(OK, device))
             else:
-                missed = f"{wanted} is not connected; using the default microphone"
-                self._set(MicStatus(FALLBACK, device, missed))
+                self._missed = f"{wanted} is not connected; using the default microphone"
+                self._set(MicStatus(FALLBACK, device, self._missed))
             return True
         self._back_off(self._clock())
         self._set(MicStatus(LOST, "", problem))

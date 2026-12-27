@@ -21,7 +21,7 @@ from aos.domain.team.members import roster
 from aos.ports.model import Completion
 from tests.unit.test_durable_jobs import MemoryJobs
 from tests.unit.test_eval_baseline import FakeAgent, case, runner_for
-from tests.unit.test_model_switching import KIMI, LAGUNA, MISTRAL, ULTRA, World
+from tests.unit.test_model_switching import KIMI, LAGUNA, LIGHTNING, STEADY, World
 from tests.unit.test_persistent_conversation import clock
 
 # --- the classifier ---------------------------------------------------------------------------
@@ -95,30 +95,30 @@ def test_short_words_are_matched_whole_and_long_messages_are_not_simple() -> Non
 def test_quick_list_is_shared_and_seeded_on_a_fresh_install() -> None:
     w = World()
     assert QUICK_LIST in SHARED_LISTS
-    assert w.registry.assignments()[QUICK_LIST] == [ULTRA]
-    assert [h.refs for h in w.registry.history(QUICK_LIST)] == [(ULTRA,)]
+    seeded = [h.refs for h in w.registry.history(QUICK_LIST)]
+    assert seeded == [(LAGUNA, "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b")]
 
 
 def test_prefer_puts_the_quick_list_first_without_repeats() -> None:
     w = World()
     refs = [r.model.ref for r in w.registry.ladder("engineer", QUICK_LIST)]
-    assert refs == [ULTRA, KIMI, LAGUNA]
-    assert w.ladder.preferring(QUICK_LIST)([], "", []).text == ULTRA.split(":", 1)[1]
+    assert refs == [LIGHTNING, KIMI, LAGUNA]
+    assert w.ladder.preferring(QUICK_LIST)([], "", []).text == LIGHTNING.split(":", 1)[1]
 
 
 def test_an_override_still_answers_first() -> None:
     w = World()
-    w.registry.set_override("engineer", "mistral", 60)
+    w.registry.set_override("engineer", "steady", 60)
     refs = [r.model.ref for r in w.registry.ladder("engineer", QUICK_LIST)]
-    assert refs == [MISTRAL, ULTRA, KIMI, LAGUNA]
+    assert refs == [STEADY, LIGHTNING, KIMI, LAGUNA]
 
 
 def test_an_empty_or_failing_quick_list_leaves_the_member_list_to_answer() -> None:
     w = World()
     w.registry.set_ladder(QUICK_LIST, [])
     assert w.ladder.preferring(QUICK_LIST)([], "", []).text == "moonshotai/kimi-k3.1-pro"
-    w.registry.set_ladder(QUICK_LIST, [MISTRAL])
-    w.broken.add("mistralai/mistral-large-4-1t-a52b")
+    w.registry.set_ladder(QUICK_LIST, [STEADY])
+    w.broken.add("sample/steady-70b")
     assert w.ladder.preferring(QUICK_LIST)([], "", []).text == "moonshotai/kimi-k3.1-pro"
 
 

@@ -20,21 +20,26 @@ import asyncio
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
-from typing import Protocol
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Protocol
 
 from aos.adapters.system.settings import VoiceAppSettings
+from aos.app.devices.wake_client import WakeTurn
+from aos.app.identity.talk import TalkIdentity
 from aos.app.system.power import OFF_LINE
+from aos.app.team.companion import Companion
 from aos.ports.audio import AudioPort
 from aos.voice_app import activity as mark
-from aos.voice_app import local_loop
+from aos.voice_app import arbiter, emergency, local_loop, manner
 from aos.voice_app.activity import Activity, short
 from aos.voice_app.clap import ClapDetector
+from aos.voice_app.echo import EchoStage
 from aos.voice_app.live import Connector
 from aos.voice_app.local_wake import LocalGate, Utterances
 from aos.voice_app.look import State
 from aos.voice_app.memory import VoiceMemory
-from aos.voice_app.standby import Quiet, resumes
+from aos.voice_app.quiet_hours import NIGHT_VOLUME, is_quiet
+from aos.voice_app.standby import Quiet, has_name, resumes
 from aos.voice_app.tools import ServiceDown, Tools
 from aos.voice_app.transcribe import TranscribeError
 from aos.voice_app.wake import (
@@ -43,9 +48,13 @@ from aos.voice_app.wake import (
     Segmenter,
     Wake,
     direct_wakes,
+    note_segment,
     parse_wake,
-    seconds_of,
+    rms,
 )
+
+if TYPE_CHECKING:
+    from aos.voice_app.conversation import Conversation
 
 log = logging.getLogger(__name__)
 REPEAT_WAKE_S = 5.0
@@ -89,6 +98,16 @@ class Parts:
     """Recent turns, promised follow-ups and handles kept between conversations."""
     local: LocalGate | None = None
     """The detector on this computer, used when `wake_engine` is "local"."""
+    echo: EchoStage | None = None
+    """Echo cancellation for the desk mic; None on a call."""
+    companion: Companion = field(default_factory=Companion)
+    """His choices for the personal assistant's manner."""
+    speaker_is_owner: Callable[[], bool] = field(default=lambda: True)
+    """False once a check heard someone else or an unknown voice (see `manner`)."""
+    identity: TalkIdentity | None = None
+    """The desk's speaker check and enrolment phrases; None on a call."""
+    turn: WakeTurn = field(default_factory=WakeTurn)
+    """Which of his computers answers; asks nobody while no other one is paired."""
 
 
 Item = bytes | Wake | str
@@ -101,7 +120,7 @@ class Engine:
         self.queue: asyncio.Queue[Item] | None = None
         self.muted = False
         self.who: str | None = None
-        """A chosen member: the wake word alone goes to them instead of the CEO."""
+        """A chosen member: the wake word alone goes to them instead of the Chief of Staff."""
         self.service_up = True
         self.direct, ignored = direct_wakes(parts.settings.wake_names, parts.people, parts.name)
         """Direct wake names (name -> member key) whose member is on the team."""
@@ -113,6 +132,13 @@ class Engine:
         """Do not disturb, while it lasts (also in the memory file, so a restart keeps it)."""
         self.held: list[tuple[str, str]] = []
         """Follow-ups (text, job to settle) that landed during do not disturb."""
+        self.meter_until = 0.0
+        """The mic test reads the level until then; nothing is measured otherwise."""
+        self.meter_level = 0.0
+        self.talking = False
+        self.current: Conversation | None = None
+        self.greeter: manner.Greeter | None = None
+        """Greets him on his return (desk only, off unless he turns it on)."""
 
     # ------------------------------------------------------------------ thread-safe controls
 
@@ -130,7 +156,19 @@ class Engine:
 
     def feed(self, chunk: bytes) -> None:
         if not self.muted:
+            if time.monotonic() < self.meter_until:
+                self.meter_level = rms(chunk)
             self._post(chunk)
+            if self.greeter is not None:
+                self.greeter.tick()
+
+    def night(self) -> bool:
+        """Within the quiet hours."""
+        return is_quiet(self.parts.settings.quiet_hours, self.parts.zone)
+
+    def set_volume(self) -> None:
+        if hasattr(self.parts.audio, "volume"):
+            self.parts.audio.volume = NIGHT_VOLUME if self.night() else 1.0
 
     def mute(self, muted: bool) -> None:
         self.muted = muted
@@ -147,6 +185,10 @@ class Engine:
     def talk(self, member: str | None = None) -> None:
         """Open a conversation now, without the wake word."""
         self._post(Wake(member or self.who or CHIEF, ""))
+
+    def greet(self, why: str) -> None:
+        """She speaks first, in her own words (a greeting, or "say something")."""
+        self._post(manner.greeting_wake(why))
 
     def interrupt(self) -> None:
         self.parts.audio.clear()
@@ -174,19 +216,36 @@ class Engine:
         await self.read_power()
         self._show_idle()
         while not self._stopping:
-            wake = await (self.wait_for_resume() if self.quiet else self.wait_for_wake())
-            if wake is None:
-                continue
-            if not await self.allowed(wake):
-                continue
-            while wake is not None and not self._stopping:
-                conversation = Conversation(self, wake)
+            try:
+                await self._next_talk(Conversation)
+            finally:  # however it ended, the other computers may answer again
+                self.parts.turn.done()
+
+    async def _next_talk(self, conversation_of: type[Conversation]) -> None:
+        wake = await (self.wait_for_resume() if self.quiet else self.wait_for_wake())
+        if wake is None:
+            return
+        if wake.greeting:  # unprompted: nothing at all while off, never the refusal line
+            if await self.read_power() == "off":
+                return
+            wake = replace(wake, opening=await manner.opening(self, wake.greeting))
+        elif not await self.allowed(wake):
+            return
+        self.parts.turn.opened()  # the button, a clap or his return: nobody was asked
+        previous = ""
+        while wake is not None and not self._stopping:
+            conversation = conversation_of(self, wake)
+            conversation.switched_from, previous = previous, conversation.member
+            self.talking, self.current = True, conversation
+            try:
                 await conversation.run()
-                wake = conversation.switch_to  # a wake name for another member, mid-talk
-            if not self._stopping:
-                gate = "do not disturb" if self.quiet else "wake word"
-                self.parts.activity.note(mark.IDLE, f"Idle — back to {gate}")
-                self._show_idle()
+            finally:
+                self.talking, self.current = False, None
+            wake = conversation.switch_to  # a wake name for another member, mid-talk
+        if not self._stopping:
+            gate = "do not disturb" if self.quiet else "wake word"
+            self.parts.activity.note(mark.IDLE, f"Idle — back to {gate}")
+            self._show_idle()
 
     def _show_idle(self) -> None:
         if self.muted:
@@ -201,6 +260,10 @@ class Engine:
     async def next_item(self) -> Item:
         assert self.queue is not None  # noqa: S101 - set in main()
         return await self.queue.get()
+
+    def put_back(self, item: Item) -> None:
+        assert self.queue is not None  # noqa: S101 - set in main()
+        self.queue.put_nowait(item)
 
     @property
     def local_wake(self) -> bool:
@@ -226,7 +289,7 @@ class Engine:
                 return self.clap_wake()
             segment = segmenter.feed(item)
             if settings.debug_audio:
-                self.note_segment(segmenter, segment)
+                note_segment(segmenter, segment)
             if segment is None:
                 continue
             wake = await self.check(segment)
@@ -301,14 +364,23 @@ class Engine:
 
     async def resume_of(self, segment: bytes) -> str:
         """What he said when it was the name with a resume phrase (ending it); else ""."""
-        try:
-            heard = await asyncio.to_thread(self.parts.transcriber.transcribe, segment)
-        except TranscribeError as failure:
-            self.parts.activity.note(mark.WARN, f"Wake check failed: {failure}")
-            return ""
+        if getattr(self.parts.transcriber, "missing", False):
+            heard = self.parts.name  # no key: the detector's name alone, so only "twice" counts
+        else:
+            try:
+                heard = await asyncio.to_thread(self.parts.transcriber.transcribe, segment)
+            except TranscribeError as failure:
+                self.parts.activity.note(mark.WARN, f"Wake check failed: {failure}")
+                return ""
         if self.parts.settings.debug_audio:
             log.info("do not disturb heard: %s", heard)
         extra = tuple(self.parts.settings.wake_extra_aliases)
+        if arbiter.emergency_in(self, heard):
+            # Locally the detector already heard the name; in the cloud the words must have it.
+            if self.local_wake or has_name(heard, self.parts.name, extra):
+                self.held = []
+                await emergency.switch_off(self.parts)
+            return ""
         if not resumes(heard, self.parts.name, extra):
             if self.wake_of(heard) is None:
                 return ""
@@ -328,22 +400,9 @@ class Engine:
 
     def _after_quiet(self, said: str) -> Wake | None:
         """A talk after do not disturb when he spoke or follow-ups are waiting; else the gate."""
-        if said or self.held:
+        if said or (self.held and not self.night()):  # nothing unasked in the quiet hours
             return Wake(self.who or CHIEF, said)
         return None
-
-    @staticmethod
-    def note_segment(segmenter: Segmenter, segment: bytes | None) -> None:
-        """Debug log of what the loudness gate did, so a missed wake can be told apart."""
-        if segment is not None:
-            log.info("wake gate: %.2f s sent (floor %.0f)", seconds_of(segment), segmenter.floor)
-        elif segmenter.dropped_s is not None:
-            log.info(
-                "wake gate: %.2f s dropped as too short (floor %.0f)",
-                segmenter.dropped_s,
-                segmenter.floor,
-            )
-            segmenter.dropped_s = None
 
     def clapped(self, claps: ClapDetector, chunk: bytes) -> bool:
         """A double clap in this chunk; claps while the voice plays (or its echo tail) are not."""
@@ -362,6 +421,7 @@ class Engine:
         return Wake(member, "")
 
     async def check(self, segment: bytes) -> Wake | None:
+        began = time.monotonic()
         try:
             heard = await asyncio.to_thread(self.parts.transcriber.transcribe, segment)
         except TranscribeError as failure:
@@ -373,12 +433,16 @@ class Engine:
         if wake is None:
             return None
         member = wake.member or CHIEF
+        if not arbiter.emergency_in(self, heard) and not await arbiter.ours(
+            self, member, segment, began
+        ):
+            return None
         self.parts.activity.note(mark.WAKE, f"Wake word: {self.display(member)}")
         self.parts.view.show(State.WAKE, self.display(member))
         return wake
 
     def wake_of(self, heard: str) -> Wake | None:
-        """The wake in a transcript (gate or mid-talk), the CEO swapped for a chosen member."""
+        """The wake in a transcript (gate or mid-talk); a chosen member replaces the chief."""
         extra = tuple(self.parts.settings.wake_extra_aliases)
         wake = parse_wake(heard, self.parts.name, self.parts.people, extra, self.direct)
         if wake is None:

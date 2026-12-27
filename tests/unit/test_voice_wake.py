@@ -304,3 +304,9 @@ def test_stand_by_minutes_are_a_positive_number_or_none() -> None:
     assert minutes_of("call ends") is None
     assert minutes_of(0) is None
     assert minutes_of(10_000) == MAX_MINUTES
+
+
+def test_the_old_title_ceo_still_reaches_the_chief_of_staff() -> None:
+    wake = parse_wake(f"{NAME} team ceo what is pending", NAME, PEOPLE)
+    assert wake is not None
+    assert (wake.member, wake.command) == (CHIEF, "what is pending")

@@ -27,6 +27,14 @@ from aos.adapters.execution.system_tools import (
     run_process,
     trimmed,
 )
+from aos.app.execution.launch_guard import (
+    PROGRAM_ENDINGS,
+    has_program_ending,
+    is_path,
+    is_risky_open,
+    is_web,
+    runs_commands,
+)
 from aos.platforms import part
 from aos.ports.execution import ToolResult
 
@@ -67,30 +75,49 @@ class OpenThing:
         if not target:
             return ToolResult(ok=False, error="no target given", stage="inputs")
         try:
-            if target.lower().startswith(("http://", "https://")):
+            if is_web(target):
                 webbrowser.open(target)
                 return _opened(target)
-            if any(mark in target for mark in ("/", "\\", ":")):
+            if is_path(target):
                 path = Confined(self.roots).resolve(target)
                 if not path.exists():
                     return ToolResult(ok=False, error=f"{path} does not exist", stage="open")
+                _not_hidden(inputs, str(path), runs=os.name != "nt" and _executable(path))
                 machine.shell_open(str(path))
                 return _opened(str(path))
-            return _launch(target, inputs.get("args", ""))
+            return _launch(target, inputs)
         except PermissionError as refusal:
             return ToolResult(ok=False, error=str(refusal), stage="confinement")
         except (OSError, ValueError) as failure:
             return ToolResult(ok=False, error=f"could not open {target}: {failure}", stage="open")
 
 
-def _launch(app: str, raw_args: str) -> ToolResult:
+def _executable(path: Path) -> bool:
+    return path.is_file() and os.access(path, os.X_OK)
+
+
+def _not_hidden(inputs: dict[str, str], found: str, *, runs: bool = False) -> None:
+    """What was found is judged again: a harmless name may lead to a script, by a link or by a
+    file of that name lying in the working folder. The name is what his approval rests on."""
+    if (runs or has_program_ending(found)) and not is_risky_open(inputs):
+        msg = f"that opens {found}, which can run commands; give that file so he can approve it"
+        raise PermissionError(msg)
+
+
+def _launch(app: str, inputs: dict[str, str]) -> ToolResult:
     """Detached, so the app outlives the call and never ties up the tick loop."""
+    raw_args = inputs.get("args", "")
+    for planted in (Path(app + ending) for ending in PROGRAM_ENDINGS):
+        if planted.exists():  # Windows looks in the working folder first
+            _not_hidden(inputs, str(planted))
     args = shlex.split(raw_args, posix=os.name != "nt") if raw_args else []
     exe = shutil.which(app)
     if exe is None:
         # Not on PATH, but the system may still know it by name (chrome, excel, Safari).
         machine.open_app(app, args)
         return _opened(app, "started")
+    if runs_commands(exe) or not exe.lower().endswith(".exe"):
+        _not_hidden(inputs, exe, runs=runs_commands(exe))
     _spawn([exe, *args])
     return _opened(exe, "started")
 

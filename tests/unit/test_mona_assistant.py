@@ -30,7 +30,6 @@ from aos.domain.work.project import Division
 from aos.voice_app.wake import Person, direct_wakes, parse_wake
 from tests.unit.test_alarms import Triggers
 from tests.unit.test_durable_jobs import Desk, MemoryJobs, build
-from tests.unit.test_durable_jobs import restore_agents as restore_agents  # noqa: PLC0414
 from tests.unit.test_four_workspaces import Projects
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -78,11 +77,13 @@ def test_her_tools_are_her_day_and_never_business_work() -> None:
         assert not MONA.holds(tool), tool
 
 
-def test_her_persona_says_sir_names_the_ceo_and_stays_short() -> None:
+def test_her_persona_leaves_the_address_to_her_manner_and_stays_short() -> None:
     persona = persona_of(ASSISTANT)
     assert len(persona) <= PERSONA_MAX
-    assert "25+ years" in persona and "'sir'" in persona and "Hinglish" in persona
-    assert "the Chief of Staff" in persona and CHIEF_NAME not in persona and CHIEF_NAME not in MONA.brief
+    assert "25+ years" in persona and "current manner" in persona
+    assert "'sir'" not in persona  # "sir" is her Professional mode only
+    assert "the Chief of Staff" in persona and CHIEF_NAME not in persona
+    assert CHIEF_NAME not in MONA.brief
     for name in ("Dev", "Ananya", "Meera", "Zoya"):
         assert name in persona
     assert TEXTURE in MONA.brief and "'aap'" in TEXTURE

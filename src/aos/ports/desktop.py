@@ -73,6 +73,8 @@ class Window:
     rect: tuple[int, int, int, int] = (0, 0, 0, 0)
     """left, top, right, bottom."""
     focused: bool = False
+    elevated: bool = False
+    """It runs with administrator rights that his other programs do not have."""
 
     @property
     def centre(self) -> tuple[int, int]:

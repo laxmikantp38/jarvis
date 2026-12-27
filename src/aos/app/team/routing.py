@@ -82,6 +82,8 @@ class Routes:
 
     def _routed(self, job: Job, agent: Agent) -> str:
         """The text the agent gets for this job, with its path set by the job's level."""
+        if self.wiring.facts is not None:
+            self.wiring.facts.brief(agent, job)
         text = self._framed(job)
         if not self.wiring.route_by_complexity:
             return text

@@ -55,6 +55,7 @@ class AccountReply:
     text: str
     reply_to: int = 0
     """The id of the message this one answers, 0 when it answers none."""
+    forwarded: bool = False
 
 
 class AccountClient:
@@ -130,7 +131,8 @@ class AccountClient:
                     text = str(raw or "")
                     if text.strip():
                         reply_to = int(getattr(message, "reply_to_message_id", 0) or 0)
-                        found.append(AccountReply(int(message.id), text, reply_to))
+                        passed_on = getattr(message, "forward_date", None) is not None
+                        found.append(AccountReply(int(message.id), text, reply_to, passed_on))
             return sorted(found, key=lambda r: r.id)
 
         replies: list[AccountReply] = self._run(step, SEND_SECONDS)

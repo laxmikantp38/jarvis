@@ -123,7 +123,7 @@ free_only = false
 [model]
 # The hosted model behind every agent. Effort trades depth for speed and cost.
 # provider = "claude" (key: anthropic_api_key) or "nvidia" (key: nvidia_api_key,
-# e.g. model = "nvidia/nemotron-3-ultra-550b-a55b"; no web search, no images).
+# e.g. model = "nvidia/nemotron-3.5-super-vl-120b-a12b"; no web search, no images).
 provider = "claude"
 model = "claude-opus-5-5"
 effort = "high"
@@ -149,6 +149,25 @@ roots = ["D:/projects", "C:/Users/laxmi/Desktop", "C:/Users/laxmi/Documents", "C
 # false: shell, PowerShell, kill, power and app launches each need one tap of
 # approval on Telegram. true: they run unattended. Think before flipping it.
 trusted_shell = false
+
+[browser]
+# The assistant's own browser window (its own profile, never yours). docs/browser.md
+enabled = true
+channel = "auto"                  # auto (Chrome, else Edge, else Playwright's Chromium), chrome, msedge, chromium
+idle_close_minutes = 10           # closed after this long unused, unless something is playing
+search_engine = "duckduckgo"      # duckduckgo, google or bing
+media_site = "youtube"
+
+[computer]
+# Quick commands ("open chrome", "pause") by voice, chat and Telegram. docs/browser.md
+enabled = true                    # false keeps them off whatever the Desktop Control page says
+talk_volume = 20                  # the player is this quiet while a talk is open
+
+[devices]
+# One computer asking another for a quick command ("open chrome on my mac"), over Tailscale only.
+# Turn it on on each computer, restart, then pair them in Settings > Devices. docs/several-computers.md
+enabled = false
+port = 8431                       # the main computer's port for the others, on its Tailscale address
 
 [access.repos]
 ghumr = "D:/projects/ghumr"
@@ -304,7 +323,8 @@ chiku_inbox = ""
 [voice_app]
 # The service's own voice: always listening for the wake word through the PC mic; the header
 # mic icon mutes it (the mic stream is then closed). Setup per OS: docs/desktop-app.md.
-# Keys: gemini_api_key and groq_api_key in the OS credential store (run.py --set-secret).
+# Keys: gemini_api_key (and groq_api_key: needed for "cloud", and for "I'm back" after do not
+# disturb) in the OS credential store (run.py --set-secret). Echo test: run.py voice-test --echo
 enabled = true             # false: the voice modules are never loaded
 start_muted = false        # true: start with the mic closed until the icon unmutes it
 wake_engine = "local"      # "local": names are heard on this computer, nothing sent before a wake
@@ -314,11 +334,16 @@ wake_sensitivity = 0.5     # 0 strict ... 1 eager; tune with: python run.py voic
 name_sensitivity = {}      # per name, e.g. { name = 0.7 }; Settings > Voice wins over it
 input_device = ""          # microphone name; empty = the system default (pick in Settings > Voice)
 live_model = "models/gemini-3.1-flash-live-preview"   # the models/ prefix is required
-idle_close_s = 30          # a conversation closes after this long with nobody speaking
+follow_up_s = 15           # after a reply, go on without the name for this long (5-60)
+follow_up_sound = true     # a soft sound when that time is over
+# idle_close_s = 30        # the older name of the same wait; if set, it wins over follow_up_s
+quiet_hours = ""           # e.g. "23:00-07:00": wake still works, nothing unasked, softer
 vad_threshold = 500        # mic loudness (16-bit RMS) that counts as speech for the wake gate
 barge_threshold = 2500     # loudness that counts as really speaking over the echo tail
 echo_tail_s = 0.25         # kept after playback, on top of the measured output latency
-barge_in = false           # true: speaking over the voice interrupts it (else mute or Esc)
+barge_in = "auto"          # speaking over the voice interrupts it: "auto" (only with echo
+                           # cancellation), true, false
+interrupt_level = 700      # echo-cancelled loudness that counts as you speaking over it
 proactive_audio = false    # true: the live model may ignore speech it thinks is not for it
 language = "auto"          # wake check language: "auto" or "en" (English), "hi" (Hindi)
 wake_extra_aliases = []    # other spellings the transcript may give the wake word
@@ -339,6 +364,16 @@ engineer = "Puck"
 qa = "Kore"
 manager = "Aoede"
 producer = "Leda"
+
+[identity]
+# Recognising people who enrolled themselves (Settings > People and voices). It never approves
+# anything. Templates are encrypted in data/<environment>/identity and stay on this computer.
+guard_private = false      # true: by voice, private memory, business data, approvals and computer
+                           # actions wait for the owner's recognised voice. Enrol and test first.
+face = false               # face recognition where there is a camera; a photo could fool it
+camera = 0                 # which camera
+voice_threshold = 0.60     # how alike a voice must be before a name is given (0.50-0.95)
+voice_margin = 0.10        # how far behind the next person must be
 
 [app]
 # The desktop app window: python run.py app (icons and open-at-login: python run.py app --install).

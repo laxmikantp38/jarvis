@@ -54,6 +54,8 @@ export interface ContentPackage {
   platforms: string[];
   proposed_time: string | null;
   format: string;
+  /** Other words the same approval makes public: a YouTube title, first comments, a story. */
+  also_public?: { label: string; text: string }[];
 }
 
 export interface QaResult {

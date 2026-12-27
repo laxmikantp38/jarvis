@@ -220,8 +220,17 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(prog="voice-test", description="Tune the wake word.")
     parser.add_argument("--files", type=Path, help="measure WAV files instead of the mic")
+    parser.add_argument("--echo", action="store_true", help="measure the echo through the mic")
     args = parser.parse_args(argv)
     settings = Settings()
+    if args.echo:
+        from aos.voice_app import echo_test
+
+        if listening(settings.voice_app.api_base):
+            print("  Mute the voice (the header mic icon) or stop the service first.")
+            return 1
+        chosen = choices_of(settings).input_device(settings.voice_app.input_device)
+        return echo_test.run(settings.voice_app.api_base, chosen)
     people, _briefs = people_of(settings)
     names = names_for(settings, people)
     keys = [n.name for n in names]

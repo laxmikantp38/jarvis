@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from aos.app.marketing.chiku.approval import Refused
-from aos.app.marketing.chiku.files import read_json, save_state, state_of
+from aos.app.marketing.chiku.files import save_state, sha256, state_of
 from aos.app.marketing.chiku.jobspec import JOB_ID, BlockedError, JobError, validate
 from aos.domain.execution.approval import ApprovalError, Channel, Outcome
 
@@ -36,7 +36,7 @@ def reshuffle(inbox: ChikuInbox, job_id: str) -> Reshuffled:
         return Reshuffled(False, "that is not a job id")
     folder = inbox.inbox / job_id
     with inbox.lock:
-        job = read_json(folder / "job.json")
+        job = inbox.load(folder)
         if job is None:
             return Reshuffled(False, f"there is no job {job_id}")
         state = state_of(job)
@@ -55,6 +55,10 @@ def reshuffle(inbox: ChikuInbox, job_id: str) -> Reshuffled:
                               "(it names an exact track, or none)")
         version = int(state.get("version") or 1) + 1
         previous = state.get("music") if isinstance(state.get("music"), dict) else {}
+        shown = previous.get("source_sha256")
+        if shown and shown != sha256(folder / "reel-muted.mp4"):
+            return Reshuffled(False, "the video changed after the card was sent; it needs a new "
+                              "job id. Nothing was changed")
         tried = {str(p) for p in state.get("picks") or []}
         tried.add(str(previous.get("track_path") or ""))
         backup = copy.deepcopy(state)

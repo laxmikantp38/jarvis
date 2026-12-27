@@ -11,11 +11,12 @@ relaxed by configuration; the destructive tier stays local-UI only.
 
 from __future__ import annotations
 
+from aos.app.execution.approval_context import may_carry_data
 from aos.app.execution.automation_specs import SPECS as AUTOMATION
-from aos.app.execution.desktop_specs import DESKTOP
+from aos.app.execution.routine_specs import ROUTINE
+from aos.app.execution.screen_specs import OPEN_THING, SCREEN
 from aos.app.growth.chiku_tools import SPECS as GROWTH_CHIKU
 from aos.app.growth.tools import SPECS as GROWTH
-from aos.app.execution.routine_specs import ROUTINE
 from aos.app.marketing.package_specs import SPECS as PACKAGE
 from aos.app.marketing.qa import SPECS as CONTENT_QA
 from aos.app.marketing.what_works import SPECS as WHAT_WORKS
@@ -66,6 +67,7 @@ _FILES = (
         "none; the text is untrusted",
         L0,
         "url",
+        raises=may_carry_data,
         idempotent=True,
     ),
 )
@@ -221,16 +223,7 @@ def _machine(trusted: bool) -> tuple[ToolSpec, ...]:
             idempotent=True,
             **_MINE,
         ),
-        _spec(
-            "system.open",
-            "open a URL, a file, or launch an app by name",
-            "a window opens on his screen",
-            L1,
-            "target",
-            optional=("args",),
-            idempotent=True,
-            **_MINE,
-        ),
+        OPEN_THING,
         _spec(
             "system.powershell",
             f"run a {_MACHINE.SCRIPT_LANGUAGE} script on the {_MACHINE.COMPUTER}",
@@ -494,6 +487,6 @@ def build_registry(*, trusted_shell: bool = False, auto_publish: bool = False) -
     marketing = (*_marketing(auto_publish), *PACKAGE, *YOUTUBE, *CONTENT_QA, *WHAT_WORKS)
     families = (*_FILES, *_SITES, *_REPOS, *_machine(trusted_shell), *marketing)
     owner = (*ESCALATION, *CALL_OWNER, *SEND_FILE)
-    for spec in (*families, *_TEAM, *owner, *ROUTINE, *AUTOMATION, *DESKTOP, *GROWTH, *GROWTH_CHIKU):
+    for spec in (*families, *_TEAM, *owner, *ROUTINE, *AUTOMATION, *SCREEN, *GROWTH, *GROWTH_CHIKU):
         registry.register(spec)
     return registry

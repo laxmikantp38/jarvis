@@ -21,6 +21,7 @@ from aos.app.marketing.studio import ExternalVideo
 BRAND = "ghumr"
 SITE_HOSTS = {"ghumr.in", "www.ghumr.in"}
 PLATFORMS = ("instagram", "facebook", "youtube")
+STORY_PLATFORMS = ("instagram", "facebook")
 JOB_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{2,80}$")
 MAX_REEL_BYTES = 49 * 1024 * 1024
 """Telegram shows a video up to 50 MB; the exact reel must fit on the card."""
@@ -29,6 +30,8 @@ RANDOM_MODES = {"local_mp3_random", "local_random", "random_local_mp3", "random"
 EXACT_MODES = {"local_mp3", "local", "mp3"}
 _URL = re.compile(r"https?://[^\s)>\]]+")
 _HASHTAG = re.compile(r"#\w+")
+YOUTUBE_KEYS = ("title", "tags", "category")
+"""What a job may choose for YouTube. Never a thumbnail (a path on this computer)."""
 _LADDER = ("XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL")
 
 
@@ -112,7 +115,7 @@ class Spec:
 def sizes_text(raw: object) -> str:
     """["XS", ..., "XXL"] -> "XS-XXL" (a plain range when the sizes are consecutive)."""
     if isinstance(raw, str):
-        return raw.strip().replace("-", "\u2013")
+        return " ".join(raw.split()).replace("-", "\u2013")
     if not isinstance(raw, list):
         return ""
     sizes = [str(s).strip().upper() for s in raw if str(s).strip()]
@@ -148,6 +151,7 @@ def validate(folder: Path, job: dict[str, Any], *, need_video: bool = True) -> S
         price = 0
     if price <= 0:
         raise JobError("product.price_inr is required (a positive amount in rupees)")
+    name = " ".join(str(product.get("name", "")).split()) or "GHUMR product"
     ig_caption = str(job.get("caption_instagram", "")).strip()
     fb_caption = str(job.get("caption_facebook", "")).strip() or ig_caption
     if "instagram" in targets and not ig_caption:
@@ -155,7 +159,8 @@ def validate(folder: Path, job: dict[str, Any], *, need_video: bool = True) -> S
     if "facebook" in targets and not fb_caption:
         raise JobError("caption_facebook is required for a Facebook target")
     first_comment = str(job.get("first_comment", "") or "").strip()
-    for words in (ig_caption, fb_caption, first_comment):
+    youtube = _youtube(job, name) if "youtube" in targets else {}
+    for words in (ig_caption, fb_caption, first_comment, *youtube.values()):
         what = forbidden_claim(words)
         if what:
             raise JobError(f"the words claim {what}, which GHUMR does not offer")
@@ -165,19 +170,21 @@ def validate(folder: Path, job: dict[str, Any], *, need_video: bool = True) -> S
     if need_video and video.stat().st_size > MAX_REEL_BYTES:
         raise JobError("reel is over 49 MB, so Telegram could not show the exact reel "
                        "on the approval card")
-    name = str(product.get("name", "")).strip() or "GHUMR product"
     hashtags = tuple(dict.fromkeys(
         t[1:] for t in _HASHTAG.findall(f"{ig_caption}\n{fb_caption}")))
-    youtube: dict[str, str] = {}
-    if "youtube" in targets:
-        given = job.get("youtube") if isinstance(job.get("youtube"), dict) else {}
-        youtube = {str(k): str(v) for k, v in given.items() if str(v).strip()}
-        youtube.setdefault("title", f"{name} | GHUMR"[:100])
-        youtube["synthetic"] = "yes"  # an AI reel: YouTube's altered-content label is always on
     song = job.get("song") if isinstance(job.get("song"), dict) else {}
     return Spec(job_id, targets, product_url, name, price, sizes_text(product.get("sizes")),
                 ig_caption, fb_caption, fb_link(fb_caption) or product_url, hashtags,
                 youtube, first_comment, music_of(job, song))
+
+
+def _youtube(job: dict[str, Any], name: str) -> dict[str, str]:
+    raw = job.get("youtube")
+    given = raw if isinstance(raw, dict) else {}
+    found = {k: str(given[k]).strip() for k in YOUTUBE_KEYS if str(given.get(k) or "").strip()}
+    found.setdefault("title", f"{name} | GHUMR"[:100])
+    found["synthetic"] = "yes"  # an AI reel: YouTube's altered-content label is always on
+    return found
 
 
 def targets_of(job: dict[str, Any]) -> tuple[str, ...]:

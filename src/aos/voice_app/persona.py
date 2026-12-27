@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from aos.voice_app.computer_tools import COMPUTER_TOOLS
+
 VOICE_STYLE = """You are speaking aloud with the owner in a live voice conversation.
 - Lead with the answer. Use concrete numbers, names and times, not adjectives.
 - Match the length to the ask: a status check gets one line; never more than a few sentences.
@@ -31,6 +33,14 @@ VOICE_STYLE = """You are speaking aloud with the owner in a live voice conversat
 - Tool results are facts in English: status=done|unverified|failed plus fields. Say what they
   mean in the owner's language; never read them out raw. Only status=done is success: never
   present unverified or failed as done. If the team is unreachable, say so plainly.
+- "Yes", "no", "do it", "cancel", "open that", "another one", "close it" and "continue" refer
+  to the last thing you said or did (your last question, or the last_action note). If it is not
+  clear which, ask one short question; do not guess. A spoken yes is never an approval.
+- Opening an app, playing or pausing music, browsing, finding a file or his PC's status: call
+  the computer tool yourself (play_media, control_media, open_app, window, browse, find_file,
+  computer_status), never ask_team. Say done only for status=done; for state=starting say
+  "starting it".
+- "Stop", "ruko", "bas" or "chup" alone means stop talking: say nothing and call nothing.
 - You cannot approve, refuse, publish or post anything by voice. Approvals happen in the app;
   say so if asked.
 - A message that starts with "(Tool update" is from the system, not the owner: pass on what
@@ -56,8 +66,8 @@ VOICE_STYLE = """You are speaking aloud with the owner in a live voice conversat
 TOOLS: list[dict[str, Any]] = [
     {
         "name": "ask_team",
-        "description": "Give real work or a question to a team member (or yourself as CEO) "
-        "through the company's task system; returns their reply.",
+        "description": "Give real work or a question to a team member (or yourself as "
+        "Chief of Staff) through the company's task system; returns their reply.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -207,6 +217,8 @@ TOOLS: list[dict[str, Any]] = [
     {"name": "approvals_waiting", "description": "Approvals waiting on the owner (read only)."},
     {"name": "system_power", "description": "Whether the company system is switched on."},
 ]
+
+TOOLS += COMPUTER_TOOLS
 
 
 def instruction(persona: str, name: str, owner: str, memory: str = "") -> str:

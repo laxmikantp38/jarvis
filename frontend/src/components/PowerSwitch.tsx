@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { change } from "../lib/api";
+import { systemHealth } from "../lib/health";
 import { useLive } from "../lib/live";
 import { useResource } from "../lib/resource";
+import { Chip, ITEM, type Tone } from "./status/Chip";
+import { emergencyStop } from "./status/emergency";
+import { StatusPill } from "./StatusPill";
 
 export type PowerState = "on" | "pausing" | "off";
 
@@ -11,16 +15,12 @@ export interface PowerBody {
   running: number;
 }
 
-const LOOK: Record<PowerState, string> = {
-  on: "border-ok/60 bg-ok/10 text-ok shadow-[0_0_16px_rgba(32,217,138,0.35)]",
-  pausing: "border-warn/60 bg-warn/10 text-warn shadow-[0_0_16px_rgba(255,181,71,0.3)]",
-  off: "border-white/25 bg-white/5 text-ink-dim",
-};
+const ICON = "M12 3v9M6.3 6.3a8 8 0 1011.4 0";
 
-/** What the pill says: ON, PAUSING (n) or OFF. */
+/** What the chip says: On, Pausing (n) or Off. */
 export function powerLabel(power: PowerBody): string {
-  if (power.state === "pausing") return `PAUSING (${power.running})`;
-  return power.state === "on" ? "ON" : "OFF";
+  if (power.state === "pausing") return Number.isFinite(power.running) ? `Pausing ${power.running}` : "Pausing";
+  return power.state === "on" ? "On" : "Off";
 }
 
 const OFF_CONFIRM =
@@ -28,79 +28,58 @@ const OFF_CONFIRM =
 const STOP_CONFIRM =
   "Emergency stop: turn off, cancel every open job and silence any ringing alarm. Cancelled jobs cannot be resumed. Continue?";
 
-/** The header's ON / PAUSING / OFF switch: the same pause as Settings > System, one click away. */
+/** The system's ON / PAUSING / OFF switch and its health: the same pause as Settings > System. */
 export function PowerSwitch() {
-  const { overview } = useLive();
-  const [open, setOpen] = useState(false);
+  const { overview, connected, error, checks } = useLive();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
   const [state, setState] = useState<PowerState | null>(null);
   // Faster while a job is still finishing its step, so PAUSING turns OFF soon after it parks.
   const power = useResource<PowerBody>("/api/system/power", overview?.paused ?? null, state === "pausing" ? 3000 : 15_000);
-  const box = useRef<HTMLDivElement>(null);
   const current = power.data;
 
   useEffect(() => setState(current?.state ?? null), [current?.state]);
 
-  useEffect(() => {
-    if (!open) return;
-    const away = (event: MouseEvent) => {
-      if (box.current && !box.current.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", away);
-    return () => document.removeEventListener("mousedown", away);
-  }, [open]);
+  if (!current || !["on", "pausing", "off"].includes(current.state)) return null; // nothing to show until a real answer
 
-  if (!current || !(current.state in LOOK)) return null; // nothing to show until a real answer
+  const health = systemHealth({ online: Boolean(overview?.online), connected, error, checks: checks ?? [] });
+  const limited = current.state === "on" && !health.healthy;
+  const tone: Tone = current.state === "off" ? "dim" : current.state === "pausing" || limited ? "warn" : "ok";
+  const detail =
+    current.state === "on"
+      ? limited ? "on, running with limits" : "on"
+      : current.state === "pausing" ? "finishing the current step, then off" : "off";
 
-  const act = async (url: string, payload: unknown, confirm?: string) => {
+  const act = async (run: () => ReturnType<typeof change>, confirm?: string) => {
     if (busy || (confirm && !window.confirm(confirm))) return;
     setBusy(true);
-    const result = await change("POST", url, payload);
+    const result = await run();
     setBusy(false);
-    setOpen(false);
     setSaid(result.message);
     power.reload();
   };
 
-  const item = "block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40";
   return (
-    <div ref={box} className="relative">
-      <button
-        type="button"
-        data-testid="power-switch"
-        data-state={current.state}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        title={said || (current.state === "on" ? "Running. Click to turn off." : current.state === "pausing" ? "Finishing the current step, then off." : "Off. Click to turn on.")}
-        onClick={() => setOpen((o) => !o)}
-        className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold tracking-wide ${LOOK[current.state]}`}
-      >
-        <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-current shadow-[0_0_8px_currentColor]" />
-        {powerLabel(current)}
-      </button>
-      {open && (
-        <div role="menu" aria-label="Power" className="absolute right-0 top-full z-30 mt-2 w-56 rounded-xl border border-cyan/30 bg-[#0b1a2e] p-1.5 shadow-[0_0_18px_rgba(0,191,255,0.25)]">
+    <Chip caption="System" value={powerLabel(current)} detail={detail} icon={ICON} tone={tone} popup="menu" testid="power-switch" data={{ "data-state": current.state }} said={said} onDismiss={() => setSaid("")}>
+      {(close) => (
+        <>
+          <div className="mb-2 flex justify-center">
+            <StatusPill healthy={health.healthy} paused={Boolean(overview?.paused)} passed={health.passed} total={health.total} />
+          </div>
           {current.state === "on" ? (
-            <button type="button" role="menuitem" className={item} disabled={busy} onClick={() => void act("/api/system/power", { state: "off" }, OFF_CONFIRM)}>
+            <button type="button" role="menuitem" className={ITEM} disabled={busy} onClick={() => { close(); void act(() => change("POST", "/api/system/power", { state: "off" }), OFF_CONFIRM); }}>
               Turn off
             </button>
           ) : (
-            <button type="button" role="menuitem" className={item} disabled={busy} onClick={() => void act("/api/system/power", { state: "on" })}>
+            <button type="button" role="menuitem" className={ITEM} disabled={busy} onClick={() => { close(); void act(() => change("POST", "/api/system/power", { state: "on" })); }}>
               Turn on
             </button>
           )}
-          <button type="button" role="menuitem" className={`${item} text-bad`} disabled={busy} onClick={() => void act("/api/system/stop", { confirm: true }, STOP_CONFIRM)}>
+          <button type="button" role="menuitem" className={`${ITEM} text-bad`} disabled={busy} onClick={() => { close(); void act(emergencyStop, STOP_CONFIRM); }}>
             Emergency stop
           </button>
-        </div>
+        </>
       )}
-      {said && !open && (
-        <div role="status" className="absolute right-0 top-full z-30 mt-2 flex w-80 items-start gap-2 rounded-xl border border-cyan/30 bg-[#0b1a2e] p-3 text-xs text-ink shadow-[0_0_18px_rgba(0,191,255,0.25)]">
-          <span className="min-w-0 flex-1">{said}</span>
-          <button type="button" aria-label="Dismiss" className="text-ink-dim hover:text-ink" onClick={() => setSaid("")}>Ã—</button>
-        </div>
-      )}
-    </div>
+    </Chip>
   );
 }

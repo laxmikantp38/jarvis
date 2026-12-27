@@ -8,6 +8,7 @@ it is two different facts, and both are kept.
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass, field, fields, replace
 from datetime import date, datetime
 from enum import StrEnum
@@ -97,6 +98,9 @@ class Asset:
     youtube: dict[str, str] = field(default_factory=dict)
     """The YouTube choices (title, privacy, category, tags, publish_at, thumbnail, synthetic);
     see domain.marketing.youtube. Empty: the shared title and caption, public, Howto & Style."""
+    followups: dict[str, str] = field(default_factory=dict)
+    """Words that go public right after the post, approved with it: the first comment per
+    platform, and a story's `story_name`, `story_price` and `story_sizes`. Empty: none."""
 
     def with_copy(self, caption: str, title: str = "") -> Asset:
         return replace(self, caption=caption or self.caption, title=title or self.title)
@@ -151,6 +155,8 @@ class Asset:
         ]
         if self.youtube:  # only when set, so older assets keep the version they were approved at
             parts.append("youtube=" + ",".join(f"{k}:{v}" for k, v in sorted(self.youtube.items())))
+        if self.followups:  # only when set, for the same reason
+            parts.append("followups=" + json.dumps(self.followups, sort_keys=True))
         return hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()[:16]
 
     def queued(self) -> Asset:

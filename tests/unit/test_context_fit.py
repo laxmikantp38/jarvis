@@ -142,6 +142,7 @@ class BigExecutor:
     def __init__(self) -> None:
         self.registry = SimpleNamespace(
             all=lambda: [],
+            get=lambda name: SimpleNamespace(reads_untrusted_content=False),
             usable=lambda name: SimpleNamespace(level=SimpleNamespace(needs_approval=False)),
         )
 

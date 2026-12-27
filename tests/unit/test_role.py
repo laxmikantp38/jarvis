@@ -1,4 +1,4 @@
-"""One computer is the main one: the role logic with a fake Telegram and clock, and what it gates."""
+"""One computer is the main one: the role logic with a fake Telegram and clock, and its gates."""
 
 from __future__ import annotations
 
@@ -191,7 +191,12 @@ class TestStandby:
 
     @pytest.mark.parametrize(
         "answers",
-        [(Answer.FREE, Answer.TAKEN), (Answer.TAKEN,), (Answer.OFFLINE,), (Answer.FREE, Answer.OFFLINE)],
+        [
+            (Answer.FREE, Answer.TAKEN),
+            (Answer.TAKEN,),
+            (Answer.OFFLINE,),
+            (Answer.FREE, Answer.OFFLINE),
+        ],
     )
     def test_anything_else_keeps_it_standing_by(
         self, tmp_path: Path, answers: tuple[Answer, ...]
@@ -381,15 +386,16 @@ def test_standby_neither_connects_nor_sends() -> None:
 
 class TestPublishing:
     def test_the_executor_refuses_without_spending_the_approval(self, tmp_path: Path) -> None:
-        from aos.app.execution.executor import Executor  # noqa: PLC0415
+        from aos.app.execution.executor import Executor
 
         role = started(tmp_path, Clock(), Answer.TAKEN)
         recorded: list[Any] = []
         spent: list[Any] = []
         ran: list[Any] = []
         spec = SimpleNamespace(level_for=lambda _i: 3, idempotent=True)
+        registry = SimpleNamespace(usable=lambda _n: spec, shown=lambda _n, given: given)
         executor = Executor(
-            registry=SimpleNamespace(usable=lambda _n: spec),  # type: ignore[arg-type]
+            registry=registry,  # type: ignore[arg-type]
             tools={"marketing.publish": SimpleNamespace(invoke=ran.append)},  # type: ignore[dict-item]
             approvals=SimpleNamespace(save=spent.append, get=lambda _i: None),  # type: ignore[arg-type]
             actions=SimpleNamespace(append=recorded.append, completed_fingerprints=set),  # type: ignore[arg-type]
@@ -407,15 +413,17 @@ class TestPublishing:
             transport.hold_public_writes(lambda: None)
 
     def test_the_publishing_service_refuses_before_anything(self) -> None:
-        from aos.app.marketing.publishing import Publishing  # noqa: PLC0415
-        from aos.app.marketing.studio import StudioError  # noqa: PLC0415
+        from aos.app.marketing.publishing import Publishing
+        from aos.app.marketing.studio import StudioError
 
         studio = SimpleNamespace(hold=lambda: "on standby")
         service = Publishing(studio, None, lambda _b: "live")  # type: ignore[arg-type]
         with pytest.raises(StudioError, match="on standby"):
             service.publish("a", [])
 
-    def test_no_public_write_leaves_a_standby_computer(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_no_public_write_leaves_a_standby_computer(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         def never(*_: object, **__: object) -> None:
             raise AssertionError("a call was made")
 

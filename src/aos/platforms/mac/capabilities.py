@@ -10,6 +10,7 @@ import shutil
 import subprocess
 from importlib.util import find_spec
 from pathlib import Path
+from typing import Any
 
 _TAILSCALE = Path("/Applications/Tailscale.app/Contents/MacOS/Tailscale")
 
@@ -20,7 +21,7 @@ def capabilities() -> dict[str, bool]:
         "microphone": any(
             "coreaudio_device_input" in device
             for group in _profile("SPAudioDataType")
-            for device in group.get("_items", [])
+            for device in group.get("_items") or []
         ),
         "camera": bool(_profile("SPCameraDataType")),
         "ffprobe": _ffprobe(),
@@ -29,7 +30,7 @@ def capabilities() -> dict[str, bool]:
     }
 
 
-def _profile(kind: str) -> list[dict[str, object]]:
+def _profile(kind: str) -> list[dict[str, Any]]:
     """One section of the system's own hardware report."""
     try:
         done = subprocess.run(  # noqa: S603 - a fixed command

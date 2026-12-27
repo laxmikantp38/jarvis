@@ -25,6 +25,7 @@ from aos.domain.ai.budget import (
 from aos.domain.ai.usage import Attempt, Outcome
 from aos.ports.model import Completion, ModelUnavailable
 from aos.ports.notification import NotificationRequest
+from tests.unit.sample_models import add_sample_models
 from tests.unit.test_model_ladder import Keys, Repo
 
 KIMI = "moonshotai/kimi-k3.1-pro"
@@ -114,6 +115,7 @@ class Rig:
             Repo(), Keys({"nvidia_api_key": "k"}), lambda p, k: None, ("engineer",)
         )  # type: ignore[arg-type,return-value]
         self.registry.seed()
+        add_sample_models(self.registry)
         self.registry.add_provider("OpenAI", "openai-compatible", "https://api.example/v1", key="k")
         self.registry.add_model("openai", "gpt-x", "GPT X", ["chat"], "1", "4")
         self.registry.add_model("openai", "mystery", "Mystery", ["chat"])

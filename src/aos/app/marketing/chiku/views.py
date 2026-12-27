@@ -1,6 +1,7 @@
 """The read model behind the dashboard: every Chiku job, one job in full, and the music view.
 
-Pure reads of the inbox folder (job.json, result.json) and the approval store; it never writes and
+Pure reads of the inbox folder (job.json, result.json), this service's own job state, the stored
+assets and the approval store; it never writes and
 holds no state, so the screen can refresh as often as it likes. Job ids are checked against a strict
 pattern before any path is built.
 """
@@ -14,10 +15,12 @@ from pathlib import Path
 from typing import Any
 
 from aos.app.marketing.chiku.comments import comment_for
-from aos.app.marketing.chiku.files import read_json, state_of
+from aos.app.marketing.chiku.files import approval_id_of, load_job, read_json, state_of
 from aos.app.marketing.chiku.jobspec import JobError, validate
 from aos.app.marketing.chiku.tracks import groups, scan
+from aos.app.marketing.chiku.words import after_the_post, captions
 from aos.domain.execution.approval import Request
+from aos.domain.marketing.asset import Asset
 
 VIEW_ID = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 _SECRET = re.compile(r"token|secret|password|authorization|api[_-]?key|credential", re.IGNORECASE)
@@ -38,6 +41,7 @@ class JobViews:
         self, inbox: Path | None, music_folder: Path | None,
         approval: Callable[[str], Request | None], now: Callable[[], datetime],
         mode: Callable[[], str], briefs: Any = None,
+        asset: Callable[[str], Asset | None] = lambda _id: None,
     ) -> None:
         self._inbox = inbox
         self._music = music_folder
@@ -45,6 +49,7 @@ class JobViews:
         self._now = now
         self._mode = mode
         self._briefs = briefs
+        self._asset = asset
 
     # --- the list --------------------------------------------------------------------------
 
@@ -57,7 +62,7 @@ class JobViews:
         return sorted(found, key=lambda r: str(r["created_at"]), reverse=True)
 
     def _summary(self, folder: Path) -> dict[str, Any] | None:
-        job = read_json(folder / "job.json")
+        job = load_job(folder)
         if job is None:
             return None
         result = read_json(folder / "result.json") or {}
@@ -65,7 +70,8 @@ class JobViews:
         product = job.get("product") if isinstance(job.get("product"), dict) else {}
         plan = state.get("music") if isinstance(state.get("music"), dict) else {}
         urls = result.get("urls") if isinstance(result.get("urls"), dict) else {}
-        request = self._approval(str(state.get("approval_id") or ""))
+        approval_id = approval_id_of(folder)
+        request = self._approval(approval_id)
         return {
             "job_id": str(job.get("job_id") or folder.name),
             "product": {"name": product.get("name", ""), "price_inr": product.get("price_inr"),
@@ -73,7 +79,7 @@ class JobViews:
             "status": str(job.get("status") or result.get("status") or ""),
             "platforms": _platforms(job),
             "created_at": str(result.get("created_at") or self._created(folder)),
-            "approval": {"id": request.id if request else str(state.get("approval_id") or ""),
+            "approval": {"id": request.id if request else approval_id,
                          "state": request.status(self._now()).value if request else "none"},
             "urls": {p: str(urls.get(p, "")) for p in PLATFORMS},
             "error": str(result.get("error") or ""),
@@ -113,17 +119,27 @@ class JobViews:
         summary = self._summary(folder) if folder else None
         if folder is None or summary is None:
             return None
-        job = read_json(folder / "job.json") or {}
+        job: dict[str, Any] = load_job(folder) or {}
         result = read_json(folder / "result.json") or {}
         return {
             **summary,
             "caption_instagram": str(job.get("caption_instagram") or ""),
             "caption_facebook": str(job.get("caption_facebook") or ""),
             "first_comment": self._first_comment(folder, job, result),
+            "goes_public": self._goes_public(job, result),
             "final_video": f"/api/chiku/jobs/{job_id}/video",
             "result": scrubbed(result) if result else None,
             "job": scrubbed(job),
         }
+
+    def _goes_public(self, job: dict[str, Any], result: dict[str, Any]) -> list[dict[str, str]]:
+        """Every word the approval covers, in full, from the stored copy that is posted."""
+        asset = self._asset(str(state_of(job).get("asset_id") or result.get("asset_id") or ""))
+        if asset is None:
+            return []
+        platforms = tuple(_platforms(job))
+        words = (*captions(asset, platforms), *after_the_post(asset, platforms))
+        return [{"label": label, "text": text} for label, text in words]
 
     def video(self, job_id: str) -> Path | None:
         folder = self._folder(job_id)
@@ -179,7 +195,7 @@ class JobViews:
 
     def _suggested(self, job_id: str) -> dict[str, Any]:
         folder = self._folder(job_id)
-        job = (read_json(folder / "job.json") if folder else None) or {}
+        job: dict[str, Any] = (load_job(folder) if folder else None) or {}
         raw = job.get("music") if isinstance(job.get("music"), dict) else {}
         keywords = raw.get("keywords")
         return {"type": str(raw.get("type") or ""), "mood": str(raw.get("mood") or ""),

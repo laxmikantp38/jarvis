@@ -78,6 +78,7 @@ class ChannelNotifier:
         voice: VoiceCourier | None = None,
         calls: CallDesk | None = None,
         account: Channel | None = None,
+        standby: Callable[[], str | None] = lambda: None,
     ) -> None:
         if not channels:
             msg = "a notifier with no channel would deliver nothing, silently"
@@ -95,6 +96,9 @@ class ChannelNotifier:
         """Rings him for a call reminder; None makes every call a voice note."""
         self._account = account
         """`[telegram] sender = "account"`: important messages go from it, the bot behind it."""
+        self._standby = standby
+        """Why only the main computer may reach him now; None on that one. The channels have
+        their own gate; a call does not go through them."""
         self._zone = zone
         self._now = now
         self._delivered: set[str] = set()
@@ -364,7 +368,10 @@ class ChannelNotifier:
         return False
 
     def _call_blocked(self, request: NotificationRequest) -> str:
-        """Why a call may not ring now: switched off, or quiet hours and modes unless critical."""
+        """Why a call may not ring now: not the main computer, switched off, or quiet hours and
+        modes unless critical."""
+        if self._standby() is not None:
+            return "this is not the main computer now"
         if self._switched_off is not None and self._switched_off(request):
             return "switched off"
         if request.notification_class is NotificationClass.CRITICAL:

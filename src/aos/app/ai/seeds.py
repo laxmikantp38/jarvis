@@ -13,23 +13,22 @@ from aos.domain.ai.registry import (
 )
 
 NVIDIA_BASE = "https://integrate.api.nvidia.com/v1"
-ULTRA = "nvidia/nemotron-3-ultra-550b-a55b"
-MISTRAL = "mistralai/mistral-large-4-1t-a52b"
 KIMI = "moonshotai/kimi-k3.1-pro"
 LAGUNA = "poolside/laguna-xs-2.1"
 VISION_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 VOICE_PROVIDER = Provider("elevenlabs", "ElevenLabs", Kind.ELEVENLABS, "elevenlabs_api_key")
+_GENERAL = (VISION_MODEL, LAGUNA)
 _SEED_LISTS = {
-    "chief": (ULTRA, MISTRAL),
-    "assistant": (ULTRA, MISTRAL),
-    "engineer": (KIMI, LAGUNA, ULTRA),
-    "qa": (ULTRA, KIMI),
-    "manager": (MISTRAL, ULTRA),
-    "producer": (MISTRAL, ULTRA),
-    "growth": (ULTRA, KIMI),
+    "chief": _GENERAL,
+    "assistant": _GENERAL,
+    "engineer": (LAGUNA, VISION_MODEL, KIMI),
+    "qa": _GENERAL,
+    "manager": _GENERAL,
+    "producer": _GENERAL,
+    "growth": _GENERAL,
     VISION_LIST: (VISION_MODEL,),
-    VERIFY_LIST: (ULTRA, MISTRAL),
-    QUICK_LIST: (ULTRA,),
+    VERIFY_LIST: _GENERAL,
+    QUICK_LIST: (LAGUNA, VISION_MODEL),
 }
 
 
@@ -49,8 +48,6 @@ def seed_providers() -> list[Provider]:
 def seed_models() -> list[ModelEntry]:
     chat = (Capability.CHAT,)
     nvidia = [
-        ModelEntry("nvidia", ULTRA, "Nemotron 3 Ultra", chat, price_in=0.0, price_out=0.0),
-        ModelEntry("nvidia", MISTRAL, "Mistral Large 4", chat, price_in=0.0, price_out=0.0),
         ModelEntry("nvidia", KIMI, "Kimi K3.1 Pro", chat, price_in=0.0, price_out=0.0),
         ModelEntry("nvidia", LAGUNA, "Laguna XS 2.1", chat, price_in=0.0, price_out=0.0),
         ModelEntry(

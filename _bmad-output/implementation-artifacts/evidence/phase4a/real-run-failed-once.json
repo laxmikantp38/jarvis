@@ -1,0 +1,193 @@
+{
+  "started": "2026-12-27T03:29:28",
+  "before_first_use": {
+    "browser_processes": 0,
+    "rss_mb": 0,
+    "private_mb": 0,
+    "python_rss_mb": 153,
+    "playwright_imported": false,
+    "browser_session_open": false
+  },
+  "memory_while_playing": {
+    "browser_processes": 10,
+    "rss_mb": 986,
+    "private_mb": 558,
+    "python_rss_mb": 168
+  },
+  "channel": "chrome",
+  "after_close": {
+    "browser_processes": 0,
+    "rss_mb": 0,
+    "private_mb": 0,
+    "python_rss_mb": 166
+  },
+  "steps": [
+    {
+      "step": "play 2011",
+      "tool": "media.play",
+      "inputs": {
+        "query": "Bollywood songs 2011"
+      },
+      "seconds": 9.4,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "done",
+        "title": "Rabba Mein Toh video HD - Offical Mausam songs (2011) Shahid Kapoor , Sonam Kapoor",
+        "channel": "Desimasalachannel",
+        "url": "https://www.youtube.com/watch?v=D4zdZbZd35Q&list=RDD4zdZbZd35Q"
+      },
+      "error": "",
+      "stage": ""
+    },
+    {
+      "step": "status while playing",
+      "tool": "media.control",
+      "inputs": {
+        "action": "status"
+      },
+      "seconds": 1.2,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "done",
+        "playing": "yes",
+        "volume": "61",
+        "muted": "no",
+        "title": "Rabba Mein Toh video HD - Offical Mausam songs (2011) Shahid Kapoor , Sonam Kapoor",
+        "channel": "Desimasalachannel",
+        "url": "https://www.youtube.com/watch?v=D4zdZbZd35Q&list=RDD4zdZbZd35Q"
+      },
+      "error": "",
+      "stage": ""
+    },
+    {
+      "step": "pause",
+      "tool": "media.control",
+      "inputs": {
+        "action": "pause"
+      },
+      "seconds": 1.2,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "done"
+      },
+      "error": "",
+      "stage": ""
+    },
+    {
+      "step": "resume",
+      "tool": "media.control",
+      "inputs": {
+        "action": "resume"
+      },
+      "seconds": 1.2,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "done",
+        "title": "Rabba Mein Toh video HD - Offical Mausam songs (2011) Shahid Kapoor , Sonam Kapoor",
+        "channel": "Desimasalachannel",
+        "url": "https://www.youtube.com/watch?v=D4zdZbZd35Q&list=RDD4zdZbZd35Q"
+      },
+      "error": "",
+      "stage": ""
+    },
+    {
+      "step": "play romantic",
+      "tool": "media.play",
+      "inputs": {
+        "query": "romantic Hindi songs"
+      },
+      "seconds": 34.4,
+      "result": "FAILED",
+      "outputs": {
+        "status": "failed"
+      },
+      "error": "Page.goto: Timeout 30000ms exceeded.",
+      "stage": "browser"
+    },
+    {
+      "step": "status after waiting",
+      "tool": "media.control",
+      "inputs": {
+        "action": "status"
+      },
+      "seconds": 0.1,
+      "result": "FAILED",
+      "outputs": {
+        "status": "failed"
+      },
+      "error": "nothing is playing in the browser",
+      "stage": "no_player"
+    },
+    {
+      "step": "next",
+      "tool": "media.control",
+      "inputs": {
+        "action": "next"
+      },
+      "seconds": 15.1,
+      "result": "FAILED",
+      "outputs": {
+        "status": "failed"
+      },
+      "error": "Locator.click: Timeout 15000ms exceeded.",
+      "stage": "browser"
+    },
+    {
+      "step": "previous",
+      "tool": "media.control",
+      "inputs": {
+        "action": "previous"
+      },
+      "seconds": 0.1,
+      "result": "FAILED",
+      "outputs": {
+        "status": "failed"
+      },
+      "error": "nothing was played before this one",
+      "stage": "no_previous"
+    },
+    {
+      "step": "volume",
+      "tool": "media.control",
+      "inputs": {
+        "action": "volume",
+        "value": "40"
+      },
+      "seconds": 0.1,
+      "result": "FAILED",
+      "outputs": {
+        "status": "failed"
+      },
+      "error": "nothing is playing in the browser",
+      "stage": "no_player"
+    },
+    {
+      "step": "mute",
+      "tool": "media.control",
+      "inputs": {
+        "action": "mute",
+        "value": "on"
+      },
+      "seconds": 0.1,
+      "result": "FAILED",
+      "outputs": {
+        "status": "failed"
+      },
+      "error": "nothing is playing in the browser",
+      "stage": "no_player"
+    },
+    {
+      "step": "close",
+      "tool": "browser.close",
+      "inputs": {},
+      "seconds": 0.9,
+      "result": "SUCCEEDED",
+      "outputs": {
+        "status": "done"
+      },
+      "error": "",
+      "stage": ""
+    }
+  ],
+  "muted_by": "--mute-audio (test only)"
+}

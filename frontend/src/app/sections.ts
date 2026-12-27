@@ -78,6 +78,7 @@ export const WORKSPACE_OVERVIEW: Section = {
   path: "workspaces", label: "Workspace Overview", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
 };
 export const MODULE_NAV: Section[] = [
+  { path: "desktop", label: "Desktop Control", icon: "M3 5h18v11H3zM9 20h6M12 16v4" },
   { path: "social", label: "Business Social Media", icon: "M4 5h16v10H9l-5 4zM8 9h8M8 12h5" },
   { path: "chiku", label: "Chiku Jobs", icon: "M9 18V6l10-2v12M9 18a3 3 0 11-6 0 3 3 0 016 0zM19 16a3 3 0 11-6 0 3 3 0 016 0z" },
   { path: "creator", label: "Personal Creator Studio", icon: "M4 7h11v10H4zM15 10l5-3v10l-5-3z" },
@@ -115,6 +116,7 @@ const SUBTITLES: Record<string, string> = {
   approvals: "Waiting on you",
   chiku: "Muse reels, their music and approval status",
   activity: "Every command, from the task to the outcome",
+  desktop: "What the assistant may do on this computer",
 };
 
 export function subtitleFor(pathname: string, owner: string): string {

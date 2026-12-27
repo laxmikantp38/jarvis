@@ -25,6 +25,8 @@ from aos.entrypoints.service.voice_wiring import VoiceLive
 from aos.voice_app.activity import Activity
 from aos.voice_app.look import State
 from aos.voice_app.view import StateView
+from aos.voice_app.wake import Person
+from aos.voice_app.wiring import App
 
 SAME = {"Origin": "http://127.0.0.1:8420"}
 NAME = "Marvis"
@@ -346,3 +348,86 @@ def test_a_broadcast_frame_has_no_id() -> None:
     assert live.startswith("event: voice.state\n")
     logged = frame(LogEvent(id=7, at=at, type="task.created"))
     assert logged.startswith("id: 7\nevent: task.created\n")
+
+
+# --- the Talk button --------------------------------------------------------------------
+
+TALK = "/api/voice/live/talk"
+
+
+def talking(
+    published: list[dict[str, Any]], power: str = "on"
+) -> tuple[VoiceLive, TestClient, SimpleNamespace, list[str | None]]:
+    """The real `App.talk` over a stand-in engine that only notes what it was asked."""
+    live = started(published, Builder(), power=power)
+    asked: list[str | None] = []
+    assert live._view is not None
+    engine = SimpleNamespace(
+        loop=object(), muted=False, quiet=None, talking=False, who=None, talk=asked.append,
+        display=lambda key: key.title(), stop=lambda: None,
+    )  # fmt: skip
+    people = [Person("chief", NAME, "Chief of Staff"), Person("producer", "Zoya", "Producer")]
+    live._app = App(  # type: ignore[assignment]
+        activity=Activity(console=False), view=live._view, speaker=FakeMic(), people=people,  # type: ignore[arg-type]
+        engine=engine,  # type: ignore[arg-type]
+    )  # fmt: skip
+    return live, client_for(live), engine, asked
+
+
+def test_talk_opens_without_the_wake_word(published: list[dict[str, Any]]) -> None:
+    live, client, _, asked = talking(published)
+    try:
+        body = client.post(TALK, json={}, headers=SAME)
+        assert body.status_code == 200 and body.json()["ok"] is True
+        assert body.json()["state"] == "wake"  # shown at once
+        assert client.post(TALK, json={"member": "producer"}, headers=SAME).status_code == 200
+        assert asked == [None, "producer"]
+        assert client.post(TALK, json={}).status_code == 403  # another site
+        assert client.post(TALK, json={"member": 3}, headers=SAME).status_code == 400
+    finally:
+        live.stop()
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        ({"muted": True}, "muted"),
+        ({"quiet": object()}, "Do not disturb"),
+        ({"talking": True}, "already open"),
+        ({"loop": None}, "not ready"),
+    ],
+)
+def test_talk_says_why_it_may_not(
+    published: list[dict[str, Any]], change: dict[str, Any], why: str
+) -> None:
+    live, client, engine, asked = talking(published)
+    try:
+        vars(engine).update(change)
+        refused = client.post(TALK, json={}, headers=SAME)
+        assert refused.status_code == 409 and why in refused.json()["message"]
+        assert asked == []
+    finally:
+        live.stop()
+
+
+def test_talk_is_refused_while_off_on_a_call_or_for_nobody(published: list[dict[str, Any]]) -> None:
+    live, client, _, asked = talking(published, power="off")
+    try:
+        assert "system is off" in client.post(TALK, json={}, headers=SAME).json()["message"]
+    finally:
+        live.stop()
+    live, client, _, asked = talking(published)
+    try:
+        who = client.post(TALK, json={"member": "stranger"}, headers=SAME)
+        assert who.status_code == 409 and "nobody" in who.json()["message"]
+        assert live._view is not None
+        live._view.mic(False)
+        assert "no sound" in client.post(TALK, json={}, headers=SAME).json()["message"]
+        live._on_call = True
+        assert "phone call" in client.post(TALK, json={}, headers=SAME).json()["message"]
+        assert asked == []
+    finally:
+        live._on_call = False
+        live.stop()
+    off = client_for(VoiceLive()).post(TALK, json={}, headers=SAME)
+    assert off.status_code == 409 and "turned off" in off.json()["message"]

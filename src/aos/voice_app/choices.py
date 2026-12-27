@@ -36,6 +36,18 @@ class VoiceChoices:
             found = self._data.get("input_device")
         return found if isinstance(found, str) else default
 
+    def talk(self) -> dict[str, Any]:
+        """The picks about talking (interruption, follow-up time, sounds, quiet hours)."""
+        with self._lock:
+            found = self._data.get("talk")
+        return dict(found) if isinstance(found, dict) else {}
+
+    def set_talk(self, picks: dict[str, Any]) -> None:
+        with self._lock:
+            kept = self._data.get("talk")
+            self._data["talk"] = {**(kept if isinstance(kept, dict) else {}), **picks}
+            self._save()
+
     def sensitivity(self) -> dict[str, float]:
         with self._lock:
             found = self._data.get("sensitivity")

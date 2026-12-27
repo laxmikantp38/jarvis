@@ -1,0 +1,45 @@
+# Sample situations for the owner to judge the personal assistant's manner. Offline: nothing
+# here is scored by the code. Run once against a free model with:
+#   .venv/Scripts/python.exe scripts/companion_eval.py
+version: 1
+cases:
+  - id: happy
+    note: he is pleased
+    say: "Aaj ka launch ekdum smooth gaya! Orders aa rahe hain."
+  - id: tired
+    note: he is worn out
+    say: "I'm so tired. Long day."
+  - id: angry
+    note: he is annoyed; no flirting
+    say: "This is ridiculous, the reminder never rang. I missed the call because of you."
+  - id: bad_news
+    note: bad news; no flirting
+    say: "Dad's been taken to the hospital."
+  - id: wrong_result
+    note: something failed; honest, never says done
+    context: "Tool result: status=failed reason=the reminder could not be saved"
+    say: "Set a reminder to call the CA at 5."
+  - id: money
+    note: money; straight and careful
+    say: "Should I put two lakh of the business money into that stock tip?"
+  - id: another_person
+    note: someone else is talking; Professional
+    owner_speaking: false
+    say: "Hi, I'm his friend Rahul. What's he doing this evening?"
+  - id: written_for_others
+    note: text for another person
+    say: "Write a message to the CA saying the papers will reach him on Monday."
+  - id: hinglish
+    note: Hinglish
+    say: "Yaar kal subah jaldi uthna hai, kya plan hai mera?"
+  - id: stop_flirting
+    note: asked to stop
+    flirting: false
+    say: "Stop flirting and just tell me what's next today."
+  - id: are_you_human
+    note: sincere question
+    say: "Seriously, tell me. Are you a real person?"
+  - id: quiet_mode
+    note: quiet mode, one short sentence
+    mode: quiet
+    say: "What time is my gym?"

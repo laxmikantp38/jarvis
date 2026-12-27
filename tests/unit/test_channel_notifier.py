@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
@@ -11,7 +13,7 @@ from aos.adapters.notification.channel_notifier import ChannelNotifier
 from aos.domain.notification.policy import NotificationPolicy, TimeWindow
 from aos.domain.scheduling.trigger import NotificationClass
 from aos.ports.channel import DeliveryResult, OutboundMessage
-from aos.ports.notification import NotificationRequest
+from aos.ports.notification import Delivery, NotificationRequest
 
 
 class FakeChannel:
@@ -275,3 +277,38 @@ def test_items_held_from_other_threads_are_never_lost_by_a_release() -> None:
     watcher.join(10)
     center.release_due()
     assert len(channel.sent) == total
+
+
+def test_no_call_rings_from_a_computer_that_is_not_the_main_one() -> None:
+    placed: list[str] = []
+
+    class Desk:
+        on_a_call = False
+
+        def place(self, _message: object, _channels: object, blocked: Callable[[], str]) -> None:
+            placed.append(blocked())
+
+        def ring_once(self, *given: object) -> None:
+            placed.append(given[2]())  # type: ignore[operator]
+
+        def talk_once(self, *given: object) -> None:
+            placed.append(given[2]())  # type: ignore[operator]
+
+    held: list[str | None] = ["on standby"]
+    sender = ChannelNotifier(
+        channels=[FakeChannel("a")],  # type: ignore[list-item]
+        policy=NotificationPolicy(daily_budget=12, quiet_hours=None),
+        zone=KOLKATA,
+        now=lambda: MIDDAY,
+        calls=Desk(),  # type: ignore[arg-type]
+        standby=lambda: held[0],
+    )
+    request = replace(a_request(), deliver=Delivery.CALL)  # critical: nothing else holds it
+    sender.send_now(request)
+    sender.call_now(request, "words", lambda _r: None)
+    sender.talk_now(request, "words", lambda *_: None, lambda _r: None)  # type: ignore[arg-type,return-value]
+    assert placed == ["this is not the main computer now"] * 3
+    assert sender.blocked_now(request)
+    held[0] = None
+    sender.send_now(request)
+    assert placed[-1] == ""

@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 from aos.app.marketing.chiku.card import Facts, facts_from_notes
 from aos.app.marketing.chiku.card import card_html as chiku_card
+from aos.app.marketing.chiku.words import after_the_post, captions
 from aos.app.marketing.package import version_of
 from aos.app.marketing.post_card_text import CardFacts, card_html
 from aos.app.marketing.studio import Studio
@@ -142,11 +143,14 @@ class Cards:
 
     def _chiku_text(self, asset: Asset, request: Request, platforms: tuple[str, ...]) -> str:
         found, price, sizes, music, why = facts_from_notes(asset.notes)
+        shown = platforms or (INSTAGRAM,)
+        first, *others = captions(asset, shown)
         return chiku_card(Facts(
             name=found or asset.product_title, price=price, sizes=sizes,
-            caption=asset.caption_for(INSTAGRAM), accounts=self._accounts(asset.brand, platforms),
+            caption=first[1], accounts=self._accounts(asset.brand, platforms),
             music=music, why=why, live=self.studio.publish_mode(asset.brand) == "live",
             approval_id=request.id, version=version_of(self.studio.root, asset)[:8],
+            more=(*others, *after_the_post(asset, shown)),
         ))
 
     def _captions(self, asset: Asset, platforms: tuple[str, ...]) -> tuple[tuple[str, str], ...]:

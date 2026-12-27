@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, time, tzinfo
 
+from aos.app.execution.screen_specs import ACTING
 from aos.domain.team.job import Job, Priority
 
 PROJECTS = ("ghumr", "bazaar", "railzy", "etu", "personal")
@@ -85,4 +86,6 @@ def find_cycle(
 
 def observes(spec: object) -> bool:
     """A tool a read-only job may use: it observes, or it only hands read-only work on."""
+    if spec.name in ACTING:  # type: ignore[attr-defined] # opening pages or playing is not reading
+        return False
     return bool(getattr(spec.level, "value", 1) == 0 or spec.name == "team.delegate")  # type: ignore[attr-defined]

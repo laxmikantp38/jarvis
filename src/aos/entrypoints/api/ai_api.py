@@ -40,6 +40,7 @@ from aos.domain.ai.registry import (
     Provider,
 )
 from aos.domain.team.members import roster_of
+from aos.entrypoints.api.ai_retired_api import register_replace, retirement_rows
 from aos.entrypoints.api.guard import json_body, local_only, text
 from aos.entrypoints.service.ai_wiring import adapter_builder
 
@@ -148,7 +149,7 @@ def registry_of(runtime: Runtime) -> dict[str, Any]:
             "timeout_default": DEFAULT_TIMEOUT_S,
         },
         "providers": [_provider(ai, p) for p in ai.providers()],
-        "models": [_model(m) for m in ai.models()],
+        "models": retirement_rows(ai, [_model(m) for m in ai.models()]),
         "suggestions": {pid: list(ids) for pid, ids in ai.listed().items()},
         "employees": [
             {
@@ -422,6 +423,8 @@ def register_ai_api(app: FastAPI, runtime: Runtime) -> None:  # noqa: PLR0915 - 
             return {"message": "Model removed."}
 
         return await change(work)
+
+    register_replace(app, guard, change)
 
     # --- employees ---------------------------------------------------------------
 

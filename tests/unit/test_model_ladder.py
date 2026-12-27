@@ -9,6 +9,7 @@ from aos.app.ai.registry import AiRegistry
 from aos.domain.ai.registry import ModelEntry, Provider
 from aos.ports.model import Completion, ModelUnavailable
 from tests.unit.memory_ai_extras import OverrideHistoryMemory
+from tests.unit.sample_models import add_sample_models
 
 
 class Repo(OverrideHistoryMemory):
@@ -81,12 +82,13 @@ def make(stored: dict[str, str], broken: set[str]) -> tuple[ModelLadder, AiRegis
     repo = Repo()
     registry = AiRegistry(repo, Keys(stored), lambda p, k: None, ("engineer",))  # type: ignore[arg-type,return-value]
     registry.seed()
+    add_sample_models(registry)
     registry.set_ladder(
         "engineer",
         [
             "nvidia:moonshotai/kimi-k3.1-pro",
             "nvidia:poolside/laguna-xs-2.1",
-            "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+            "nvidia:nvidia/nemotron-3.5-lightning-30b-a3b",
         ],
     )
     ladder = ModelLadder(
@@ -106,11 +108,15 @@ def test_next_model_answers_when_the_first_is_down() -> None:
 def test_all_failing_names_every_model_tried() -> None:
     ladder, _ = make(
         {"nvidia_api_key": "k"},
-        {"moonshotai/kimi-k3.1-pro", "poolside/laguna-xs-2.1", "nvidia/nemotron-3-ultra-550b-a55b"},
+        {
+            "moonshotai/kimi-k3.1-pro",
+            "poolside/laguna-xs-2.1",
+            "nvidia/nemotron-3.5-lightning-30b-a3b",
+        },
     )
     with pytest.raises(ModelUnavailable) as caught:
         ladder([], "")
-    for name in ("kimi-k3.1-pro", "laguna-xs-2.1", "nemotron-3-ultra"):
+    for name in ("kimi-k3.1-pro", "laguna-xs-2.1", "nemotron-3.5-lightning"):
         assert name in str(caught.value)
 
 
@@ -123,8 +129,8 @@ def test_missing_key_skips_every_rung() -> None:
 def test_edit_applies_to_the_next_call() -> None:
     ladder, registry = make({"nvidia_api_key": "k"}, set())
     assert ladder([], "").text == "moonshotai/kimi-k3.1-pro"
-    registry.set_ladder("engineer", ["nvidia:mistralai/mistral-large-4-1t-a52b"])
-    assert ladder([], "").text == "mistralai/mistral-large-4-1t-a52b"
+    registry.set_ladder("engineer", ["nvidia:sample/steady-70b"])
+    assert ladder([], "").text == "sample/steady-70b"
 
 
 def test_empty_list_uses_the_global_model() -> None:

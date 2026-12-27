@@ -246,6 +246,7 @@ class TelegramAccountChannel:
             text=reply.text,
             received_at=utc_now(),
             reply_to_text=self._sent.get(reply.reply_to, "") if reply.reply_to else "",
+            secondhand=reply.forwarded,
         )
         try:
             handler(inbound)

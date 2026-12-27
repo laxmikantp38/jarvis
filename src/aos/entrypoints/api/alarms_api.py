@@ -47,6 +47,17 @@ def _answer(work: Callable[[], Any], message: str) -> JSONResponse:
     return JSONResponse({"ok": True, "message": message})
 
 
+def _standby_note(runtime: Runtime) -> str:
+    """Said with a saved reminder on a computer that does not run the schedule."""
+    role = getattr(runtime, "role", None)
+    if role is None or role.active:
+        return ""
+    return (
+        "this computer is on standby, so it will not go off here until it is the main "
+        "computer; tell him"
+    )
+
+
 def register_alarms_api(app: FastAPI, runtime: Runtime) -> None:
     guard = [Depends(local_only(runtime))]
     service = AlarmService(
@@ -79,8 +90,9 @@ def register_alarms_api(app: FastAPI, runtime: Runtime) -> None:
             return JSONResponse({"ok": False, "understood": False})
         except AlarmError as refusal:
             return JSONResponse({"ok": False, "understood": True, "message": str(refusal)})
+        note = " ".join(part for part in (saved.note, _standby_note(runtime)) if part)
         return JSONResponse(
-            {"ok": True, "item": saved.item, "already": saved.already, "note": saved.note}
+            {"ok": True, "item": saved.item, "already": saved.already, "note": note}
         )
 
     @app.post("/api/alarms/{key}", dependencies=guard)

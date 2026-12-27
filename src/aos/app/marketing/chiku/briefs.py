@@ -23,7 +23,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from aos.app.marketing.chiku.claims import forbidden_claim
-from aos.app.marketing.chiku.files import read_json, write_json
+from aos.app.marketing.chiku.files import load_job, read_json, set_status, write_json
 from aos.app.marketing.chiku.jobspec import JobError, validate
 from aos.app.marketing.chiku.results import write_result
 from aos.domain.marketing import brief as rules
@@ -197,7 +197,7 @@ class BriefDesk:
         if self.inbox is None:
             return False
         folder = self.inbox / job_id
-        job = read_json(folder / "job.json")
+        job = load_job(folder)
         video = folder / "reel-muted.mp4"
         return bool(
             job and job.get("status") == "ready" and video.is_file() and video.stat().st_size > 0
@@ -250,7 +250,7 @@ class BriefDesk:
         problems: list[str] = []
         notes: list[str] = []
         folder = self.inbox / job_id if self.inbox else None
-        job = read_json(folder / "job.json") if folder else None
+        job = load_job(folder) if folder else None
         if folder is None or job is None:
             return {
                 "problems": ["no reel in the inbox for this brief"],
@@ -341,11 +341,10 @@ class BriefDesk:
     def _close_old_job(self, job_id: str, feedback: str) -> None:
         """The first reel's inbox job stops here (changes requested), so it is never imported."""
         folder = self.inbox / job_id if self.inbox else None
-        job = read_json(folder / "job.json") if folder else None
+        job = load_job(folder) if folder else None
         if folder is None or job is None:
             return
-        job["status"] = "changes_requested"
-        write_json(folder / "job.json", job)
+        set_status(folder, job, "changes_requested")
         write_result(
             folder,
             {

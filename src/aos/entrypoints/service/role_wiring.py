@@ -56,9 +56,9 @@ def build_role(settings: Settings, bus: EventBus, *, service: bool) -> RoleKeepe
     return keeper
 
 
-def gate_channels(channels: list[Channel], role: RoleKeeper) -> list[Channel]:
+def gated(channels: list[Channel], role: RoleKeeper) -> list[Channel]:
     return [
-        StandbyGate(c, lambda: role.active) if c.name in GATED else c  # type: ignore[misc]
+        StandbyGate(c, lambda: role.active) if c.name in GATED else c
         for c in channels
     ]
 
@@ -105,6 +105,12 @@ class RoleFollower:
             self.active = True
         if self.active and self._role.took_over():
             self._tell_takeover()
+        devices = getattr(self._runtime, "devices", None)
+        if devices is not None:  # the main computer listens for the others, a standby one connects
+            try:
+                devices.center.follow()
+            except Exception:
+                log.warning("could not follow the role for the other computers", exc_info=True)
 
     def _promote(self) -> None:
         """What a start does for the main computer: the existing catch-up rules, no flood."""

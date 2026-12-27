@@ -16,6 +16,7 @@ from typing import Protocol
 from aos.app.ai.parse import context_tokens as _context_tokens
 from aos.app.ai.parse import price as _price
 from aos.app.ai.parse import timeout as _timeout
+from aos.app.ai.retired import RetiredModels
 from aos.app.ai.rules import capability_of, clean_url, kind_of, secret_name_for
 from aos.app.ai.seeds import VOICE_PROVIDER, seed_lists, seed_models, seed_providers
 from aos.app.ai.switching import ModelSwitching
@@ -87,6 +88,8 @@ class AiRegistry:
         self._prober = prober
         self._members = members
         self._on_key_change = on_key_change
+        self.retired = RetiredModels()
+        """Models a provider stopped serving; the wiring gives it a state file."""
         self._clock = clock
         self._now = now
         self._switching = ModelSwitching(repo, members, now, self._write_list)
@@ -229,6 +232,7 @@ class AiRegistry:
             enabled=enabled,
         )
         self._repo.save_provider(provider)
+        self._probed.pop(provider.id, None)
         return provider
 
     def remove_provider(self, provider_id: str) -> None:
@@ -345,6 +349,10 @@ class AiRegistry:
             if provider is None or not provider.enabled:
                 raise AiError(f"the provider of {model.model_id} is disabled")
         self._write_list(member, refs, "control center")
+
+    def swap_model(self, ref: str, replacement: str) -> list[str]:
+        """Put `replacement` where `ref` is on every list; the lists that changed."""
+        return self._switching.swap(ref, replacement)
 
     # --- temporary overrides and history (see switching.py) -------------------------
 

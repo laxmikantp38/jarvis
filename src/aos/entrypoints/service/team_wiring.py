@@ -41,6 +41,8 @@ from aos.app.execution.executor import Executor
 from aos.app.marketing.daily_run import is_lead_job
 from aos.app.marketing.results import PostResults
 from aos.app.marketing.studio import Brand, Makers, Studio
+from aos.app.system.role import RoleKeeper
+from aos.app.team.companion import Companion
 from aos.app.team.conversation import Conversation
 from aos.app.team.team import Notify, Team, Wiring
 from aos.common import paths
@@ -55,6 +57,7 @@ from aos.entrypoints.service.ai_wiring import (
     member_budget,
     talk_for_members,
 )
+from aos.entrypoints.service.identity_wiring import team_facts
 from aos.entrypoints.service.keychain import secret
 from aos.entrypoints.service.media_wiring import Media
 from aos.ports.media import BrandKit, SocialPublisher
@@ -311,6 +314,7 @@ def build_team(  # noqa: PLR0913, PLR0917 - the composition root's one assembly
     recover: bool = True,
     member_states: MemberStateRepository | None = None,
     holds: Callable[[Job], bool] = lambda _job: False,
+    role: RoleKeeper | None = None,
 ) -> Team:
     def preview(tool: str, inputs: dict[str, str]) -> str | None:
         if not tool.startswith("marketing.") or "asset_id" not in inputs:
@@ -335,11 +339,14 @@ def build_team(  # noqa: PLR0913, PLR0917 - the composition root's one assembly
         if conversations is not None
         else None
     )
+    facts = team_facts(settings, role, jobs.recent, members)
     return Team(
         members=members,
         recover=recover,
         wiring=Wiring(
             executor=executor,
+            companion=Companion.of(settings.environment),
+            facts=facts,
             talk=fallback,
             talk_for=talk_for_members(settings, ai, fallback, recorder, health=health),
             eval_talk_for=talk_for_members(

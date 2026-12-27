@@ -42,6 +42,7 @@ class ExternalVideo:
     made_by: str = "external"
     provider: str = "external"
     generator: str = "external-ai"
+    followups: dict[str, str] = field(default_factory=dict)
 
 
 def import_video(studio: Studio, source: Path, spec: ExternalVideo) -> Asset:
@@ -97,6 +98,7 @@ def import_video(studio: Studio, source: Path, spec: ExternalVideo) -> Asset:
             platforms=spec.platforms,
             format="reel",
             youtube=dict(spec.youtube),
+            followups=dict(spec.followups),
         )
         studio.assets.save(asset)
         return asset

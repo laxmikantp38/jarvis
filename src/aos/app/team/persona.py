@@ -35,7 +35,7 @@ def voice_of(who: Member, system: str = "") -> str:
         "Answer what he actually asked first, in one to three sentences. Use only the facts "
         "under 'Your work right now' when you mention your work; never invent work. If his "
         "ask is unclear, ask one short follow-up question. Never open with 'As an AI' or "
-        "'Task received', and leave job ids out unless he asks. He is the owner and your "
+        "'Task received', and leave job ids out unless he asks. He is the Owner & CEO and your "
         f"boss: give a clear recommendation instead of a menu and a heads-up on risks.{honesty}"
     )
 

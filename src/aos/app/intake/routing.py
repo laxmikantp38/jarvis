@@ -23,6 +23,7 @@ NAMING_CHANNELS = ("telegram", "cli")
 """Channels with no member picker: a name at the start of the words says who they are for."""
 # Long enough for a question with a tool call or two; past this, report later.
 QUICK_ANSWER_SECONDS = 75
+NOT_HIS_WORDS = "I do not act on forwarded messages. Write or say it yourself."
 _READ_ONLY = (
     "Across every workspace, read-only: look and report, change nothing, send nothing, "
     "publish nothing, and keep each workspace's facts separate.\n"
@@ -41,6 +42,33 @@ class Routing:
 
     def _switched_off(self) -> bool:  # pragma: no cover - defined by `Intake`
         raise NotImplementedError
+
+    def _not_his_words(self, message: InboundMessage, reply: Any) -> bool:
+        """A forwarded (or group) message, typed or spoken: somebody else's words. They decide
+        nothing, order nothing and answer no waiting question; he says it himself instead."""
+        if not message.secondhand:
+            return False
+        stopped = self.waking.acknowledge()  # type: ignore[attr-defined]  # as any message does
+        for line in (stopped, NOT_HIS_WORDS):
+            if line:
+                reply(line)
+        return True
+
+    def _computed(self, message: InboundMessage, reply: Any) -> bool:
+        """A short computer command: done here, before any model. A waiting question or
+        request for changes gets the words first."""
+        commands = getattr(self, "computer", None)  # a partly built Intake (tests) has none
+        waiting = message.channel in self.pending or message.channel in getattr(self, "changes", {})
+        if commands is None or waiting or talking_to.get():
+            return False
+        said = commands.take(message)
+        if said is None:
+            return False
+        stopped = self.waking.acknowledge()  # type: ignore[attr-defined]  # as any message does
+        for line in (stopped, said):
+            if line:
+                reply(line)
+        return True
 
     def _thread_of(self, message: InboundMessage) -> str:
         """Whose thread free text goes to: the open one, or on Telegram the member being replied to."""
