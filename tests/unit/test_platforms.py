@@ -141,6 +141,16 @@ def test_mac_login_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     assert startup.remove() is True and startup.installed() is None
 
 
+def test_the_mac_service_app_says_why_it_uses_the_camera() -> None:
+    """macOS ends the service when it opens the camera without this."""
+    from aos.platforms.mac import startup
+
+    info = plistlib.loads(startup.app_info("Name"))
+    assert info["NSCameraUsageDescription"] and info["NSMicrophoneUsageDescription"]
+    source = Path(startup.__file__).with_name(startup.SOURCE).read_text(encoding="utf-8")
+    assert "AVMediaTypeVideo" in source
+
+
 @pytest.mark.skipif(sys.platform != "darwin", reason="builds a Mac app")
 def test_the_mac_service_app_asks_for_the_microphone_and_is_built_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
