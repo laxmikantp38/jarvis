@@ -1,4 +1,4 @@
-"""The web part of Kabir's report: traffic, conversion, funnel and search, as a block and as text.
+"""The web part of Zara's report: traffic, conversion, funnel and search, as a block and as text.
 
 Every figure is from the `Web` read; unknown reads "not available". Rates worked out from GA4 are
 labelled estimated, and a small sample is called too thin instead of being presented as a finding.

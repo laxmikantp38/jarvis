@@ -15,21 +15,21 @@ class Quiet {
 }
 
 const ROW: Lifecycle = {
-  job_id: "ceo00001", title: "ask Dev to fix the jhumki page", status: "ok", project: "ghumr",
+  job_id: "ceo00001", title: "ask Kiara to fix the jhumki page", status: "ok", project: "ghumr",
   created_at: "2026-12-05T09:00:00+00:00", finished_at: "2026-12-05T09:01:00+00:00", duration_ms: 60_000,
-  command: { at: "2026-12-05T09:00:00+00:00", text: "ask Dev to fix the jhumki page", channel: "telegram", workspace: "ghumr" },
+  command: { at: "2026-12-05T09:00:00+00:00", text: "ask Kiara to fix the jhumki page", channel: "telegram", workspace: "ghumr" },
   members: ["chief", "engineer", "qa"], models: ["nvidia/kimi", "groq/llama"], jobs: 3, model_calls: 3, failed_calls: 1, tool_runs: 2,
 };
-const NAMES = { chief: "Chief", engineer: "Dev Malhotra", qa: "Ananya Iyer" };
+const NAMES = { chief: "Chief", engineer: "Kiara Malhotra", qa: "Ananya Iyer" };
 const PAGE: ActivityPage = {
   lifecycles: [ROW], next: "", names: NAMES,
-  options: { members: [{ key: "engineer", name: "Dev Malhotra" }], modules: ["tool", "model"], statuses: ["ok", "failed"], providers: [{ id: "nvidia", name: "NVIDIA" }, { id: "groq", name: "Groq" }] },
+  options: { members: [{ key: "engineer", name: "Kiara Malhotra" }], modules: ["tool", "model"], statuses: ["ok", "failed"], providers: [{ id: "nvidia", name: "NVIDIA" }, { id: "groq", name: "Groq" }] },
 };
 const at = (m: number) => `2026-12-05T09:0${m}:00+00:00`;
 const DETAIL: ActivityDetail = {
   lifecycle: ROW, command: ROW.command, names: NAMES, outcome: { status: "ok", result: "Done: the jhumki page is fixed." },
   tree: {
-    job_id: "ceo00001", member: "chief", title: "ask Dev to fix the jhumki page", status: "ok", state: "completed", level: 0, project: "ghumr",
+    job_id: "ceo00001", member: "chief", title: "ask Kiara to fix the jhumki page", status: "ok", state: "completed", level: 0, project: "ghumr",
     created_at: at(0), started_at: at(0), finished_at: at(9), duration_ms: 540_000, result: "",
     items: [
       { kind: "model", at: at(1), provider: "nvidia", model: "kimi", status: "ok", outcome: "ok", latency_ms: 900, tokens: 120, cost_usd: 0, fallback_from: "", error: "" },
@@ -82,15 +82,15 @@ it("is in the navigation and lists one row per lifecycle", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Open menu" }));
   const nav = await screen.findByRole("navigation", { name: "Sections" });
   expect(within(nav).getByRole("link", { name: /Activity Log/ })).toBeTruthy();
-  const row = await main().findByRole("button", { name: "ask Dev to fix the jhumki page" });
+  const row = await main().findByRole("button", { name: "ask Kiara to fix the jhumki page" });
   expect(row).toBeTruthy();
-  expect(main().getByText("Chief, Dev Malhotra, Ananya Iyer")).toBeTruthy();
+  expect(main().getByText("Chief, Kiara Malhotra, Ananya Iyer")).toBeTruthy();
   expect(main().getByText("(1 failed)")).toBeTruthy();
 });
 
 it("sends the filters to the API and shows when nothing matches", async () => {
   open();
-  await main().findByRole("button", { name: "ask Dev to fix the jhumki page" });
+  await main().findByRole("button", { name: "ask Kiara to fix the jhumki page" });
   fireEvent.change(main().getByLabelText("Filter by provider"), { target: { value: "groq" } });
   fireEvent.change(main().getByLabelText("Filter by status"), { target: { value: "failed" } });
   await main().findByText("Nothing matches these filters.");
@@ -100,12 +100,12 @@ it("sends the filters to the API and shows when nothing matches", async () => {
   await waitFor(() => expect(urls.some((u) => u.includes("q=jhumki"))).toBe(true));
 });
 
-it("opens the drawer with the tree: command, Chief of Staff job, Dev job with model and tools, QA, outcome", async () => {
+it("opens the drawer with the tree: command, Chief of Staff job, Kiara job with model and tools, QA, outcome", async () => {
   open();
-  fireEvent.click(await main().findByRole("button", { name: "ask Dev to fix the jhumki page" }));
+  fireEvent.click(await main().findByRole("button", { name: "ask Kiara to fix the jhumki page" }));
   const drawer = await screen.findByRole("dialog", { name: "Lifecycle" });
   await within(drawer).findByText(/Done: the jhumki page is fixed/);
-  expect(within(drawer).getByText('"ask Dev to fix the jhumki page"')).toBeTruthy();
+  expect(within(drawer).getByText('"ask Kiara to fix the jhumki page"')).toBeTruthy();
   const dev = within(drawer).getByTestId("job-dev00001");
   const qa = within(dev).getByTestId("job-qa000001");
   expect(within(dev).getByText("repo.status")).toBeTruthy();
@@ -114,7 +114,7 @@ it("opens the drawer with the tree: command, Chief of Staff job, Dev job with mo
   expect(within(qa).getByText("pass")).toBeTruthy();
   expect(within(drawer).getByText("Ananya Iyer")).toBeTruthy();
   const text = drawer.textContent ?? "";
-  const order = ["Command", "Chief", "Dev Malhotra", "repo.status", "Ananya Iyer", "QA result", "Outcome"].map((w) => text.indexOf(w));
+  const order = ["Command", "Chief", "Kiara Malhotra", "repo.status", "Ananya Iyer", "QA result", "Outcome"].map((w) => text.indexOf(w));
   expect(order.every((n) => n >= 0)).toBe(true);
   expect([...order].sort((a, b) => a - b)).toEqual(order);
   fireEvent.click(within(drawer).getByRole("button", { name: "Close lifecycle" }));

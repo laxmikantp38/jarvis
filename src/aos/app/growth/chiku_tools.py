@@ -1,4 +1,4 @@
-"""Kabir's tools for Chiku (the Muse agent): write a brief, review the reel that comes back.
+"""Zara's tools for Chiku (the Muse agent): write a brief, review the reel that comes back.
 
 `growth.brief_chiku` writes a brief into the outbox Chiku pulls from; `growth.review_chiku_reel`
 looks at the returned reel and either accepts it (it goes on to music and the owner's Telegram

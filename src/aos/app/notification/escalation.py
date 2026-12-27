@@ -58,7 +58,7 @@ class Item:
     """What the escalation is about, as it stands now."""
 
     title: str = ""
-    """One line that names it, e.g. "Dev needs your approval: Push your code in bazaar?"."""
+    """One line that names it, e.g. "Kiara needs your approval: Push your code in bazaar?"."""
     closed: str = ""
     """Why it no longer waits on him (approved, declined, expired, cancelled); empty if it does."""
     ready_at: datetime | None = None

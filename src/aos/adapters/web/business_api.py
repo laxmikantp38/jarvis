@@ -42,7 +42,7 @@ def _urlopen(request: urllib.request.Request, timeout: float) -> tuple[int, byte
 
 def _check(endpoint: str) -> None:
     if endpoint not in ENDPOINTS:
-        raise BusinessApiError(f"{endpoint!r} is not a Business API endpoint Kabir may read")
+        raise BusinessApiError(f"{endpoint!r} is not a Business API endpoint Zara may read")
 
 
 class HttpBusinessApi:

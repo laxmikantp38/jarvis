@@ -19,7 +19,7 @@ Listed 2026-12-27: 26 entries. This file never holds a value.
 | `moonshot_api_key` | Moonshot (Kimi) models |
 | `huggingface_token` | Hugging Face |
 | `atlascloud_api_key` | Atlas Cloud |
-| `elevenlabs_api_key` | ElevenLabs voices (assistant and Kabir) |
+| `elevenlabs_api_key` | ElevenLabs voices (assistant and Zara) |
 
 ## Social media
 

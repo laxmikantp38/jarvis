@@ -5,8 +5,8 @@
 Reads scripts/art/office-{windows,mac}-design.webp and the outlines in scripts/office_people.json,
 and writes frontend/public/assets/studio/offices/{windows,mac}/: scene.webp and <key>-{body,head}.webp,
 with every place in frontend/src/pages/office/seats.json. The company's name and the people's
-labels are taken out of the pictures: the app writes them live. The designs have nobody for the
-engineer and the growth officer, so they come from their own portraits.
+labels are taken out of the pictures: the app writes them live. The portraits of the engineer and
+the growth officer on the other pages are cut from the Mac design too.
 """
 
 # ruff: noqa: E501, PLR2004 - a drawing: every number is a place on the picture
@@ -23,7 +23,7 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent / "frontend"
-OLD = ROOT / "public/assets/studio/design"
+PORTRAITS = ROOT / "public/assets/studio/design"
 OUT = ROOT / "public/assets/studio/offices"
 W, H = 2048, 1152
 Points = list[list[int]]
@@ -49,7 +49,7 @@ def cut(img: np.ndarray, points: Points) -> np.ndarray:
     cv2.fillPoly(m, [np.array(points, np.int32)], 255)
     x, y, bw, bh = cv2.boundingRect(cv2.dilate(m, np.ones((101, 101), np.uint8)))
     mask = np.zeros((h, w), np.uint8)
-    mask[cv2.dilate(m, np.ones((29, 29), np.uint8)) > 0] = cv2.GC_PR_BGD
+    mask[cv2.dilate(m, np.ones((13, 13), np.uint8)) > 0] = cv2.GC_PR_BGD
     mask[m > 0] = cv2.GC_PR_FGD
     mask[cv2.erode(m, np.ones((17, 17), np.uint8)) > 0] = cv2.GC_FGD
     part = mask[y : y + bh, x : x + bw].copy()
@@ -93,89 +93,8 @@ def unlettered(img: np.ndarray, system: str) -> np.ndarray:
     return out
 
 
-def placed(img: np.ndarray, alpha: np.ndarray, scale: float, x: float, y: float) -> tuple[np.ndarray, np.ndarray]:
-    """A picture on the scene's canvas, its top left at x, y."""
-    m = np.float32([[scale, 0, x], [0, scale, y]])
-    how = cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC
-    small = cv2.warpAffine(img, m, (W, H), flags=how, borderMode=cv2.BORDER_REPLICATE)
-    return small, cv2.warpAffine(alpha, m, (W, H), flags=cv2.INTER_LINEAR)
-
-
 def read(path: Path) -> np.ndarray:
     return cv2.cvtColor(np.array(Image.open(path).convert("RGB")), cv2.COLOR_RGB2BGR)
-
-
-def growth_bust() -> tuple[np.ndarray, np.ndarray]:
-    img = read(OLD / "meet-growth.webp")
-    # the wall behind him is grey like his jacket, so his outline is drawn, and only the hair is searched for
-    m = cut(img, [[82, 60], [110, 36], [150, 26], [205, 30], [240, 55], [256, 95], [245, 135], [228, 165], [222, 200], [205, 225], [200, 250], [200, 345], [112, 345], [100, 250], [98, 205], [80, 170], [70, 120]])
-    m[195:] = 0
-    drawn = [[96, 190], [222, 190], [206, 222], [204, 232], [246, 248], [290, 262], [308, 290], [311, 347], [1, 347], [5, 292], [22, 262], [66, 240], [94, 212]]
-    cv2.fillPoly(m, [np.array(drawn, np.int32)], 255)
-    m = cv2.erode(m, np.ones((3, 3), np.uint8))
-    return img, m
-
-
-def engineer_bust() -> tuple[np.ndarray, np.ndarray]:
-    img = cv2.resize(read(OLD / "team-engineer.webp"), (630, 468), interpolation=cv2.INTER_CUBIC)
-    m = cut(img, [[0, 335], [80, 300], [165, 290], [195, 250], [212, 200], [200, 150], [208, 90], [255, 32], [330, 10], [420, 40], [458, 110], [436, 180], [410, 260], [390, 305], [460, 345], [520, 420], [560, 467], [0, 467]])
-    return img, cv2.erode(m, np.ones((3, 3), np.uint8))
-
-
-def engineer_seated() -> tuple[np.ndarray, np.ndarray]:
-    img = read(HERE / "art/engineer-source.webp")
-    rough = [(340, 40), (390, 45), (420, 90), (415, 130), (390, 150), (385, 215), (390, 250), (420, 330), (470, 365), (520, 378), (600, 385), (612, 415), (540, 432), (470, 436), (230, 430), (190, 380), (175, 330), (200, 250), (255, 200), (262, 180), (290, 180), (275, 130), (265, 80)]
-    return img, cut(img, [[290 + x // 2, 370 + y // 2] for x, y in rough])
-
-
-def fade_below(alpha: np.ndarray, y: float, over_px: int) -> np.ndarray:
-    k = np.clip((y - np.arange(H)) / over_px, 0, 1)[:, None]
-    return (alpha * k).astype(np.uint8)
-
-
-def cooled(img: np.ndarray, mask: np.ndarray, dark: float) -> np.ndarray:
-    """The clothes inside `mask` as black cloth, skin left alone."""
-    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
-    cloth = (hsv[..., 1] > 165) & (hsv[..., 0] < 14) & (mask > 0)
-    cloth &= poly([[1722, 441], [1812, 436], [1812, 475], [1722, 475]]) == 0  # his hands
-    m = soft(cv2.morphologyEx(np.where(cloth, 255, 0).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8)), 1.2)
-    grey = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)[..., None] * dark
-    return over(img, np.clip(grey * np.array([1.05, 1.0, 1.0]), 0, 255).astype(np.uint8), m)
-
-
-def seated(system: str, key: str, img: np.ndarray, empty: np.ndarray, person: np.ndarray) -> tuple[np.ndarray, np.ndarray, dict]:
-    """The two the designs have no picture of: their colour layer, its alpha and where they turn."""
-    if (system, key) == ("windows", "engineer"):
-        src, m = engineer_seated()
-        k = 0.98
-        x, y = 1262 - 462 * k, 352 - 391 * k
-        layer, alpha = placed(src, m, k, x, y)
-        # his hands go behind the monitor and end at the desk's edge
-        alpha[poly([[1321, 433], [1460, 418], [1460, 560], [1319, 560]]) > 0] = 0
-        head = [[430, 385], [510, 385], [512, 440], [490, 472], [470, 480], [440, 474], [425, 440]]
-        return layer, alpha, {"head": [[int(a * k + x), int(b * k + y)] for a, b in head], "neck": [int(456 * k + x), int(470 * k + y)], "seat": [1250, 545], "eyes": []}
-    if key == "growth":
-        src, m = growth_bust()
-        k, x, y, low, seat = (0.36, 1571, 361, 488, [1625, 533]) if system == "windows" else (0.63, 690, 178, 396, [810, 455])
-        kept = [[1560, 470], [1700, 470], [1700, 540], [1560, 540]] if system == "windows" else [[690, 335], [900, 335], [900, 470], [690, 470]]
-        layer, alpha = placed(src, m, k, x, y)
-        alpha = fade_below(alpha, low, 14 if system == "windows" else 44)
-        head = [[70, 26], [255, 26], [262, 130], [235, 205], [205, 226], [135, 226], [95, 205], [62, 130]]
-        body = cv2.bitwise_and(person, poly(kept))
-        neck = [int(165 * k + x), int(220 * k + y)]
-        eyes = ((143, 126), (197, 126))
-    else:
-        src, m = engineer_bust()
-        k, x, y, low, seat = 0.43, 1660, 186, 386, [1775, 460]
-        layer, alpha = placed(src, m, k, x, y)
-        alpha = fade_below(alpha, low, 12)
-        img = cooled(img, person, 0.62)
-        body = cv2.bitwise_and(person, poly([[1640, 330], [1900, 330], [1900, 470], [1640, 470]]))
-        head = [[195, 10], [330, 5], [465, 50], [462, 180], [420, 275], [360, 300], [290, 290], [215, 250], [195, 150]]
-        neck = [int(290 * k + x), int(285 * k + y)]
-        eyes = ()  # no blink behind his glasses
-    whole = over(over(empty, img, soft(body, 0.8)), layer, soft(alpha, 0.7))
-    return whole, np.maximum(body, alpha), {"head": [[int(a * k + x), int(b * k + y)] for a, b in head], "neck": neck, "seat": seat, "eyes": [[a * k + x, b * k + y] for a, b in eyes]}
 
 
 def save(rgb: np.ndarray, alpha: np.ndarray, path: Path) -> list[int]:
@@ -197,7 +116,7 @@ def build(system: str, people: dict[str, dict]) -> dict[str, dict]:
     empty = over(img, cv2.resize(small, (W, H), interpolation=cv2.INTER_CUBIC), soft(holes, 1.5))
     figures, seen = {}, empty.copy()
     for key, spec in people.items():
-        rgb, whole, turn = (img, masks[key], spec) if "head" in spec else seated(system, key, img, empty, masks[key])
+        rgb, whole, turn = img, masks[key], spec
         whole = soft(whole, 0.8)
         nx, ny = turn["neck"]
         reach = max(10, round((ny - min(p[1] for p in turn["head"])) * 0.16))
@@ -233,9 +152,22 @@ def mark(system: str, box: tuple[int, int, int, int]) -> None:
     Image.fromarray(rgba, "RGBA").save(folder / f"naxova-{system}.webp", quality=95, method=6)
 
 
+def portraits() -> None:
+    """The three sizes the other pages show, from the member's cabin in the Mac design."""
+    img = Image.open(HERE / "art/office-mac-design.webp").convert("RGB")
+    for key, x in (("engineer", 1270), ("growth", 1780)):
+        for kind, box, size in (
+            ("team", (x - 180, 166, x + 180, 433), (630, 468)),
+            ("meet", (x - 95, 172, x + 95, 384), (312, 348)),
+            ("office", (x - 80, 176, x + 80, 336), (320, 320)),
+        ):
+            img.resize(size, Image.Resampling.LANCZOS, box=box).save(PORTRAITS / f"{kind}-{key}.webp", quality=90, method=6)
+
+
 def main() -> None:
     mark("windows", (582, 210, 668, 306))
     mark("mac", (396, 146, 494, 258))
+    portraits()
     people = json.loads((HERE / "office_people.json").read_text(encoding="utf-8"))
     figures = {system: build(system, spec) for system, spec in people.items()}
     (ROOT / "src/pages/office/seats.json").write_text(json.dumps(figures) + "\n", encoding="utf-8")

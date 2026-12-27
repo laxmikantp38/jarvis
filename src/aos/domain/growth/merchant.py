@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 DESTINATIONS = (("SHOPPING_ADS", "Shopping ads"), ("FREE_LISTINGS", "Free listings"))
-"""The two places Kabir reports on; Merchant also has video and demand-gen surfaces."""
+"""The two places Zara reports on; Merchant also has video and demand-gen surfaces."""
 DISAPPROVED = "DISAPPROVED"
 DEMOTED = "DEMOTED"
 MISMATCH_CODES = ("availability_updated", "price_updated")

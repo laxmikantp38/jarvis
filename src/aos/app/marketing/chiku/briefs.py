@@ -1,11 +1,11 @@
-"""The brief desk: briefs Kabir writes for Chiku, the outbox Chiku pulls them from, the review.
+"""The brief desk: briefs Zara writes for Chiku, the outbox Chiku pulls them from, the review.
 
 This service cannot reach Chiku, so a brief is a file: `outbox/<job_id>/brief.json`. The bridge kit
 serves it (`GET /briefs?status=open`, `GET /briefs/<id>`, `POST /briefs/<id>/ack`) and Chiku
 returns the reel through the normal job route with `job_id` = the brief's `job_id`.
 
 States: open -> acked -> returned -> accepted | revised | final, or expired (no reel in 6 hours).
-A reel that has arrived is HELD (the inbox does not import it) until Kabir reviews it. Kabir may
+A reel that has arrived is HELD (the inbox does not import it) until Zara reviews it. Zara may
 ask for at most two revisions; the third reel is released to the normal approval card as it is.
 Nothing here spends, publishes or reaches a network.
 """
@@ -39,7 +39,7 @@ SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{2,80}$")
 Probe = Callable[[Path], float | None]
 """A reel's length in seconds, or None when it cannot be read."""
 Tell = Callable[[str, str], None]
-"""(title, text) -> a short job for Kabir, so he is told."""
+"""(title, text) -> a short job for Zara, so she is told."""
 
 
 class DeskRefused(ValueError):
@@ -141,7 +141,7 @@ class BriefDesk:
         }
 
     def hold(self, job_id: str) -> bool:
-        """True while the reel of a briefed job waits for Kabir: the inbox must not import it."""
+        """True while the reel of a briefed job waits for Zara: the inbox must not import it."""
         r = self.get(job_id)
         return r is not None and r.get("status") in HELD
 
@@ -157,7 +157,7 @@ class BriefDesk:
     # --- the sweep: reels that arrived, briefs that expired ---------------------------------
 
     def sweep(self) -> list[str]:
-        """From the inbox tick: note arrived reels (and ask Kabir to review), expire the late."""
+        """From the inbox tick: note arrived reels (and ask Zara to review), expire the late."""
         touched: list[str] = []
         with self.lock:
             for r in self._all():
@@ -233,10 +233,10 @@ class BriefDesk:
             self._update(r, status=ACKED, acked_at=self.now().isoformat())
             return True
 
-    # --- Kabir's review ----------------------------------------------------------------------
+    # --- Zara's review ----------------------------------------------------------------------
 
     def look(self, job_id: str) -> dict[str, Any]:
-        """What Kabir sees before deciding: the brief's state, the reel's checks, the rules."""
+        """What Zara sees before deciding: the brief's state, the reel's checks, the rules."""
         r = self._returned(job_id)
         return {
             "brief": self.info(job_id),
@@ -350,7 +350,7 @@ class BriefDesk:
             {
                 "status": "changes_requested",
                 "job_id": job_id,
-                "error": f"Kabir asked for a revision: {feedback}",
+                "error": f"Zara asked for a revision: {feedback}",
             },
             self.now(),
         )

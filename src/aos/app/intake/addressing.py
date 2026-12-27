@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
+from aos.domain.team.formerly import FORMERLY
 from aos.domain.team.members import Member
 
 _GREETING = re.compile(r"(?:hey|hi|hello|ok|okay)\b[\s,]*", re.IGNORECASE)
@@ -34,6 +35,10 @@ def _names(members: Sequence[Member], *, by_key: bool) -> dict[str, str]:
         if full:
             found.setdefault(full, m.key)
             found.setdefault(full.split()[0], m.key)
+    here = {m.key for m in members}
+    for old, key in FORMERLY.items():
+        if key in here:
+            found.setdefault(old, key)
     return found
 
 
@@ -91,8 +96,8 @@ _SUFFIXES = (" needs your ok", " needs your approval", " finished", " could not 
 def replied_to(quoted: str, members: Sequence[Member]) -> str:
     """The key of the member whose message the owner is answering, or empty.
 
-    What a member sends on Telegram starts with their name ("Kabir: ...", "GHUMR: Kabir: ...",
-    "Kabir needs your OK: ...", a reminder "Kabir needs your approval: ..."); the quoted text of a reply shows who it was. The chief's
+    What a member sends on Telegram starts with their name ("Zara: ...", "GHUMR: Zara: ...",
+    "Zara needs your OK: ...", a reminder "Zara needs your approval: ..."); the quoted text of a reply shows who it was. The chief's
     messages carry no name, so a reply to one means the chief, as before.
     """
     lines = quoted.strip().splitlines()

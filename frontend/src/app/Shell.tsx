@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { CommandBar } from "../components/CommandBar";
 import { OwnerMenu } from "../components/OwnerMenu";
 import { ScreenGlow } from "../components/ScreenGlow";
@@ -13,6 +13,7 @@ import { ALL, useLive } from "../lib/live";
 import { MachineMeter } from "../components/MachineMeter";
 import { useBellCount } from "../lib/unread";
 import { colourOf, selectorOptions } from "../lib/workspaces";
+import { AppHeader } from "./AppHeader";
 import { ChromeContext } from "./chrome";
 import { MODULE_NAV, SECTIONS, WORKSPACE_OVERVIEW, sectionFor, subtitleFor } from "./sections";
 import type { Section } from "./sections";
@@ -178,17 +179,6 @@ function Menu({
   );
 }
 
-function Bell({ badge }: { badge: number }) {
-  return (
-    <Link to="/approvals" title="Waiting on you" aria-label={`${badge} waiting on you`} className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink hover:text-cyan">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M6 17V11a6 6 0 1112 0v6l2 2H4zM10 21h4" />
-      </svg>
-      {badge > 0 && <span className="absolute -right-1 -top-1"><CountBadge n={badge} /></span>}
-    </Link>
-  );
-}
-
 function greetingWord(hour: number): string {
   if (hour < 12) return "Good Morning";
   if (hour < 17) return "Good Afternoon";
@@ -214,19 +204,8 @@ function DateTimeCard() {
   );
 }
 
-function TopBar({
-  home: onHome,
-  onMenu,
-  menuOpen,
-  menuRef,
-  badge,
-}: {
-  home: boolean;
-  badge: number;
-  onMenu: () => void;
-  menuOpen: boolean;
-  menuRef: React.RefObject<HTMLButtonElement>;
-}) {
+/** Under the header: where he is, which workspace is shown, and the computer's state. */
+function PageBar({ home: onHome }: { home: boolean }) {
   const { overview, workspaces, project, setProject } = useLive();
   const options = selectorOptions(workspaces, overview?.projects);
   const { pathname } = useLocation();
@@ -238,22 +217,10 @@ function TopBar({
   const owner = overview?.owner ?? "Owner";
   const hour = overview ? Number.parseInt(new Date(overview.now).toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: overview.zone }), 10) || 0 : 12;
   return (
-    <header data-testid="topbar" className={`sticky top-0 z-20 flex h-[80px] items-center gap-2 px-3 2xl:gap-3 2xl:px-6 ${onHome ? "" : "border-b border-cyan/20 bg-[#071321]/85 backdrop-blur"}`}>
-      <button
-        ref={menuRef}
-        className="flex h-[46px] shrink-0 items-center gap-2 rounded-xl border border-cyan/40 bg-[#0b1a2e]/80 pl-1.5 pr-3 shadow-[0_0_14px_rgba(0,191,255,0.18)] hover:bg-cyan/15"
-        onClick={onMenu}
-        aria-label="Open menu"
-        title="All pages"
-        aria-expanded={menuOpen}
-        aria-controls="sections"
-      >
-        <Mark size={34} />
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-      </button>
+    <div data-testid="pagebar" className={`relative z-10 flex h-[66px] items-center gap-2 px-3 2xl:gap-3 2xl:px-6 ${onHome ? "" : "border-b border-cyan/20"}`}>
       {home ? (
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-display text-[19px] font-bold leading-tight 2xl:text-[24px]">{greetingWord(hour)}, {owner} <span aria-hidden>👋</span></h1>
+          <h2 className="truncate font-display text-[19px] font-bold leading-tight 2xl:text-[24px]">{greetingWord(hour)}, {owner} <span aria-hidden>👋</span></h2>
           <p className="hidden truncate text-[14px] text-ink/85 min-[1800px]:block">Here&apos;s your complete business &amp; creator overview</p>
         </div>
       ) : (
@@ -261,7 +228,7 @@ function TopBar({
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {section && section.icon && <span className="hidden shrink-0 text-cyan 2xl:block"><Icon d={section.icon} /></span>}
             <div className="min-w-0">
-              <h1 className="truncate font-display text-[17px] font-bold leading-tight 2xl:text-[23px]">{title ?? "Not found"}</h1>
+              <h2 className="truncate font-display text-[17px] font-bold leading-tight 2xl:text-[23px]">{title ?? "Not found"}</h2>
               {subtitle && <p className="hidden truncate text-[13px] text-ink-dim min-[1800px]:block">{subtitle}</p>}
             </div>
           </div>
@@ -282,9 +249,8 @@ function TopBar({
       {home && <DateTimeCard />}
       <StatusGroup />
       <MachineMeter />
-      <Bell badge={badge} />
       <OwnerMenu />
-    </header>
+    </div>
   );
 }
 
@@ -313,7 +279,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const { overview } = useLive();
   const bell = useBellCount();
-  const menuRef = useRef<HTMLButtonElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
 
   // The drawer: Escape closes it, focus moves into it on open and back to the button on close.
@@ -323,7 +289,7 @@ export function Shell({ children }: { children: ReactNode }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setOpen(false);
-        menuRef.current?.focus();
+        document.querySelector<HTMLElement>("[aria-controls='sections']")?.focus();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -345,13 +311,14 @@ export function Shell({ children }: { children: ReactNode }) {
   const chrome = useMemo(() => ({ openMenu: () => setOpen(true), menuOpen: open, chat, setChat, waiting: bell.total }), [open, chat, bell.total]);
   return (
     <ChromeContext.Provider value={chrome}>
+      {!office && <AppHeader page={sectionFor(pathname)?.label ?? "Not found"} onChat={() => barRef.current?.querySelector<HTMLElement>("textarea, input")?.focus()} />}
       <div style={{ "--zoom": zoom, zoom: zoom === 1 ? undefined : zoom } as React.CSSProperties}>
         <Menu badge={bell.total} open={open} close={() => setOpen(false)} navRef={navRef} />
         <div className="min-h-screen">
-          {!office && <TopBar home={home} badge={bell.total} onMenu={() => setOpen(true)} menuOpen={open} menuRef={menuRef} />}
+          {!office && <PageBar home={home} />}
           <main className={home ? "w-full pb-36 pl-[30px] pr-[22px] pt-[15px]" : office ? "w-full" : "w-full px-[clamp(16px,1.5vw,40px)] pb-36 pt-5"}>{children}</main>
         </div>
-        <div hidden={office && !chat}><CommandBar /></div>
+        <div ref={barRef} hidden={office && !chat}><CommandBar /></div>
         {!office && <ScreenGlow />}
         <RestKeeper />
       </div>

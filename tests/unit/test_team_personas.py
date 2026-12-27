@@ -127,13 +127,13 @@ WORK["growth"] = (
     "never change the shop, refund, or message a customer."
 )
 
-FIRST_NAMES = {"Dev", "Ananya", "Meera", "Zoya"}
+FIRST_NAMES = {"Kiara", "Ananya", "Meera", "Zoya"}
 COLLEAGUES = {
     "chief": FIRST_NAMES,
     "assistant": {"Chief of Staff", *FIRST_NAMES},
     "engineer": {"Ananya", "Meera", "Zoya"},
-    "qa": {"Dev", "Meera"},
-    "manager": {"Zoya", "Dev"},
+    "qa": {"Kiara", "Meera"},
+    "manager": {"Zoya", "Kiara"},
     "producer": {"Meera", "Ananya"},
     "growth": {"Meera"},
 }

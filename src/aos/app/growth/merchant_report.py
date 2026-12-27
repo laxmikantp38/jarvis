@@ -1,4 +1,4 @@
-"""The Google Shopping part of Kabir's report, as a block and as text.
+"""The Google Shopping part of Zara's report, as a block and as text.
 
 Every figure is from the `Merchant` read; unknown reads "not available". The counts are for the
 product feed sent to Google, not for the shop, and Merchant data lags: the caution lines say so.

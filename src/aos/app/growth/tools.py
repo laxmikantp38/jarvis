@@ -1,7 +1,7 @@
-"""Kabir's tools: read the growth report, keep recommendations, ask to spend.
+"""Zara's tools: read the growth report, keep recommendations, ask to spend.
 
 None of them can touch GHUMR: they read the stored reports (or ask the service to read the
-read-only Business API), write Kabir's own records, and put a spend to the owner as an approval
+read-only Business API), write Zara's own records, and put a spend to the owner as an approval
 card (`growth.spend`, Level 2). Paid advertising is refused before the card and again after it.
 """
 

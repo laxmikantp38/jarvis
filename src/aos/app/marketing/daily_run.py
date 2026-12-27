@@ -1,6 +1,6 @@
 """The lead's day: the brief he works from, the count of today's reels, and the catch-up check.
 
-Kabir leads the daily marketing run (`[marketing] lead`). He reads yesterday's results, talks the
+Zara leads the daily marketing run (`[marketing] lead`). He reads yesterday's results, talks the
 day through with Meera and Zoya, puts ONE plan to the owner and, only once it is approved, has the
 reels made and sends each through `marketing.publish` for its own approval. One job cannot always
 carry all of that (a restart, a step budget, a crash), so a cheap check on the existing tick looks at
@@ -205,7 +205,7 @@ def lead_brief(  # noqa: PLR0913 - the day's facts
     plan_max: int = 4,
     plan_gap: int = 20,
 ) -> str:
-    """The morning brief for the lead (Kabir): discuss, plan, get the plan approved, then produce."""
+    """The morning brief for the lead (Zara): discuss, plan, get the plan approved, then produce."""
     times = slots(day, zone, reels, now)
     head = (
         f"Daily marketing run for {day:%A %d %B %Y}, brand: {brand}. You lead it, and you start "

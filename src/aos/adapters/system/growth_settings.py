@@ -14,7 +14,7 @@ class GrowthSettings(BaseModel):
     There is deliberately no setting for paid advertising: it is a constant in the budget code.
     """
 
-    name: str = "Kabir"
+    name: str = "Zara"
     enabled: bool = True
     daily_at: str = "08:30"
     weekly_day: str = "mon"
@@ -40,9 +40,9 @@ class GrowthSettings(BaseModel):
     idea_memory_days: int = Field(default=30, ge=1, le=365)
     """A refused idea is not suggested again within this many days."""
     message_max_chars: int = Field(default=500, ge=120, le=1500)
-    """The longest message or approval card Kabir sends to Telegram; longer is cut cleanly."""
+    """The longest message or approval card Zara sends to Telegram; longer is cut cleanly."""
     max_messages_per_day: int = Field(default=5, ge=1, le=20)
-    """The most messages Kabir starts to the owner in one day (the run's summary included)."""
+    """The most messages Zara starts to the owner in one day (the run's summary included)."""
 
     @property
     def daily_time(self) -> time:

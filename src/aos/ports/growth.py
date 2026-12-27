@@ -1,4 +1,4 @@
-"""Where Kabir keeps his reports, recommendations and budget ledger."""
+"""Where Zara keeps her reports, recommendations and budget ledger."""
 
 from __future__ import annotations
 

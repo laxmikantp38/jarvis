@@ -66,7 +66,7 @@ def test_short_orders_are_read(said: str, tool: str, inputs: dict[str, str]) -> 
         "next",
         "pause 1a2b3c4d",
         "play it safe",
-        "open a new task for Dev",
+        "open a new task for Kiara",
         "Meera, open the marketing plan",
         "what is playing",
         "",

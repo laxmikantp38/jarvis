@@ -1,6 +1,6 @@
 """The composition root decides what a run can reach.
 
-Dev safety is a property of the wiring, not a flag someone has to remember.
+Kiara safety is a property of the wiring, not a flag someone has to remember.
 """
 
 from __future__ import annotations

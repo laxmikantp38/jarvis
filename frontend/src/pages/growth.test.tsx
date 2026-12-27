@@ -79,14 +79,14 @@ it("shows traffic and search as estimated and thin, and says plainly when Google
   expect(await screen.findByText(/Traffic and search are not connected/)).toBeTruthy();
 });
 
-it("shows Kabir's portrait and title at the top of the Growth tab", async () => {
+it("shows Zara's portrait and title at the top of the Growth tab", async () => {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => ({
     ok: true, status: 200,
-    json: async () => url === "/api/growth" ? current : url === "/api/team" ? { members: [{ key: "growth", name: "Kabir", title: "Chief Growth Officer", initials: "K", colour: "#35d0c0", photo: "" }] } : {},
+    json: async () => url === "/api/growth" ? current : url === "/api/team" ? { members: [{ key: "growth", name: "Zara", title: "Chief Growth Officer", initials: "K", colour: "#35d0c0", photo: "" }] } : {},
   })));
   render(<Growth />);
   const head = await screen.findByTestId("growth-owner");
-  expect(head.textContent).toContain("Kabir");
+  expect(head.textContent).toContain("Zara");
   expect(head.textContent).toContain("Chief Growth Officer");
   expect(head.querySelector("img")?.getAttribute("src")).toContain("growth.webp");
 });

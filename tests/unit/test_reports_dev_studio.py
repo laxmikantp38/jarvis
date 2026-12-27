@@ -110,7 +110,7 @@ class Jobs:
 
 MEMBERS = [
     SimpleNamespace(key="chief", name="Chief", initials="CH", colour="#7cc4ff"),
-    SimpleNamespace(key="engineer", name="Dev", initials="DE", colour="#7cc4ff"),
+    SimpleNamespace(key="engineer", name="Kiara", initials="DE", colour="#7cc4ff"),
     SimpleNamespace(key="qa", name="Quinn", initials="QU", colour="#5af0aa"),
     SimpleNamespace(key="manager", name="Meera", initials="ME", colour="#ffb86b"),
 ]

@@ -1,4 +1,4 @@
-"""`growth-report`: run Kabir's report once from the command line, without the service.
+"""`growth-report`: run Zara's report once from the command line, without the service.
 
 With --fixtures it reads saved Business API replies from a folder (no network, no key) and keeps
 its files in a scratch folder, so a dry run never touches the real growth records. Without it, it

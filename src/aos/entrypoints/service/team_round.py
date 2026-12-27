@@ -58,6 +58,6 @@ def _pieces(
     if automations is not None:  # holds its own fires while switched off
         pieces.append(("automations", lambda: automations.tick(now)))
     growth = getattr(runtime, "growth", None)
-    if growth is not None:  # Kabir's morning and Monday reports; a cheap check
+    if growth is not None:  # Zara's morning and Monday reports; a cheap check
         pieces.append(("growth reports", lambda: growth.run_if_due(now)))
     return pieces

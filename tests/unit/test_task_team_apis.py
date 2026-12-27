@@ -160,7 +160,7 @@ def test_the_board_lists_open_and_finished_jobs_with_their_card_fields(world) ->
     one = cards["a1"]
     assert one["status"] == "assigned"
     assert one["overdue"] is True
-    assert one["member_name"] == "Dev Malhotra"
+    assert one["member_name"] == "Kiara Malhotra"
     assert one["project_name"] == "GHUMR"
     assert [m["key"] for m in body["members"]][:2] == ["chief", "assistant"]
     assert body["projects"][0]["key"] == "ghumr"
@@ -347,7 +347,7 @@ def test_an_employee_page_has_history_log_tools_and_models(world) -> None:  # ty
     rt.bus.events.append(LogEvent(1, utc_now(), "task.completed", "engineer", "h1", "ghumr", {}))
     rt.bus.events.append(LogEvent(2, utc_now(), "task.completed", "qa", "x", "ghumr", {}))
     body = web.get("/api/team/engineer").json()
-    assert body["name"] == "Dev Malhotra"
+    assert body["name"] == "Kiara Malhotra"
     assert [h["id"] for h in body["history"]] == ["h1"]
     assert [e["id"] for e in body["log"]] == [1]
     assert "repo." in body["tools"]

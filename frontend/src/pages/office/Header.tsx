@@ -20,6 +20,12 @@ export interface HeaderProps {
   onMeeting: () => void;
   onLounge: () => void;
   onRestart: () => void;
+  /** The page's name beside the assistant's, as the design's "TEAM SCREEN". */
+  page?: string;
+  /** Only in the office are its views (Mac) switched here; elsewhere they lead to it. */
+  inOffice?: boolean;
+  /** Where the message bar is always there, the button goes to it. */
+  onChat?: () => void;
 }
 
 const ICON = "grid h-[46px] w-[46px] shrink-0 place-items-center rounded-xl text-white/85 hover:bg-white/10 hover:text-white";
@@ -61,6 +67,7 @@ function Clock({ data }: { data: Overview }) {
 
 export function Header(p: HeaderProps) {
   const { chat, setChat, waiting } = useChrome();
+  const { page = "Team Screen", inOffice = true } = p;
   const name = p.data.name.toUpperCase();
   const members = <>{p.online} {p.system === "mac" ? "Online" : "Members Online"}</>;
   const tools = (
@@ -69,7 +76,7 @@ export function Header(p: HeaderProps) {
       <Act name={p.micOff ? "micOff" : "mic"} label={p.micOff ? "Unmute the voice" : "Mute the voice"} onClick={p.onMic} />
     </>
   );
-  const chatButton = <Act name="chat" label="Message the team" on={chat} onClick={() => setChat(!chat)} />;
+  const chatButton = <Act name="chat" label="Message the team" on={inOffice && chat} onClick={p.onChat ?? (() => setChat(!chat))} />;
   const again = <Act name="restart" label={`Restart ${p.data.name}`} onClick={p.onRestart} />;
   if (p.system === "windows") {
     return (
@@ -78,7 +85,7 @@ export function Header(p: HeaderProps) {
         <span className="ml-[26px] h-[50px] w-px bg-white/25" />
         <div className="ml-[28px]">
           <p className="text-[19px] leading-none text-[#c9d6e4]">Windows Version</p>
-          <h1 className="mt-[7px] flex items-center gap-4 font-display text-[26px] font-bold leading-none" style={{ color: p.office.accent }}>{name}<span className="rounded-lg border px-2 py-[3px] text-[15px] font-semibold" style={{ borderColor: p.office.accent }}>TEAM SCREEN</span></h1>
+          <h1 className="mt-[7px] flex items-center gap-4 font-display text-[26px] font-bold leading-none" style={{ color: p.office.accent }}>{name}<span className="max-w-[330px] truncate rounded-lg border px-2 py-[3px] text-[15px] font-semibold uppercase" style={{ borderColor: p.office.accent }}>{page}</span></h1>
         </div>
         <p className="absolute left-1/2 flex -translate-x-1/2 items-center gap-[12px] text-[20px]"><i className="h-[12px] w-[12px] rounded-full" style={{ background: p.data.online ? p.office.accent : "#ff5a3c", boxShadow: `0 0 10px ${p.office.accent}` }} />Team <span style={{ color: p.office.accent }}>•&nbsp; {members}</span></p>
         <div className="ml-auto flex items-center gap-[13px]">{tools}{chatButton}<Go to="/notifications" name="bell" label="Notifications" dot={waiting > 0} /><Go to="/settings" name="gear" label="Settings" />{again}</div>
@@ -95,6 +102,7 @@ export function Header(p: HeaderProps) {
       <div className="flex h-[56px] items-center pl-[24px] pr-[20px]">
         <p className="whitespace-nowrap text-[18px]">{[p.data.company?.name.toUpperCase(), p.data.company?.tagline].filter(Boolean).join(" ")} — Mac version</p>
         <h1 className="ml-[20px] rounded-[14px] border px-[12px] py-[5px] font-display text-[19px] font-medium leading-none tracking-[0.05em]" style={{ borderColor: p.office.accent, color: p.office.accent }}>{name} ⚡</h1>
+        {!inOffice && <p className="ml-[14px] max-w-[330px] truncate text-[18px] font-semibold">{page}</p>}
         <div className="ml-auto flex items-center gap-[6px]">
           <p className="mr-3 flex items-center gap-[10px] text-[18px]"><i className="h-[12px] w-[12px] rounded-full bg-[#2ee56b]" />{members}</p>
           <Go to="/notifications" name="bell" label="Notifications" dot={p.data.kpis.approvals > 0 || waiting > 0} />
@@ -105,10 +113,10 @@ export function Header(p: HeaderProps) {
       <div className="relative flex h-[72px] items-center justify-center gap-[26px] pb-2">
         <Brand data={p.data} system={p.system} office={p.office} size={33} />
         <nav aria-label="Office views" className="flex items-center gap-1 rounded-full border border-white/15 bg-[#070d1a] p-px">
-          {tab("Team", <Glyph name="person" size={25} />, !p.meeting)}
+          {tab("Team", <Glyph name="person" size={25} />, inOffice && !p.meeting, undefined, inOffice ? undefined : "/office")}
           {tab("Glass Cabins", null, false, undefined, "/team")}
-          {tab(p.meeting ? "End meeting" : "Meeting Room", null, p.meeting, p.onMeeting)}
-          {tab("Common Lounge", null, false, p.onLounge)}
+          {tab(p.meeting ? "End meeting" : "Meeting Room", null, p.meeting, p.onMeeting, inOffice ? undefined : "/office?open=meeting")}
+          {tab("Common Lounge", null, false, p.onLounge, inOffice ? undefined : "/office?open=live")}
         </nav>
         <Link to="/" className="absolute right-[28px] flex h-[45px] items-center gap-3 rounded-full px-[20px] text-[19px] font-medium" style={{ background: p.office.accent }}><Glyph name="exit" size={24} />Leave</Link>
       </div>

@@ -44,7 +44,7 @@ def _name_of(runtime: Runtime, key: str) -> str:
 
 
 def _requester(team: Any, job: Job) -> Any:
-    """The member who handed this job over (the job it hangs under), or Kabir for the work he
+    """The member who handed this job over (the job it hangs under), or Zara for the work he
     proposed and the owner approved; None when the owner asked himself."""
     if team is None:
         return None

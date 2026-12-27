@@ -415,7 +415,7 @@ def _seo(s: Snapshot, ev: Ev, pack: Pack, now: datetime, cautions: list[str]) ->
 def _merchant(
     s: Snapshot, ev: Ev, pack: Pack, now: datetime, cautions: list[str]
 ) -> list[Recommendation]:
-    """Google Shopping feed findings. Kabir only reads: fixing the feed or the shop is not his job."""
+    """Google Shopping feed findings. Zara only reads: fixing the feed or the shop is not her job."""
     m = s.merchant
     if m is None:
         return []
@@ -441,7 +441,7 @@ def _merchant(
                     "Open Merchant Center > Products > Needs attention, look at the example "
                     "offer ids in the report, and fix what Google names"
                     + (f" (the main ones: {worst})" if worst else "")
-                    + ". The feed and the product data are the shop's to change; Kabir only reads them."
+                    + ". The feed and the product data are the shop's to change; Zara only reads them."
                 ),
                 evidence=pack(
                     ev("merchant.shopping_ads.disapproved", "Disapproved for Shopping ads"),
@@ -471,7 +471,7 @@ def _mismatch(ev: Ev, pack: Pack, now: datetime) -> Recommendation:
             "Compare the products Google flags for a mismatched availability or price with the "
             "products the shop cannot sell because their supplier data is stale. If they are the "
             "same products, the shop should stop listing them (hide or unpublish) so the feed "
-            "stops carrying them; that is a shop change for the owner or engineering, not for Kabir."
+            "stops carrying them; that is a shop change for the owner or engineering, not for Zara."
         ),
         evidence=pack(
             ev("merchant.mismatch_products", "Products Google corrected for availability or price"),

@@ -28,7 +28,7 @@ export interface ChikuJob {
   brief: ChikuBrief | null;
 }
 
-/** Kabir's brief for a reel: which brief, which revision, where it stands, what he asked to change. */
+/** Zara's brief for a reel: which brief, which revision, where it stands, what he asked to change. */
 export interface ChikuBrief { briefId: string; jobId: string; revision: number; status: string; feedback: string; product: string }
 
 export interface ChikuComment { platform: string; id: string; text: string; status: string; pin: string }

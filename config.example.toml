@@ -105,7 +105,7 @@ max_per_hour = 6
 max_per_day = 30
 ring_seconds = 30       # unanswered after this: a voice note, and one more try later
 retry_after_min = 5
-member_calls = true     # an unanswered plan or idea approval of Kabir's is rung as Kabir, live
+member_calls = true     # an unanswered plan or idea approval of Zara's is rung as Zara, live
 member_call_seconds = 180   # the longest such call
 
 [escalation]
@@ -210,7 +210,7 @@ quick_steps = 4
 # for a read-only QA check before it is reported: a pass marks it verified, a fail reports
 # "QA failed: ..." and marks it failed QA.
 enforce_qa_for_code = true
-# Members can hand work to each other (Kabir to Meera, the CTO to QA, ...). So two of them cannot
+# Members can hand work to each other (Zara to Meera, the CTO to QA, ...). So two of them cannot
 # send each other jobs endlessly: a chain of hand-offs stops at this many jobs deep, and one member
 # may hand over at most this many jobs in an hour. Each hand-off shows in the activity log.
 max_handoff_depth = 4
@@ -226,7 +226,7 @@ context_tokens = 6000
 # Every morning the lead plans the day with the team and the team makes the posts.
 autopilot = true
 autopilot_at = "09:30"
-lead = "growth"              # growth: Kabir leads (plan -> your approval -> reels); manager: Meera, one image post
+lead = "growth"              # growth: Zara leads (plan -> your approval -> reels); manager: Meera, one image post
 reels_per_day = 4            # kept between 3 and 5
 lead_steps = 120             # step budget of the lead's daily and catch-up jobs (an ordinary job: model.max_steps)
 plan_approval = true         # false: no plan approval, straight to production (each post still needs approval)
@@ -302,11 +302,11 @@ elevenlabs_hindi = "EXAVITQu4vr4xnSDxMaL"     # the multilingual model speaks Hi
 # Each team member's own ElevenLabs voice (by member key); the Chief of Staff uses the voice above.
 [voice.members]
 assistant = "EXAVITQu4vr4xnSDxMaL"  # Sarah
-engineer = "nPczCjzI2devNBz1zQrb"   # Brian
+engineer = "XrExE9yKIg1WjnnlVkGX"   # Matilda
 qa = "Xb7hH8MSUJpSbSDYk0k2"         # Alice
 manager = "FGY2WhTYpPnrIDTdsKH5"    # Laura
 producer = "cgSgspJ2msm6clMCkdW9"   # Jessica
-growth = "pNInz6obpgDQGcFmaJgB"     # Adam: Kabir's voice on notes and calls (same engine as the assistant)
+growth = "pFZP5JQG7iQjIQuC4Bku"     # Lily: Zara's voice on notes and calls (same engine as the assistant)
 
 # How names are said, applied before any engine. en = English sentences, hi = Hindi sentences.
 [voice.pronounce]
@@ -369,7 +369,7 @@ debug_audio = false        # never writes audio; true only logs what the wake ch
 [voice_app.voices]
 chief = "Charon"
 assistant = "Despina"
-engineer = "Puck"
+engineer = "Zephyr"
 qa = "Kore"
 manager = "Aoede"
 producer = "Leda"
@@ -389,14 +389,14 @@ voice_margin = 0.10        # how far behind the next person must be
 window_width = 1600
 window_height = 960
 
-# Kabir (growth) reads GA4, Search Console and Google Merchant Center, read-only. Leave empty until the access is set up;
+# Zara (growth) reads GA4, Search Console and Google Merchant Center, read-only. Leave empty until the access is set up;
 # see _bmad-output/implementation-artifacts/runbook-google-reporting-access.md. The key itself is
 # never written here: python run.py --set-secret google_reporting_sa
 # [growth]
 # ideas_per_day = 3              # growth ideas (sales and audience) put to you daily, never a refused one again within idea_memory_days
 # idea_memory_days = 30
-# message_max_chars = 500        # the longest message or card Kabir sends to Telegram; longer is cut cleanly
-# max_messages_per_day = 5       # messages Kabir starts to you in a day
+# message_max_chars = 500        # the longest message or card Zara sends to Telegram; longer is cut cleanly
+# max_messages_per_day = 5       # messages Zara starts to you in a day
 # ga4_property_id = ""           # numeric, e.g. "123456789"
 # search_console_site = ""       # "sc-domain:ghumr.in" or "https://ghumr.in/"
 # merchant_account_id = ""       # numeric Merchant Center account id; empty = not connected

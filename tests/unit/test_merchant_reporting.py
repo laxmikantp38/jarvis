@@ -1,4 +1,4 @@
-"""Google Merchant Center as a read-only source for Kabir: client, feed summary, report, rules."""
+"""Google Merchant Center as a read-only source for Zara: client, feed summary, report, rules."""
 
 from __future__ import annotations
 
@@ -287,7 +287,7 @@ def test_shopping_recommendations_are_evidenced_free_and_link_the_stale_supplier
     stale = next(r for r in recs.values() if "availability" in r["title"])
     assert any(e["metric"] == "products.unbuyable_range" for e in stale["evidence"])
     assert "not a proven one" in " ".join(stale["data_gaps"])
-    assert "not for Kabir" in stale["action"]
+    assert "not for Zara" in stale["action"]
     assert budget.PAID_ADVERTISING_ENABLED is False
 
 

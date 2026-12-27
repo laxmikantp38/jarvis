@@ -75,7 +75,7 @@ def says_as_kabir(settings: Settings, text: str) -> str:
 
 
 def message_owner(settings: Settings, notifier: Notifier) -> Callable[[str, bool], None]:
-    """Kabir starting a message: through the notifier, so quiet hours, modes and the daily
+    """Zara starting a message: through the notifier, so quiet hours, modes and the daily
     budget apply. Important only changes its class; the reminders and calls come from
     `team.important` on his job, as for every member."""
 

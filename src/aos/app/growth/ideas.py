@@ -1,8 +1,8 @@
 """Growth ideas: how to grow sales and audience, each put to the owner before anything happens.
 
-Kabir studies his data and brings a short list of concrete ideas. Each goes to the owner as an
+Zara studies her data and brings a short list of concrete ideas. Each goes to the owner as an
 approval (`growth.suggest_idea`, Level 2) whose card shows the idea, its reason, effect, effort and
-cost. Approved: Kabir hands it to the team as a job (anything that goes out still needs its own
+cost. Approved: Zara hands it to the team as a job (anything that goes out still needs its own
 approval at that moment). Refused: remembered, and the same idea is not suggested again for 30
 days. At most a few a day. Everything is read back from the approvals, so a restart loses nothing.
 """

@@ -88,7 +88,7 @@ def runtime(
     triggers: list[Trigger] | None = None,
     approvals: list[Any] | None = None,
 ) -> Any:
-    members = [member("chief", "Chief"), member("dev", "Dev")]
+    members = [member("chief", "Chief"), member("dev", "Kiara")]
     states = {
         "chief": Presence("chief", State.WORKING, "writing", "g1", utc_now()),
         "dev": Presence("dev", State.IDLE),
@@ -164,7 +164,7 @@ def test_the_shape_and_counts() -> None:
     assert body["kpis"]["employees_working"] == 1
     assert body["last_event_id"] == 2
     assert body["completed"][0]["title"] == "job c"
-    assert body["completed"][0]["member_name"] == "Dev"
+    assert body["completed"][0]["member_name"] == "Kiara"
     assert body["usage"] == {"calls": 3, "tokens": 900, "cost_usd": 0.5}
     assert body["triggers"][0]["title"] == "Morning"
     chief = next(m for m in body["team"] if m["key"] == "chief")

@@ -157,6 +157,6 @@ it("shows the brief on a job row and the briefs still waiting for Chiku", async 
   show();
   const line = await screen.findByTestId("brief-line");
   expect(line.textContent).toContain("revision 2");
-  expect(line.textContent).toContain("Kabir: brighter first frame");
+  expect(line.textContent).toContain("Zara: brighter first frame");
   expect(screen.getByTestId("waiting-briefs").textContent).toContain("waiting for Chiku");
 });

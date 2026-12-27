@@ -62,11 +62,11 @@ const MAC: OfficeSpec = {
   buttons: { mic: 770, camera: 851, screen: 932, hand: 1014, more: 1097 },
   stop: [1151, 957, 153, 57],
   plate: {
-    owner: [28, 458, 271, 64], growth: [536, 458, 280, 64], assistant: [1038, 458, 254, 64], engineer: [1542, 458, 266, 64],
+    owner: [28, 458, 271, 64], assistant: [536, 458, 280, 64], engineer: [1038, 458, 254, 64], growth: [1542, 458, 266, 64],
     manager: [271, 862, 275, 64], qa: [787, 862, 254, 64], producer: [1292, 862, 304, 64],
   },
   cabin: {
-    owner: [19, 141, 495, 389], growth: [527, 141, 491, 389], assistant: [1030, 141, 492, 389], engineer: [1535, 141, 494, 389],
+    owner: [19, 141, 495, 389], assistant: [527, 141, 491, 389], engineer: [1030, 141, 492, 389], growth: [1535, 141, 494, 389],
     manager: [262, 543, 505, 391], qa: [780, 543, 492, 391], producer: [1285, 543, 501, 391],
   },
   sign: [386, 146, 122, 148],
@@ -74,7 +74,7 @@ const MAC: OfficeSpec = {
 
 export const OFFICES: Record<System, OfficeSpec> = { windows: WINDOWS, mac: MAC };
 /** The glass cabins' numbers, as the design counts them. */
-export const CABIN_NO: Record<string, number> = { owner: 1, growth: 2, assistant: 3, engineer: 4, manager: 5, qa: 6, producer: 7 };
+export const CABIN_NO: Record<string, number> = { owner: 1, assistant: 2, engineer: 3, growth: 4, manager: 5, qa: 6, producer: 7 };
 
 export const systemOf = (raw?: string): System => (raw === "mac" ? "mac" : "windows");
 export const at = ([x, y, w, h]: Rect | number[]) => ({ left: x, top: y, width: w, height: h });

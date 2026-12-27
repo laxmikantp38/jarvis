@@ -70,11 +70,11 @@ _NO_FLIRTING = (
 SPEAKING_STYLES: dict[str, str] = {
     "chief": "a deep, confident man's voice; Indian English accent; measured pace, calm authority",
     "assistant": "a natural, warm woman's voice; Indian English accent; easy pace, a smile in it",
-    "engineer": "a man's voice; Indian English accent; even and precise, dry, not rushed",
+    "engineer": "a woman's voice; Indian English accent; even and precise, dry, not rushed",
     "qa": "a woman's voice; Indian English accent; clear, polite and unhurried",
     "manager": "a woman's voice; Indian English accent; lively, quick and bright",
     "producer": "a woman's voice; Indian English accent; soft, slow and vivid",
-    "growth": "a man's voice; Indian English accent; crisp and brisk, numbers said plainly",
+    "growth": "a woman's voice; Indian English accent; crisp and brisk, numbers said plainly",
 }
 
 

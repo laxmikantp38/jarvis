@@ -1,4 +1,4 @@
-"""Kabir talks to the owner like the Chief of Staff does and hands work to the team like the Chief of Staff does.
+"""Zara talks to the owner like the Chief of Staff does and hands work to the team like the Chief of Staff does.
 
 The team and the intake are the real ones (real dispatcher, fake agents that record what they
 were asked), as in the other conversation tests. No model, no network, no Telegram.
@@ -42,10 +42,10 @@ from tests.unit.test_persistent_conversation import (
     web,  # noqa: F401 - the fixture
 )
 
-MEMBERS = {m.key: m for m in roster("Chief", "Kabir")}
+MEMBERS = {m.key: m for m in roster("Chief", "Zara")}
 
 
-# --- who Kabir is now --------------------------------------------------------------------------
+# --- who Zara is now --------------------------------------------------------------------------
 
 
 def test_kabir_can_hand_work_to_the_team_and_wait_for_it_but_not_act_outward() -> None:
@@ -87,14 +87,14 @@ def test_a_message_that_starts_with_his_name_is_answered_as_kabir(
     conversation = conversation_for(engine)
     heard = Heard()
     team = team_for(conversation, heard)
-    lines = say(intake_for(team), "Kabir, how is checkout doing?", channel)
-    assert lines[0].startswith("Kabir: ")
+    lines = say(intake_for(team), "Zara, how is checkout doing?", channel)
+    assert lines[0].startswith("Zara: ")
     assert heard.requests and heard.requests[0].endswith("how is checkout doing?")
-    assert "Kabir" not in heard.requests[0].splitlines()[-1]  # his name is not part of the ask
+    assert "Zara" not in heard.requests[0].splitlines()[-1]  # his name is not part of the ask
     thread = conversation.repo.active("growth", 10)
     assert [m.speaker for m in thread] == ["owner", "assistant"]
     # the chief's thread only notes where the words went, as for every named member
-    assert [m.text for m in conversation.repo.active("chief", 10)] == ["Sent to Kabir"]
+    assert [m.text for m in conversation.repo.active("chief", 10)] == ["Sent to Zara"]
     team.shutdown()
 
 
@@ -121,11 +121,11 @@ def test_a_reply_to_one_of_his_messages_goes_to_him_and_is_labelled(engine: Engi
     intake.handle(
         InboundMessage(
             "telegram", "id", "owner", "what is behind that?", BASE,
-            reply_to_text="GHUMR: Kabir: Daily growth report - ghumr.in\nPeriod: 2026-12-13",
+            reply_to_text="GHUMR: Zara: Daily growth report - ghumr.in\nPeriod: 2026-12-13",
         ),
         lines.append,
     )  # fmt: skip
-    assert lines[0].startswith("GHUMR: Kabir: ") or lines[0].startswith("Kabir: ")
+    assert lines[0].startswith("GHUMR: Zara: ") or lines[0].startswith("Zara: ")
     assert [m.speaker for m in conversation.repo.active("growth", 10)] == ["owner", "assistant"]
     assert conversation.repo.active("chief", 10) == []
     team.shutdown()
@@ -154,7 +154,7 @@ def test_naming_someone_else_in_a_reply_wins_over_the_quoted_member(engine: Engi
     team = team_for(conversation, Heard())
     intake_for(team).handle(
         InboundMessage("telegram", "i1", "owner", "Meera, plan a reel", BASE,
-                       reply_to_text="Kabir: Weekly report"),
+                       reply_to_text="Zara: Weekly report"),
         lambda _: None,
     )  # fmt: skip
     assert conversation.repo.active("growth", 10) == []
@@ -164,18 +164,18 @@ def test_naming_someone_else_in_a_reply_wins_over_the_quoted_member(engine: Engi
 
 def test_replied_to_reads_who_a_message_was_from() -> None:
     people = tuple(MEMBERS.values())
-    assert replied_to("Kabir: Weekly report", people) == "growth"
-    assert replied_to("GHUMR: Kabir: Weekly report", people) == "growth"
-    assert replied_to("Kabir needs your OK:\nSpend Rs 300?", people) == "growth"
-    assert replied_to("Kabir needs your approval: Spend Rs 300", people) == "growth"
+    assert replied_to("Zara: Weekly report", people) == "growth"
+    assert replied_to("GHUMR: Zara: Weekly report", people) == "growth"
+    assert replied_to("Zara needs your OK:\nSpend Rs 300?", people) == "growth"
+    assert replied_to("Zara needs your approval: Spend Rs 300", people) == "growth"
     assert replied_to("Meera Kapoor: the plan is ready", people) == "manager"
-    assert replied_to("Dev Malhotra: pushed to a branch", people) == "engineer"
+    assert replied_to("Kiara Malhotra: pushed to a branch", people) == "engineer"
     assert replied_to("All good, sir", people) == ""
     assert replied_to("", people) == ""
     assert replied_to("Chief: done", people) == ""  # the chief means the default
 
 
-# --- Kabir starts a message --------------------------------------------------------------------
+# --- Zara starts a message --------------------------------------------------------------------
 
 
 def test_he_starts_a_message_under_his_own_name_through_the_notifier(tmp_path: Path) -> None:
@@ -189,14 +189,14 @@ def test_he_starts_a_message_under_his_own_name_through_the_notifier(tmp_path: P
     assert tools[MESSAGE].invoke({"text": "Checkout dropped 20% since Friday."}).ok
     assert tools[MESSAGE].invoke({"text": "Stock is out on the best seller", "important": "yes"}).ok
     plain, urgent = sent
-    assert plain.body == "Kabir: Checkout dropped 20% since Friday."
+    assert plain.body == "Zara: Checkout dropped 20% since Friday."
     assert (plain.notification_class, urgent.notification_class) == (
         NotificationClass.NORMAL,
         NotificationClass.IMPORTANT,
     )
     assert plain.project_key == "ghumr" and plain.speaker == "growth"
     assert plain.dedupe_key != urgent.dedupe_key
-    assert says_as_kabir(settings, "Kabir: already named") == "Kabir: already named"
+    assert says_as_kabir(settings, "Zara: already named") == "Zara: already named"
 
 
 def test_a_message_from_him_is_refused_when_empty_paused_or_unreachable(tmp_path: Path) -> None:
@@ -242,7 +242,7 @@ def crew(**limits: int) -> tuple[Team, Bus, MemoryJobs]:
     Team._fresh_agent = lambda self, who, **_: heard.agent()  # type: ignore[method-assign,assignment,return-value]
     bus, jobs = Bus(), MemoryJobs()
     team = Team(
-        members=roster("Chief", "Kabir"),
+        members=roster("Chief", "Zara"),
         wiring=Wiring(
             executor=SimpleNamespace(registry=SimpleNamespace(all=lambda: [])),  # type: ignore[arg-type]
             talk=lambda *a: None,  # type: ignore[arg-type,return-value]
@@ -284,13 +284,13 @@ def test_kabir_hands_work_to_a_colleague_and_it_shows_who_asked(restore_agents: 
     assert team.requester_of(made) == "growth"
     handoffs = [f for kind, f in bus.events if kind == "task.handed_off"]
     assert len(handoffs) == 1
-    assert handoffs[0]["data"]["title"] == "Kabir asked Meera Kapoor: Reels"
+    assert handoffs[0]["data"]["title"] == "Zara asked Meera Kapoor: Reels"
     assert (handoffs[0]["member"], handoffs[0]["job_id"]) == ("growth", made.id)
     runtime = SimpleNamespace(
         team=team, projects=SimpleNamespace(get=lambda key: None, all=lambda: [])
     )
     card = job_json(runtime, team.job(made.id), BASE)  # type: ignore[arg-type]
-    assert (card["requested_by"], card["requested_by_name"]) == ("growth", "Kabir")
+    assert (card["requested_by"], card["requested_by_name"]) == ("growth", "Zara")
     team.shutdown()
 
 

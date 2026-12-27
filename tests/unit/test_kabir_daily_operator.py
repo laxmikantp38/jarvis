@@ -1,4 +1,4 @@
-"""Kabir's daily operator: the lead's brief, the plan and idea gates, the reels count, the
+"""Zara's daily operator: the lead's brief, the plan and idea gates, the reels count, the
 catch-up check, short Telegram messages, and the sweep that carries out a granted publish."""
 
 from __future__ import annotations
@@ -529,7 +529,7 @@ def test_an_approval_granted_over_a_day_ago_is_never_carried_out(tmp_path: Path)
     assert sweep.run(w.clock["now"] + timedelta(hours=25)) == [] and sent_on(w) == 0
 
 
-# --- Kabir's call ---------------------------------------------------------------------------------
+# --- Zara's call ---------------------------------------------------------------------------------
 
 from aos.adapters.system.settings import Settings  # noqa: E402
 from aos.app.growth.spoken import MIN_CONFIRM, SpokenDecisions, redact  # noqa: E402
@@ -571,7 +571,7 @@ def test_an_unanswered_plan_is_rung_as_kabir_not_by_the_assistant(tmp_path: Path
     ask_as(setup, "ab12cd34", "growth", NOON)
     for minute in range(0, 20):
         setup.at(minute)
-    assert [t[:2] for t in talks.placed] == [("growth", "growth")]  # the first call, as Kabir
+    assert [t[:2] for t in talks.placed] == [("growth", "growth")]  # the first call, as Zara
     assert talks.placed[0][3] == ("ab12cd34",)
     assert setup.calls == 0  # the assistant's plain call was not used
 
@@ -618,12 +618,12 @@ def test_the_member_call_is_theirs_short_and_opens_with_one_line() -> None:
         return "start"
 
     request = plan("p1", NOON, "Saree reel 11:00, kurta reel 14:00")
-    talk = member_talk(Desk(), starts, lambda _id: request, lambda _k: "Kabir", limit_s=180.0)  # type: ignore[arg-type]
+    talk = member_talk(Desk(), starts, lambda _id: request, lambda _k: "Zara", limit_s=180.0)  # type: ignore[arg-type]
     note = type("R", (), {"speaker": "growth"})()
     assert talk("growth", note, "words", ["p1"], lambda _r: None)  # type: ignore[arg-type]
     member, opening, limit = calls[0]
     assert member == "growth" and limit == 180.0  # the length cap
-    assert opening.startswith("Kabir here. Today's plan: Saree reel") and len(opening) < 200
+    assert opening.startswith("Zara here. Today's plan: Saree reel") and len(opening) < 200
     assert calls[1][0] == "live" and calls[1][1] == "growth"
     assert Settings().telegram_caller.member_call_seconds == 180
 
@@ -639,18 +639,18 @@ def test_without_the_live_voice_he_is_read_the_words_in_kabirs_voice() -> None:
             calls.append(request.speaker)
             return True
 
-    talk = member_talk(Desk(), lambda *_a: None, lambda _i: None, lambda _k: "Kabir")  # type: ignore[arg-type]
+    talk = member_talk(Desk(), lambda *_a: None, lambda _i: None, lambda _k: "Zara")  # type: ignore[arg-type]
     assert talk("growth", type("R", (), {"speaker": "growth"})(), "w", [], lambda _r: None)  # type: ignore[arg-type]
     assert calls == ["growth"]
 
 
 def test_kabirs_voice_comes_from_the_members_table_like_the_assistants() -> None:
     settings = Settings()
-    assert settings.voice.members["growth"] == "pNInz6obpgDQGcFmaJgB"  # Adam
+    assert settings.voice.members["growth"] == "pFZP5JQG7iQjIQuC4Bku"  # Lily
     assert settings.voice.members["assistant"] != settings.voice.members["growth"]
-    assert settings.voice_app.voices["growth"]  # the live line has his own voice too
-    assert member_opening("Kabir here. Today's plan: x").startswith("(He just answered")
-    assert opening_for("Kabir", None).startswith("Kabir here.")
+    assert settings.voice_app.voices["growth"]  # the live line has her own voice too
+    assert member_opening("Zara here. Today's plan: x").startswith("(He just answered")
+    assert opening_for("Zara", None).startswith("Zara here.")
 
 
 def test_the_spoken_voice_note_path_picks_the_growth_voice() -> None:
@@ -663,8 +663,8 @@ def test_the_spoken_voice_note_path_picks_the_growth_voice() -> None:
         asked.append(members.get(speaker, ""))
         return words
 
-    speak("Kabir here", "growth")
-    assert asked == ["pNInz6obpgDQGcFmaJgB"]
+    speak("Zara here", "growth")
+    assert asked == ["pFZP5JQG7iQjIQuC4Bku"]
 
 
 class Clock:

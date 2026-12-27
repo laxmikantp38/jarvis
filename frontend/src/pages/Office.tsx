@@ -16,6 +16,7 @@ import { Restarting, useRestart } from "../components/shutdown";
 import { CameraPreview, CameraWindow, useOfficeCamera } from "./office/Camera";
 import { Controls } from "./office/Controls";
 import { Header } from "./office/Header";
+import { MeetingRoom } from "./office/MeetingRoom";
 import { MemberModal } from "./office/MemberModal";
 import { Rail } from "./office/Rail";
 import type { RailTab } from "./office/Rail";
@@ -48,13 +49,16 @@ export function Office() {
   const { meeting, busy: meetingBusy, toggle: toggleMeeting } = useMeeting();
   const { box, width, height } = useSize();
   const { chat, setChat, waiting } = useChrome();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const go = useNavigate();
   const voice = useVoiceLive();
   const talking = useTalking();
   const camera = useOfficeCamera();
   const [selected, setSelected] = useState("");
   const [open, setOpen] = useState<"" | "camera" | "more" | "live">("");
+  const [cabins, setCabins] = useState(false);
+  /** Another page's header leads here: to the meeting, or to the live operations. */
+  const asked = params.get("open");
   const [tab, setTab] = useState<RailTab>("overview");
   const [busy, setBusy] = useState("");
   const [said, setSaid] = useState("");
@@ -62,6 +66,14 @@ export function Office() {
   useEffect(() => {
     if (connected) void fetchVoiceLive(); // the stream came back: whatever passed meanwhile is read again
   }, [connected]);
+
+  useEffect(() => {
+    if (!asked) return;
+    setParams((now) => { now.delete("open"); return now; }, { replace: true });
+    if (asked === "live") setOpen("live");
+    else if (asked === "meeting" && !meeting) void toggleMeeting();
+  }, [asked, meeting, setParams, toggleMeeting]);
+  useEffect(() => setCabins(false), [meeting?.id]);
 
   const system = systemOf(params.get("office") ?? overview?.system);
   const office = OFFICES[system];
@@ -125,6 +137,10 @@ export function Office() {
         )}
       </div>
 
+      {meeting && !cabins && overview && (
+        <MeetingRoom meeting={meeting} people={seated.filter((m) => m.key === OWNER || meeting.attendees.includes(m.key))} system={system} office={office} data={overview} speaks={speaks}
+          busy={meetingBusy} onEnd={() => void toggleMeeting()} onBack={() => setCabins(true)} />
+      )}
       {again.restarting && <Restarting name={overview?.name ?? ""} />}
       {picked && <MemberModal member={picked} onClose={() => setSelected("")} />}
       {open === "camera" && <CameraWindow camera={camera} owner={overview?.owner || "Owner"} now={overview?.now} zone={overview?.zone} onClose={() => setOpen("")} />}
@@ -140,6 +156,7 @@ export function Office() {
           <StatusGroup />
           <div className="mt-4 grid grid-cols-2 gap-3 text-sm font-semibold [&>button]:rounded-xl [&>button]:border [&>button]:border-cyan/40 [&>button]:bg-[#0b1a2e] [&>button]:px-4 [&>button]:py-3 [&>button:hover]:bg-cyan/15">
             <button type="button" disabled={meetingBusy} onClick={() => { setOpen(""); void toggleMeeting(); }}>{meeting ? "End meeting" : "Call meeting"}</button>
+            {meeting && <button type="button" onClick={() => { setOpen(""); setCabins(false); }}>Open the meeting</button>}
             <button type="button" onClick={() => setOpen("live")}>Live operations</button>
             <button type="button" onClick={() => go("/approvals")}>Waiting for you: {overview?.kpis.approvals ?? 0}</button>
             <button type="button" onClick={() => go("/tasks")}>Active tasks: {overview?.kpis.active ?? 0}</button>

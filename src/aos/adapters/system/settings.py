@@ -166,7 +166,7 @@ class TelegramCallerSettings(BaseModel):
     ring_seconds: int = Field(default=30, ge=10, le=120)
     retry_after_min: int = Field(default=5, ge=1, le=60)
     member_calls: bool = True
-    """An unanswered plan or growth-idea approval of Kabir's is rung as Kabir, live."""
+    """An unanswered plan or growth-idea approval of Zara's is rung as Zara, live."""
     member_call_seconds: int = Field(default=180, ge=60, le=600)
     """The longest such a call runs (the assistant's own calls keep their 15 minutes)."""
 
@@ -308,11 +308,11 @@ class VoiceSettings(BaseModel):
     members: dict[str, str] = Field(
         default_factory=lambda: {
             "assistant": "EXAVITQu4vr4xnSDxMaL",  # Sarah
-            "engineer": "nPczCjzI2devNBz1zQrb",  # Brian
+            "engineer": "XrExE9yKIg1WjnnlVkGX",  # Matilda
             "qa": "Xb7hH8MSUJpSbSDYk0k2",  # Alice
             "manager": "FGY2WhTYpPnrIDTdsKH5",  # Laura
             "producer": "cgSgspJ2msm6clMCkdW9",  # Jessica
-            "growth": "pNInz6obpgDQGcFmaJgB",  # Adam
+            "growth": "pFZP5JQG7iQjIQuC4Bku",  # Lily
         }
     )
     """ElevenLabs voice id per team member key, so each answers in their own voice.
@@ -330,7 +330,7 @@ class StudioSettings(BaseModel):
     """Where Chiku bridge jobs land (inbox/<job_id>/job.json + reel-muted.mp4).
     Empty disables the Chiku inbox importer. Env: AOS_STUDIO__CHIKU_INBOX."""
     chiku_outbox: str = ""
-    """Where Kabir's briefs for Chiku are written (outbox/<job_id>/brief.json; the bridge kit serves
+    """Where Zara's briefs for Chiku are written (outbox/<job_id>/brief.json; the bridge kit serves
     them). Empty means an `outbox` folder beside the inbox. Env: AOS_STUDIO__CHIKU_OUTBOX."""
 
 

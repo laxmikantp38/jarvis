@@ -43,7 +43,7 @@ class Autopilot:
     learnings: Callable[[str], str] = lambda brand: ""
     """A brand key -> its "what's working" section, after reading the results that are due."""
     lead: str = "manager"
-    """Who gets the job: "manager" (one image post, the old way) or "growth" (Kabir leads: plan
+    """Who gets the job: "manager" (one image post, the old way) or "growth" (Zara leads: plan
     with the team, the owner approves the plan, then the day's reels)."""
     reels_per_day: int = 4
     plan_required: bool = True

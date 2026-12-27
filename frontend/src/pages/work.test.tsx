@@ -249,15 +249,15 @@ it("runs a card control from the keyboard without opening the drawer", async () 
 });
 
 it("shows who handed a job over, on the card and in the drawer", async () => {
-  current = board([job("h", "in_progress", { member: "manager", member_name: "Meera Kapoor", initials: "MK", requested_by: "growth", requested_by_name: "Kabir", parent: "k1" })]);
+  current = board([job("h", "in_progress", { member: "manager", member_name: "Meera Kapoor", initials: "MK", requested_by: "growth", requested_by_name: "Zara", parent: "k1" })]);
   answer = (url) =>
     url.startsWith("/api/tasks/job/")
       ? { status: 200, body: { ...current.jobs[0], log: [], dependencies: [], attempts: [], approvals: [], tokens: 0, files: [] } }
       : null;
   render(at("/tasks"));
   const card = await screen.findByRole("button", { name: "Open Task h" });
-  expect(within(card).getByText(/Meera Kapoor · from Kabir/)).toBeTruthy();
+  expect(within(card).getByText(/Meera Kapoor · from Zara/)).toBeTruthy();
   fireEvent.click(card);
   const drawer = await screen.findByRole("dialog", { name: "Task detail" });
-  expect(within(drawer).getByRole("link", { name: "Kabir" }).getAttribute("href")).toBe("/team/growth");
+  expect(within(drawer).getByRole("link", { name: "Zara" }).getAttribute("href")).toBe("/team/growth");
 });

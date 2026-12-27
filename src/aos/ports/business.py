@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from typing import Any, Protocol
 
 ENDPOINTS = ("summary", "orders", "products", "margin", "health", "stock")
-"""The only six things Kabir may ask. All are GET."""
+"""The only six things Zara may ask. All are GET."""
 
 
 class BusinessApiError(RuntimeError):

@@ -76,7 +76,7 @@ class World:
         self.items: dict[tuple[str, str], Item] = {}
         self.waiting: list[tuple[str, str, datetime]] = []
 
-    def ask(self, item_id: str, at: datetime, title: str = "Dev needs your approval: Push") -> None:
+    def ask(self, item_id: str, at: datetime, title: str = "Kiara needs your approval: Push") -> None:
         self.items[(APPROVAL, item_id)] = Item(title=title, ready_at=at)
         self.waiting.append((APPROVAL, item_id, at))
 
@@ -161,18 +161,18 @@ def test_an_unanswered_l2_approval_gets_two_reminders_and_three_calls_then_stops
     [row] = setup.store.rows.values()
     assert row.stopped_reason == EXHAUSTED and row.step == 6
     assert "escalation exhausted" in setup.outcomes()
-    assert "Dev needs your approval: Push (id ab12cd34)" in setup.rig.wire.texts[0]
+    assert "Kiara needs your approval: Push (id ab12cd34)" in setup.rig.wire.texts[0]
 
 
 def test_the_voice_reminder_and_the_call_are_in_her_voice_and_do_not_read_the_id(
     tmp_path: Path,
 ) -> None:
     setup = Setup(tmp_path, FakeCaller(MISSED))
-    setup.world.ask("ab12cd34", NOON, "Dev needs your approval: Push your code in bazaar")
+    setup.world.ask("ab12cd34", NOON, "Kiara needs your approval: Push your code in bazaar")
     run_minutes(setup, 15)
     voice_words, call_said = setup.rig.speech.said[0], setup.rig.speech.said[1]
     assert voice_words[1] == "assistant" and "ab12cd34" not in voice_words[0]
-    assert call_said == ("Sir, Dev needs your approval: Push your code in bazaar.", "assistant")
+    assert call_said == ("Sir, Kiara needs your approval: Push your code in bazaar.", "assistant")
 
 
 def test_approving_after_reminder_two_stops_everything(tmp_path: Path) -> None:
@@ -221,13 +221,13 @@ def test_a_reply_to_a_reminder_stops_that_item(tmp_path: Path) -> None:
 
 def test_two_important_items_share_reminders_and_one_call_reads_both(tmp_path: Path) -> None:
     setup = Setup(tmp_path, FakeCaller(MISSED, MISSED, MISSED))
-    setup.world.ask("ab12cd34", NOON, "Dev needs your approval: Push")
+    setup.world.ask("ab12cd34", NOON, "Kiara needs your approval: Push")
     setup.world.ask("ee55ff66", NOON, "Ananya needs your approval: Publish")
     timeline = changes(run_minutes(setup, 60))
     assert timeline == [(5, 1, 0, 0), (10, 1, 1, 0), (15, 1, 1, 1), (20, 1, 1, 2), (25, 1, 1, 3)]
     assert "two things are waiting on you" in setup.rig.wire.texts[0]
     said = setup.rig.speech.said[1][0]
-    assert said == "Sir, two things need you: Dev needs your approval: Push. Ananya needs your " + (
+    assert said == "Sir, two things need you: Kiara needs your approval: Push. Ananya needs your " + (
         "approval: Publish."
     )
 
@@ -269,7 +269,7 @@ def test_at_night_a_non_critical_item_waits_until_quiet_hours_end(tmp_path: Path
 def test_at_night_a_critical_item_still_rings(tmp_path: Path) -> None:
     night = local(2026, 12, 6, 23, 30)
     setup = Setup(tmp_path, FakeCaller(MISSED, MISSED, MISSED), at=night)
-    setup.world.items[(JOB, "j1")] = Item(title="Dev could not finish: deploy", ready_at=night)
+    setup.world.items[(JOB, "j1")] = Item(title="Kiara could not finish: deploy", ready_at=night)
     setup.escalator.flag(JOB, "j1", critical=True)
     for minute in range(0, 40):
         setup.rig.clock.at = night + timedelta(minutes=minute)
@@ -338,16 +338,16 @@ def test_an_l1_request_is_not_important_and_l2_and_l3_are() -> None:
 
 def test_a_flagged_job_waits_for_the_work_then_its_report_is_reminder_one(tmp_path: Path) -> None:
     setup = Setup(tmp_path, FakeCaller())
-    setup.world.items[(JOB, "j1")] = Item(title="Dev is working on: fix")  # not finished
+    setup.world.items[(JOB, "j1")] = Item(title="Kiara is working on: fix")  # not finished
     setup.escalator.flag(JOB, "j1")
     run_minutes(setup, 20)
     assert setup.rig.wire.texts == [] and setup.store.rows[(JOB, "j1")].step == 0
     finished = NOON + timedelta(minutes=20)
-    setup.world.items[(JOB, "j1")] = Item(title="Dev finished: fix", ready_at=finished)
+    setup.world.items[(JOB, "j1")] = Item(title="Kiara finished: fix", ready_at=finished)
     setup.at(21)
     assert setup.store.rows[(JOB, "j1")].step == 1
     setup.at(25)
-    assert "Dev finished: fix (job j1)" in setup.rig.wire.texts[0]
+    assert "Kiara finished: fix (job j1)" in setup.rig.wire.texts[0]
 
 
 def test_a_cancelled_flagged_job_stops(tmp_path: Path) -> None:

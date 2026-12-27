@@ -5,7 +5,7 @@ import { change } from "../../lib/api";
 import { useResource } from "../../lib/resource";
 import type { GrowthDoc, GrowthReels, GrowthRec, GrowthMerchant, GrowthReport, GrowthSearchRow, GrowthWeb } from "../../lib/growth";
 
-/** Kabir's growth read of ghumr.in: the latest reports, every recommendation with its evidence, and the budget. */
+/** Zara's growth read of ghumr.in: the latest reports, every recommendation with its evidence, and the budget. */
 
 function Metric({ label, value }: { label: string; value: string | undefined }) {
   return (

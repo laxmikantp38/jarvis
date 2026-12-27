@@ -12,7 +12,7 @@ vi.mock("../lib/live", () => ({ useLive: () => live, ALL: "all" }));
 
 const job = (id: string, status: string, extra: Partial<BoardJob> = {}): BoardJob => ({
   id, title: `Task ${id}`, brief: "", status, open: !["completed", "verified", "failed", "cancelled"].includes(status),
-  member: "engineer", member_name: "Dev Malhotra", initials: "DM", colour: "#7cc4ff", project: "ghumr", project_name: "GHUMR",
+  member: "engineer", member_name: "Kiara Malhotra", initials: "DM", colour: "#7cc4ff", project: "ghumr", project_name: "GHUMR",
   priority: "normal", deadline: "", overdue: false, steps: 2, step_budget: 30, attempt: 1, retry_of: "", parent: "",
   depends_on: [], expected_output: "", created_at: "2026-12-06T09:00:00Z", started_at: "", finished_at: "", result: "",
   ...extra,
@@ -27,7 +27,7 @@ const card = (key: string, name: string, title: string, extra: Partial<TeamCardD
 const team: TeamData = {
   online: true,
   members: [
-    card("engineer", "Dev Malhotra", "CTO"),
+    card("engineer", "Kiara Malhotra", "CTO"),
     card("manager", "Meera Kapoor", "Social Media & Content Manager"),
     card("producer", "Zoya Mirza", "Video Editor"),
   ],
@@ -36,7 +36,7 @@ const team: TeamData = {
 const board = (jobs: BoardJob[]): Board => ({
   project: "all",
   projects: [{ key: "ghumr", name: "GHUMR" }],
-  members: [{ key: "engineer", name: "Dev Malhotra", title: "CTO", initials: "DM", colour: "#7cc4ff", workspaces: ["ghumr"] }],
+  members: [{ key: "engineer", name: "Kiara Malhotra", title: "CTO", initials: "DM", colour: "#7cc4ff", workspaces: ["ghumr"] }],
   jobs, finished_total: 0, finished_shown: 0, now: "2026-12-06T10:00:00Z", zone: "Asia/Kolkata",
 });
 
@@ -96,7 +96,7 @@ it("reassigns a failed task to someone else from its card", async () => {
   fireEvent.click(within(failed).getByRole("button", { name: "Reassign" }));
   const pick = await within(failed).findByRole("combobox", { name: "Reassign Task f to" });
   await waitFor(() => expect(within(pick).getByRole("option", { name: /Meera Kapoor/ })).toBeTruthy());
-  expect(within(pick).queryByRole("option", { name: /Dev Malhotra/ })).toBeNull();
+  expect(within(pick).queryByRole("option", { name: /Kiara Malhotra/ })).toBeNull();
   fireEvent.change(pick, { target: { value: "manager" } });
   await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url === "/api/team/jobs/f/reassign")).toBe(true));
   expect(calls.find((c) => c.method === "POST")?.body).toEqual({ member: "manager" });

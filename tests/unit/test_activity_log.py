@@ -42,7 +42,7 @@ from aos.ports.execution import ToolResult
 ROOT = Path(__file__).resolve().parents[2]
 NOW = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
 SECRET = "sk-live-activity-test-0123456789"
-COMMAND = "ask Dev to fix the jhumki page"
+COMMAND = "ask Kiara to fix the jhumki page"
 
 
 class Clock:
@@ -208,7 +208,7 @@ class Router(Routing):
 
 
 def lifecycle(world: World) -> dict[str, Job]:
-    """Telegram "ask Dev to fix X": the chief hands it to Dev, Dev to Ananya for a check."""
+    """Telegram "ask Kiara to fix X": the chief hands it to Kiara, Kiara to Ananya for a check."""
     Router(FakeTeam(world))._through_team("chief", COMMAND, "telegram", "ghumr")
     ceo = world.move(world.jobs.get("ceo00001"), JobStatus.IN_PROGRESS)  # type: ignore[arg-type]
     world.call(ceo, "nvidia", Outcome.OK)
@@ -454,7 +454,7 @@ def test_history_survives_a_restart(world: World, monkeypatch: pytest.MonkeyPatc
 
 def client(world: World) -> TestClient:
     app = FastAPI()
-    members = [SimpleNamespace(key="engineer", name="Dev Malhotra")]
+    members = [SimpleNamespace(key="engineer", name="Kiara Malhotra")]
     runtime = SimpleNamespace(activity=world.timeline, team=SimpleNamespace(members=members))
     register_activity_api(app, runtime)  # type: ignore[arg-type]
     return TestClient(app)
@@ -468,7 +468,7 @@ def test_the_api_filters_lifecycles_and_serves_one_tree(world: World) -> None:
     assert listed.status_code == 200
     body = listed.json()
     assert [r["job_id"] for r in body["lifecycles"]] == ["ceo00001"]
-    assert body["names"] == {"engineer": "Dev Malhotra"}
+    assert body["names"] == {"engineer": "Kiara Malhotra"}
     assert "tool" in body["options"]["modules"]
     tree = http.get("/api/activity/job/dev00001").json()
     assert tree["tree"]["job_id"] == "ceo00001"

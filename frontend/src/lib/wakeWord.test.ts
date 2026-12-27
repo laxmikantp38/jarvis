@@ -5,7 +5,7 @@ import { aliasesFor, findMember, isStop, levenshtein, parseWake } from "./wakeWo
 const NAME = "Friday";
 const TEAM = [
   { key: "chief", name: NAME, title: "Chief of Staff" },
-  { key: "engineer", name: "Dev Malhotra", title: "Chief Technical Officer (CTO)" },
+  { key: "engineer", name: "Kiara Malhotra", title: "Chief Technical Officer (CTO)" },
   { key: "qa", name: "Ananya Iyer", title: "QA Manager" },
   { key: "manager", name: "Meera Kapoor", title: "Social Media & Content Manager" },
   { key: "producer", name: "Zoya Mirza", title: "Video Editor / UGC Video Editor" },
@@ -30,14 +30,14 @@ describe("parseWake: the matrix, as text", () => {
   });
 
   it("mishearing: one letter off, or a derived sound-alike", () => {
-    expect(parseWake("Fridey team Dev, check the build", NAME, TEAM)).toEqual({ member: "engineer", command: "check the build" });
-    expect(parseWake("Fredey team Dev check the build", NAME, TEAM)?.member).toBe("engineer");
+    expect(parseWake("Fridey team Kiara, check the build", NAME, TEAM)).toEqual({ member: "engineer", command: "check the build" });
+    expect(parseWake("Fredey team Kiara check the build", NAME, TEAM)?.member).toBe("engineer");
     expect(parseWake("fri day what's next", NAME, TEAM)).toEqual({ member: "chief", command: "what's next" });
   });
 
   it("no wake word: normal conversation in the room is nothing", () => {
     expect(parseWake("did you see the match yesterday", NAME, TEAM)).toBeNull();
-    expect(parseWake("I told Dev that Friday works", NAME, TEAM)).toBeNull();
+    expect(parseWake("I told Kiara that Friday works", NAME, TEAM)).toBeNull();
     expect(parseWake("", NAME, TEAM)).toBeNull();
   });
 
@@ -59,7 +59,7 @@ describe("parseWake: the matrix, as text", () => {
 
 describe("members, like /model", () => {
   it.each([
-    ["dev", "engineer"],
+    ["kiara", "engineer"],
     ["cto", "engineer"],
     ["engineer", "engineer"],
     ["ananya", "qa"],

@@ -1,7 +1,7 @@
 """The Growth tab over HTTP: the latest reports, the recommendations, the budget, and his decisions.
 
 Reading is open to the local interface like the other report pages. A decision (approve, decline,
-done) and "run now" change only Kabir's own records; approving a recommendation that names an
+done) and "run now" change only Zara's own records; approving a recommendation that names an
 employee hands that employee a plan-only job. Nothing here can reach the shop.
 """
 
@@ -86,7 +86,7 @@ def register_growth_api(app: FastAPI, runtime: Runtime) -> None:
 
     @app.post("/api/growth/spoken-decision", dependencies=guard)
     async def spoken_decision(http: HttpRequest) -> JSONResponse:
-        """A decision spoken on Kabir's call; an approval counts only after read-back and confirm."""
+        """A decision spoken on Zara's call; an approval counts only after read-back and confirm."""
         body = await json_body(http)
         done = spoken_decisions().decide(
             text(body, "decision"),

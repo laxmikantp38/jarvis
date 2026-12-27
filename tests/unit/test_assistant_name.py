@@ -53,12 +53,12 @@ def test_the_real_file_names_both_computers_differently() -> None:
 
 
 def test_signed_once_and_a_quote_of_either_computer_loses_it(root: Path) -> None:
-    text = signed("Bravo", "Kabir: the plan")
-    assert text == "Bravo:- Kabir: the plan"
+    text = signed("Bravo", "Zara: the plan")
+    assert text == "Bravo:- Zara: the plan"
     assert signed("Bravo", text) == text
-    assert unsigned("Bravo", text, root) == "Kabir: the plan"
-    assert unsigned("Bravo", "Alfa:- Kabir: the plan", root) == "Kabir: the plan"
-    assert unsigned("Bravo", "Kabir: Bravo:- no", root) == "Kabir: Bravo:- no"
+    assert unsigned("Bravo", text, root) == "Zara: the plan"
+    assert unsigned("Bravo", "Alfa:- Zara: the plan", root) == "Zara: the plan"
+    assert unsigned("Bravo", "Zara: Bravo:- no", root) == "Zara: Bravo:- no"
 
 
 def test_only_the_assistant_introduces_itself_by_it() -> None:

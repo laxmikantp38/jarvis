@@ -99,7 +99,7 @@ function JobRow({ job, onOpen }: { job: ChikuJob; onOpen: () => void }) {
         {job.brief && (
           <p className="mt-0.5 text-xs text-ink-dim" data-testid="brief-line">
             Brief {job.brief.briefId} | revision {job.brief.revision} | {job.brief.status}
-            {job.brief.feedback && ` | Kabir: ${job.brief.feedback}`}
+            {job.brief.feedback && ` | Zara: ${job.brief.feedback}`}
           </p>
         )}
       </button>
@@ -208,7 +208,7 @@ function Jobs() {
           {waiting.map((b) => (
             <li key={b.jobId} className="glass px-3 py-2">
               <span className="font-mono text-ink-dim">{b.jobId}</span> {b.product} | revision {b.revision} | <Badge tone={b.status === "expired" ? "bad" : "cyan"}>{b.status === "open" ? "waiting for Chiku" : b.status}</Badge>
-              {b.feedback && <span className="text-ink-dim"> | Kabir: {b.feedback}</span>}
+              {b.feedback && <span className="text-ink-dim"> | Zara: {b.feedback}</span>}
             </li>
           ))}
         </ul>

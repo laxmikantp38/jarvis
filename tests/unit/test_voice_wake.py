@@ -222,7 +222,7 @@ def test_whisper_gets_the_vocabulary_and_language_and_other_languages_are_no_wak
 
     monkeypatch.setattr(transcribe.urllib.request, "urlopen", urlopen)
     prompt = wake_prompt(NAME, PEOPLE, {"mona": "assistant"})
-    for word in (f"Hey {NAME}", "Mona", "Dev", "Ananya", "Meera", "Zoya", "GHUMR", "Bazaar"):
+    for word in (f"Hey {NAME}", "Mona", "Kiara", "Ananya", "Meera", "Zoya", "GHUMR", "Bazaar"):
         assert word in prompt
     assert "Haan" in prompt
     groq = transcribe.GroqTranscriber("k", prompt=prompt, language=whisper_language("auto"))

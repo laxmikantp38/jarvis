@@ -111,7 +111,7 @@ class HttpGoogleReporting:
 
     def ga4(self, name: str, body: dict[str, Any]) -> dict[str, Any]:
         if name not in GA4_REPORTS:
-            raise ReportingError(f"{name!r} is not a GA4 report Kabir may read")
+            raise ReportingError(f"{name!r} is not a GA4 report Zara may read")
         if not self._property.isdigit():
             raise NotConnected("no GA4 property id is set ([growth] ga4_property_id)")
         url = GA4_URL.format(id=self._property)
@@ -119,7 +119,7 @@ class HttpGoogleReporting:
 
     def search(self, name: str, body: dict[str, Any]) -> dict[str, Any]:
         if name not in SEARCH_REPORTS:
-            raise ReportingError(f"{name!r} is not a Search Console report Kabir may read")
+            raise ReportingError(f"{name!r} is not a Search Console report Zara may read")
         if not self._site:
             raise NotConnected("no Search Console site is set ([growth] search_console_site)")
         url = SEARCH_URL.format(site=urllib.parse.quote(self._site, safe=""))
@@ -127,7 +127,7 @@ class HttpGoogleReporting:
 
     def merchant(self, name: str, params: dict[str, str]) -> dict[str, Any]:
         if name not in MERCHANT_READS:
-            raise ReportingError(f"{name!r} is not a Merchant Center read Kabir may make")
+            raise ReportingError(f"{name!r} is not a Merchant Center read Zara may make")
         account = self._merchant_id()
         template = MERCHANT_ACCOUNT_URL if name == "merchant_account" else MERCHANT_PRODUCTS_URL
         query = {k: v for k, v in params.items() if k in {"pageSize", "pageToken"} and v}
@@ -138,7 +138,7 @@ class HttpGoogleReporting:
 
     def merchant_query(self, name: str, query: str, page_size: int) -> dict[str, Any]:
         if name not in MERCHANT_QUERIES:
-            raise ReportingError(f"{name!r} is not a Merchant Center report Kabir may read")
+            raise ReportingError(f"{name!r} is not a Merchant Center report Zara may read")
         url = MERCHANT_SEARCH_URL.format(id=self._merchant_id())
         body = {"query": query, "pageSize": max(1, min(page_size, MERCHANT_PAGE_SIZE_MAX))}
         return self._call("Merchant Center reports", url, SCOPE_MERCHANT, body)
@@ -274,7 +274,7 @@ class FixtureGoogleReporting:
 
     def _read(self, name: str, known: tuple[str, ...]) -> dict[str, Any]:
         if name not in known:
-            raise ReportingError(f"{name!r} is not a report Kabir may read")
+            raise ReportingError(f"{name!r} is not a report Zara may read")
         path = self._folder / f"{name}.json"
         if not path.is_file():
             raise NotConnected(f"no fixture for {name} in {self._folder}")

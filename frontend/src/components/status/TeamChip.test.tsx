@@ -4,7 +4,7 @@ import { TYPING_EVERY_MS, onTalkingEvent, resetTalking, typing } from "../../lib
 import { TeamChip } from "./TeamChip";
 
 const RUNNING = { talking: false, paused: false, forced: "", held: [], not_paused: [], text: "Team running" };
-const PAUSED = { talking: true, paused: true, forced: "", held: ["Meera"], not_paused: ["Kabir"], text: "Talking mode ON, team paused" };
+const PAUSED = { talking: true, paused: true, forced: "", held: ["Meera"], not_paused: ["Zara"], text: "Talking mode ON, team paused" };
 
 let sent: unknown[] = [];
 
@@ -27,7 +27,7 @@ describe("the team chip", () => {
     fireEvent.click(screen.getByRole("button", { name: /team/i }));
     expect(screen.getByText("Talking mode ON, team paused")).toBeTruthy();
     expect(screen.getByText("Waiting: Meera")).toBeTruthy();
-    expect(screen.getByText("Finishing a step first: Kabir")).toBeTruthy();
+    expect(screen.getByText("Finishing a step first: Zara")).toBeTruthy();
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Resume team" })));
     expect(sent).toEqual([{ do: "resume" }]);
   });

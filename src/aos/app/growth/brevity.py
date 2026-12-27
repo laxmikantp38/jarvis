@@ -1,4 +1,4 @@
-"""Kabir's Telegram messages are short: only what the owner needs to decide or know.
+"""Zara's Telegram messages are short: only what the owner needs to decide or know.
 
 The detail stays in the app and the job result; this only trims what goes to the phone.
 """

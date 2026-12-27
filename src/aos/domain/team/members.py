@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from aos.domain.team.formerly import FORMERLY
 from aos.domain.team.personas import HONESTY, TEXTURE, VETERAN, persona_of
 from aos.domain.work.project import Division, resolve_key
 from aos.platforms import part
@@ -108,7 +109,7 @@ _SITE_WORK = (
 # Appended after the Chief of Staff's work text.
 _GROWTH_WORK = (
     " Revenue, sales, conversion and growth questions go to the Chief Growth "
-    "Officer, your peer: ask him with team.delegate, and weigh his reasons; neither of you "
+    "Officer, your peer: ask her with team.delegate, and weigh her reasons; neither of you "
     "overrides the other."
 )
 
@@ -145,7 +146,7 @@ _GROWTH_LEAD = (
 # Appended after the CTO's and the Social Media & Content Manager's work text.
 _ASK_GROWTH = (
     " For revenue, orders, checkout or product numbers ask the Chief Growth Officer with "
-    "team.delegate (member growth) and wait for his answer; never guess a business figure."
+    "team.delegate (member growth) and wait for her answer; never guess a business figure."
 )
 
 # Appended after the QA Manager's and the Video Editor's work text.
@@ -175,7 +176,7 @@ def _brief(key: str, role: str, work: str) -> str:
     )
 
 
-def roster(chief_name: str, growth_name: str = "Kabir") -> tuple[Member, ...]:
+def roster(chief_name: str, growth_name: str = "Zara") -> tuple[Member, ...]:
     """The Chief of Staff, the Personal Assistant and five employees (the Chief Growth Officer
     last). Fixed order: the office never rearranges."""
     return (
@@ -269,7 +270,7 @@ def roster(chief_name: str, growth_name: str = "Kabir") -> tuple[Member, ...]:
         ),
         Member(
             key="engineer",
-            name="Dev Malhotra",
+            name="Kiara Malhotra",
             title="Chief Technical Officer (CTO)",
             seat=Seat.FLOOR,
             colour="#7cc4ff",
@@ -482,14 +483,13 @@ def roster(chief_name: str, growth_name: str = "Kabir") -> tuple[Member, ...]:
 def roster_of(settings: Any) -> tuple[Member, ...]:
     """The roster for these settings: the chief's name and the growth officer's, both configuration."""
     growth = getattr(settings, "growth", None)
-    return roster(settings.agent_name, getattr(growth, "name", "Kabir"))
+    return roster(settings.agent_name, getattr(growth, "name", "Zara"))
 
 
 def find(members: tuple[Member, ...], key: str) -> Member | None:
     """By key first (a configured name may equal another member's key), then by name or title."""
     wanted = key.strip().lower()
-    if wanted == "ceo":  # what he used to call the assistant; it is he who is the CEO now
-        wanted = CHIEF
+    wanted = CHIEF if wanted == "ceo" else FORMERLY.get(wanted, wanted)
     return next((m for m in members if m.key == wanted), None) or next(
         (
             m

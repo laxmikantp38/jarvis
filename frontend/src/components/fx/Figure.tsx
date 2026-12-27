@@ -10,11 +10,11 @@ import type { FigureSpec, System } from "../../pages/office/seats";
  */
 
 /** Bumped whenever scripts/office_designs.py makes new cut-outs. */
-export const ART_VERSION = "1";
+export const ART_VERSION = "3";
 export const artUrl = (system: System, file: string) => `/assets/studio/offices/${system}/${file}.webp?v=${ART_VERSION}`;
 
 /** Which way each person's screen is, so a glance at work goes the right way (1 is to the right). */
-const LEFT_SCREEN: Record<System, string[]> = { windows: [], mac: ["owner", "growth", "assistant"] };
+const LEFT_SCREEN: Record<System, string[]> = { windows: [], mac: ["owner", "assistant", "engineer"] };
 const RHYTHM: Record<string, number> = { owner: 0, assistant: 1, growth: 2, engineer: 3, qa: 4, manager: 5, producer: 6 };
 
 /** A place inside a box, both in the design's pixels. */

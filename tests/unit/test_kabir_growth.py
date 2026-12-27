@@ -1,4 +1,4 @@
-"""Kabir, the Chief Growth Officer: the Business API client, the report, the decision records,
+"""Zara, the Chief Growth Officer: the Business API client, the report, the decision records,
 the budget ledger and the hard paid-advertising switch."""
 
 from __future__ import annotations
@@ -62,9 +62,9 @@ def http(status: int, body: bytes = b"{}", key: str = KEY) -> HttpBusinessApi:
 
 
 def test_kabir_is_a_business_peer_with_growth_and_team_tools() -> None:
-    team = {m.key: m for m in roster("Chief", "Kabir")}
+    team = {m.key: m for m in roster("Chief", "Zara")}
     kabir = team["growth"]
-    assert (kabir.name, kabir.title) == ("Kabir", "Chief Growth Officer")
+    assert (kabir.name, kabir.title) == ("Zara", "Chief Growth Officer")
     assert kabir.workspaces == ("ghumr",) and kabir.delegates  # he hands work to the team
     assert kabir.holds("growth.spend") and kabir.holds("team.delegate")
     assert not kabir.holds("shell.run") and not kabir.holds("marketing.make_video")

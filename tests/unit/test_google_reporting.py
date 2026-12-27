@@ -1,4 +1,4 @@
-"""GA4 and Search Console as read-only sources for Kabir: the client, the report, the rules."""
+"""GA4 and Search Console as read-only sources for Zara: the client, the report, the rules."""
 
 from __future__ import annotations
 

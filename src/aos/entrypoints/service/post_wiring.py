@@ -154,7 +154,7 @@ def _chiku_mixer(settings: Settings) -> Callable[[Path, Path, Path, float, float
 
 
 def brief_desk(settings: Settings, executor: Executor, team: Team, inbox: Path) -> BriefDesk:
-    """Kabir's briefs for Chiku: gated on the day's approved plan, capped by `reels_per_day`."""
+    """Zara's briefs for Chiku: gated on the day's approved plan, capped by `reels_per_day`."""
     marketing, zone = settings.marketing, settings.zone
     outbox = settings.studio.chiku_outbox.strip()
 

@@ -1,4 +1,4 @@
-"""Kabir's briefs for Chiku: creation and its gates, the outbox file, the bridge routes, the
+"""Zara's briefs for Chiku: creation and its gates, the outbox file, the bridge routes, the
 review (accept, revise, the revision cap), expiry and the match between a brief and its reel."""
 
 from __future__ import annotations

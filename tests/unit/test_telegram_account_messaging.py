@@ -180,7 +180,7 @@ def message(**kwargs: Any) -> OutboundMessage:
     base: dict[str, Any] = {
         "dedupe_key": "k",
         "title": "",
-        "body": "Dev needs your OK: push the bazaar fix",
+        "body": "Kiara needs your OK: push the bazaar fix",
         "notification_class": NotificationClass.NORMAL,
     }
     return OutboundMessage(**{**base, **kwargs})
@@ -243,12 +243,12 @@ def test_without_credentials_the_client_is_not_set_up_and_never_connects() -> No
 
 def test_an_approval_from_the_account_says_how_to_answer_by_reply() -> None:
     text = account_text(message(approvals=("ab12cd34",)))
-    assert text.startswith("Dev needs your OK")
+    assert text.startswith("Kiara needs your OK")
     assert text.endswith(
         "Reply yes ab12cd34 to approve, no ab12cd34 to decline, "
         "or changes ab12cd34: what to change."
     )
-    assert account_text(message()) == "Dev needs your OK: push the bazaar fix"
+    assert account_text(message()) == "Kiara needs your OK: push the bazaar fix"
     long = account_text(message(body="x" * 5000, approvals=("ab12cd34",)))
     assert len(long) <= 4000 and long.endswith("what to change.")
 
@@ -266,7 +266,7 @@ def test_the_account_sends_and_a_failure_goes_through_the_bot(
     with caplog.at_level(logging.WARNING):
         result = broken.send(message(approvals=("ab12cd34",)))
     assert result.channel == "telegram" and result.delivered
-    assert bot.texts == ["Dev needs your OK: push the bazaar fix"]
+    assert bot.texts == ["Kiara needs your OK: push the bazaar fix"]
     assert "flood wait" in caplog.text
 
 
@@ -366,7 +366,7 @@ def notifier_with(account_wire: Any, bot: Wire, at: Any = NOON) -> ChannelNotifi
 
 
 def note(kind: NotificationClass, key: str = "n") -> NotificationRequest:
-    return NotificationRequest(key, "Still waiting", "Dev ... (id ab12cd34)", kind, NOON)
+    return NotificationRequest(key, "Still waiting", "Kiara ... (id ab12cd34)", kind, NOON)
 
 
 def test_important_messages_and_escalation_reminders_go_from_the_account() -> None:
@@ -405,13 +405,13 @@ def test_team_approvals_go_from_the_bot_so_they_carry_buttons() -> None:
     account, bot = FakeAccount(), Phone()
     console = SimpleNamespace(name="console", reaches_a_real_person=False, send=lambda m: None)
     notify = TeamNotify([account_channel(account, fallback=bot), bot, console])  # type: ignore[list-item]
-    notify.approval("Dev needs your OK: push it", ("ab12cd34",), ())
-    notify("telegram", "Dev: done", ())
+    notify.approval("Kiara needs your OK: push it", ("ab12cd34",), ())
+    notify("telegram", "Kiara: done", ())
     notify("voice", "Meera: plan saved", ())
     notify(ACCOUNT_CHANNEL, "Mona: your day", ())
     assert account.texts == ["Mona: your day"]  # only what came from the account itself
     assert "push it" in bot.texts[0]  # the approval, from the bot, where buttons show
-    assert bot.texts[1:] == ["Dev: done", "Meera: plan saved"]
+    assert bot.texts[1:] == ["Kiara: done", "Meera: plan saved"]
 
 
 def test_an_approval_the_account_cannot_send_arrives_as_the_bot_card() -> None:

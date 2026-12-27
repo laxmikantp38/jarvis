@@ -1,15 +1,15 @@
 """A decision spoken on a call, held to the same standard as one typed on Telegram.
 
-Kabir rings the owner about his plan or idea and they talk it through. What he decides on the
+Zara rings the owner about her plan or idea and they talk it through. What he decides on the
 call reaches the approval only through here:
 
-- refuse: the approval is refused and the job goes back to Kabir, who makes a different plan;
+- refuse: the approval is refused and the job goes back to Zara, who makes a different plan;
 - changes: the same, with the owner's note, so the plan is revised;
 - approve: counts only once it was read back and he said "confirm" - two steps, the second
   accepted only for the same approval and decision, a few seconds after the first and within two
   minutes. Anything else (a question, an unclear answer) is never an approval.
 
-Only Kabir's own plan and idea approvals can be decided here. Nothing outward happens as a result:
+Only Zara's own plan and idea approvals can be decided here. Nothing outward happens as a result:
 each post still needs its own publish approval. The note is trimmed and stripped of anything that
 looks like a secret before it is kept.
 """
@@ -97,7 +97,7 @@ class SpokenDecisions:
         self._resume(request.id, True)
         return {"ok": True, "message": "approved; carry on with it"}
 
-    # --- refuse and changes: back to Kabir to make a different one ---------------------------
+    # --- refuse and changes: back to Zara to make a different one ---------------------------
 
     def _refuse(self, request: Request, note: str) -> dict[str, Any]:
         try:

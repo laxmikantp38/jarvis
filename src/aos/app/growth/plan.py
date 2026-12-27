@@ -1,6 +1,6 @@
 """The day's marketing plan, put to the owner before anything is produced.
 
-Kabir turns the team's discussion into one plan and asks with `growth.propose_plan` (Level 2): the
+Zara turns the team's discussion into one plan and asks with `growth.propose_plan` (Level 2): the
 approval card shows the plan itself, and the usual reminders and calls apply to it like to any L2
 approval. His job parks on it, so nothing is made before the answer. The state of the plan is read
 back from the approvals (nothing separate to lose in a restart): the latest plan asked for today
@@ -113,7 +113,7 @@ def plan_gate(
 ) -> Callable[[Mapping[str, str]], str | None]:
     """Before he is asked: one plan waiting at a time, spaced, capped, and never the same twice.
 
-    A refusal or a change request does not end the day: Kabir discusses again and sends a
+    A refusal or a change request does not end the day: Zara discusses again and sends a
     different plan. The cap and the spacing are what stop it looping.
     """
 

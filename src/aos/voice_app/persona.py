@@ -150,7 +150,7 @@ TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "member": {
                     "type": "string",
-                    "description": "optional name or role, e.g. Zoya, Meera, Dev, video editor",
+                    "description": "optional name or role, e.g. Zoya, Meera, Kiara, video editor",
                 },
                 "about": {"type": "string", "description": "optional topic words, e.g. ugc reel"},
                 "workspace": {

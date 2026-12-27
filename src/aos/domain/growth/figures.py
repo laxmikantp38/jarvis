@@ -1,7 +1,7 @@
 """A number and how sure we are of it.
 
 Every money figure the Business API sends carries a basis: `actual` (stored data), `estimated`
-(a rule, e.g. the gateway fee) or `missing` (the shop does not store it). Kabir keeps that tag
+(a rule, e.g. the gateway fee) or `missing` (the shop does not store it). Zara keeps that tag
 on everything he reports, and never turns a missing figure into a number.
 """
 

@@ -5,6 +5,7 @@ import fixture from "../fixtures/overview.json";
 import { LiveProvider } from "../lib/live";
 import { PORTRAITS, artOf, cabinKeys, poseOf } from "../lib/office";
 import { Office } from "./Office";
+import { places } from "./office/MeetingRoom";
 import { OFFICES, fit } from "./office/seats";
 
 class Quiet {
@@ -82,19 +83,19 @@ it("gives the growth officer a cabin of his own, only when he is on the roster",
   expect(artOf("office", "growth")).toBe(`/assets/studio/design/office-growth.webp?v=${PORTRAITS}`);
 });
 
-it("seats Kabir in his own cabin, at work when his job runs", async () => {
-  const kabir = { key: "growth", name: "Kabir", title: "Chief Growth Officer", colour: "#35d0c0", initials: "K", state: "working", doing: "", job: "", today: 0 };
+it("seats Zara in her own cabin, at work when her job runs", async () => {
+  const kabir = { key: "growth", name: "Zara", title: "Chief Growth Officer", colour: "#35d0c0", initials: "K", state: "working", doing: "", job: "", today: 0 };
   const seven = { ...fixture, team: [...fixture.team, kabir] };
   vi.stubGlobal("fetch", vi.fn(async (url: string) => ({
     ok: true,
     json: async () => url.includes("/api/overview") ? seven : url.includes("/api/events") ? { types: ["task.created"] } : url.includes("/api/projects") ? { projects: [] } : url.includes("/api/team/") ? { ...kabir, photo: "", workspaces: [], current: null, done: 0, failed: 0, open: 0, success_rate: null, tokens_today: 0, cost_today: 0, brief: "", tools: [], models: [], history: [], log: [], stopped: [] } : url.includes("/api/team") ? { online: true, members: [] } : {},
   })));
   shown();
-  expect((await screen.findByTestId("plate-growth")).textContent).toContain("Kabir");
+  expect((await screen.findByTestId("plate-growth")).textContent).toContain("Zara");
   await waitFor(() => expect(document.querySelector("[data-figure-of=growth]")?.getAttribute("data-mood")).toBe("busy"));
   expect(document.querySelector("[data-figure-of=qa]")?.getAttribute("data-mood")).toBe("relaxed");
   expect(document.querySelector("[data-figure-of=owner]")).toBeTruthy();
-  expect(screen.getByRole("button", { name: /Open Kabir, Chief Growth Officer/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Open Zara, Chief Growth Officer/ })).toBeTruthy();
 });
 
 it("shows no growth cabin when he is not on the roster", async () => {
@@ -164,8 +165,8 @@ it("selects the employee from a cabin and shows their details in a window that E
 
 it("opens nobody's details by itself, and a click beside the window closes it", async () => {
   shown();
-  fireEvent.click(await screen.findByRole("button", { name: /Open Dev Malhotra/ }));
-  expect(screen.getByRole("dialog", { name: /Dev Malhotra/ })).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: /Open Kiara Malhotra/ }));
+  expect(screen.getByRole("dialog", { name: /Kiara Malhotra/ })).toBeTruthy();
   fireEvent.click(screen.getByTestId("modal-backdrop"));
   expect(screen.queryByRole("dialog")).toBeNull();
 });
@@ -213,4 +214,35 @@ it("gives the assistant her own cabin, with her live state, when six are on the 
   expect(screen.queryByText("Meeting Room")).toBeNull();
   expect(screen.getByRole("button", { name: /Open Mona, Personal Assistant/ })).toBeTruthy();
   expect(screen.getAllByTestId(/^plate-/)).toHaveLength(six.team.length); // the owner has a seat, the chief of staff is the voice itself
+});
+
+// --- the meeting --------------------------------------------------------------------------------
+
+it("a meeting fills the screen with everybody, and both ways out work", async () => {
+  const base = globalThis.fetch;
+  const started = new Date().toISOString();
+  const calls = vi.fn(async (url: string, _init?: RequestInit) => url.includes("/api/meeting")
+    ? { ok: true, status: 200, json: async () => ({ meeting: { id: "m1", topic: "Daily plan", attendees: ["engineer", "qa", "manager", "producer"], started_at: started, minutes_at: null, ends_at: started } }) }
+    : base(url));
+  vi.stubGlobal("fetch", calls);
+  shown();
+  const room = within(await screen.findByTestId("meeting-room"));
+  expect(room.getByRole("heading", { level: 2 }).textContent).toContain("Daily plan");
+  for (const key of ["owner", "engineer", "qa", "manager", "producer"]) expect(room.getByTestId(`seat-${key}`)).toBeTruthy();
+  fireEvent.click(room.getByRole("button", { name: "Back to cabins" }));
+  await waitFor(() => expect(screen.queryByTestId("meeting-room")).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "More controls" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open the meeting" }));
+  fireEvent.click(within(screen.getByTestId("meeting-room")).getByRole("button", { name: "End meeting" }));
+  await waitFor(() => expect(calls.mock.calls.some(([url, init]) => url.includes("/api/meeting") && !!init?.method && init.method !== "GET")).toBe(true));
+});
+
+it("seats the owner in the far row and nobody twice", () => {
+  const people = ["owner", "assistant", "engineer", "growth", "manager", "qa", "producer"].map((key) => ({ key, name: key, title: key })) as unknown as Parameters<typeof places>[0];
+  const seats = places(people);
+  const far = seats.filter((s) => s.table === seats[0].table).map((s) => s.who.key);
+  expect(new Set(seats.map((s) => s.who.key)).size).toBe(7);
+  expect(far).toContain("owner");
+  expect(far.indexOf("owner")).toBeGreaterThan(0);
+  expect(far.indexOf("owner")).toBeLessThan(far.length - 1);
 });

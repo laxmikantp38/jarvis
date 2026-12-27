@@ -1,4 +1,4 @@
-"""Kabir's working parts: run a report, keep recommendations, guard the budget.
+"""Zara's working parts: run a report, keep recommendations, guard the budget.
 
 `run_if_due` is called from the existing one-second tick; it does nothing (no network, no disk
 read beyond a small marker) until the configured time of a day it has not yet run. There is no
@@ -48,13 +48,13 @@ KEEP_RECOMMENDATIONS = 200
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 MESSAGE_MAX = 500
-"""The longest message Kabir starts to the owner; a phone reads it, so it stays short."""
+"""The longest message Zara starts to the owner; a phone reads it, so it stays short."""
 Assign = Callable[..., object]
 """team.assign: (member, brief, title=, origin=, project=) -> a job with an `id`."""
 
 
 class GrowthError(ValueError):
-    """A request Kabir's service refuses, with the reason in words."""
+    """A request Zara's service refuses, with the reason in words."""
 
 
 class GrowthService:
@@ -98,7 +98,7 @@ class GrowthService:
     # --- talking to the owner ----------------------------------------------------------------
 
     def message_owner(self, text: str, *, important: bool = False) -> None:
-        """Start a message to the owner, under Kabir's name, through the normal notifier.
+        """Start a message to the owner, under Zara's name, through the normal notifier.
 
         The notifier decides when it goes (quiet hours, the daily budget); this only refuses an
         empty message, a paused system and a build with no way to reach him.

@@ -84,7 +84,7 @@ def test_her_persona_leaves_the_address_to_her_manner_and_stays_short() -> None:
     assert "'sir'" not in persona  # "sir" is her Professional mode only
     assert "the Chief of Staff" in persona and CHIEF_NAME not in persona
     assert CHIEF_NAME not in MONA.brief
-    for name in ("Dev", "Ananya", "Meera", "Zoya"):
+    for name in ("Kiara", "Ananya", "Meera", "Zoya"):
         assert name in persona
     assert TEXTURE in MONA.brief and "'aap'" in TEXTURE
     assert "never invent" in persona

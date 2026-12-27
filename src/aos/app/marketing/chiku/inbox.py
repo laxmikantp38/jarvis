@@ -83,7 +83,7 @@ class ChikuInbox:
     reels: ReelMaker = field(default_factory=ReelMaker)
     followups: FollowUps | None = None
     briefs: BriefDesk | None = None
-    """Kabir's briefs: a briefed reel waits here until he has reviewed it."""
+    """Zara's briefs: a briefed reel waits here until she has reviewed it."""
     vision: Vision | None = None
     """Checks the reel shows no price; None blocks every job (the rule cannot be checked)."""
     check_screen: bool = False
@@ -148,7 +148,7 @@ class ChikuInbox:
         state = state_of(job)
         held = self.briefs is not None and self.briefs.hold(folder.name)
         if held and not state.get("approval_id"):
-            return False  # Kabir has not reviewed this reel yet
+            return False  # Zara has not reviewed this reel yet
         if status == "awaiting_video" or status not in WORKING | TERMINAL:
             return False
         if status in TERMINAL and not (status == "failed" and state.get("approval_id")):

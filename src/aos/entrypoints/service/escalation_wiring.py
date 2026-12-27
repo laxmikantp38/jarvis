@@ -29,7 +29,7 @@ from aos.domain.team.members import GROWTH
 from aos.domain.team.job import JobStatus
 
 DISCUSSED = frozenset({PLAN_TOOL, IDEA_TOOL})
-"""Approvals Kabir discusses with the owner on a call, as himself."""
+"""Approvals Zara discusses with the owner on a call, as herself."""
 _CLOSED = {
     Outcome.GRANTED: "approved",
     Outcome.USED: "approved",

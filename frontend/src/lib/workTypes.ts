@@ -22,7 +22,7 @@ export interface BoardJob {
   attempt: number;
   retry_of: string;
   parent: string;
-  /** The member who handed this job over (Kabir to Meera); empty when the owner asked. */
+  /** The member who handed this job over (Zara to Meera); empty when the owner asked. */
   requested_by?: string;
   requested_by_name?: string;
   depends_on: string[];

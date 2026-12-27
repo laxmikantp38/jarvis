@@ -59,11 +59,11 @@ class VoiceAppSettings(BaseModel):
         default_factory=lambda: {
             "chief": "Charon",
             "assistant": "Despina",
-            "engineer": "Puck",
+            "engineer": "Zephyr",
             "qa": "Kore",
             "manager": "Aoede",
             "producer": "Leda",
-            "growth": "Orus",
+            "growth": "Callirrhoe",
         }
     )
     """A prebuilt live voice per member key; keys not on today's team are accepted."""
