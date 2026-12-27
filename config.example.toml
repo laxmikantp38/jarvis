@@ -2,13 +2,13 @@
 # config.toml is git-ignored: it is machine state, not source.
 #
 # Every value here can be overridden by an environment variable using the
-# AOS_ prefix and __ for nesting, e.g. AOS_AGENT_NAME or AOS_TELEGRAM__ENABLED.
+# AOS_ prefix and __ for nesting, e.g. AOS_OWNER_NAME or AOS_TELEGRAM__ENABLED.
 #
 # Secrets never live here. They go to the OS credential store — see
 # `python run.py --set-secret <name>`.
 
-# The assistant's display name is NOT set here. It lives in .env as
-# AOS_AGENT_NAME (see .env.example) so it can change without touching source
+# The assistant's display name is NOT set here. It lives in
+# assistant-names.toml, or ASSISTANT_NAME (see .env.example), so it can change without touching source
 # or config (AD-9). Change it there and restart.
 
 # "dev" or "live".

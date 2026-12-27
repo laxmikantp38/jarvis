@@ -90,6 +90,7 @@ def _bot(settings: Settings, media: Media | None, watch: PollWatch | None) -> Ch
         paths.data_dir(settings.environment) / "media" / "voice",
         owner_id=settings.telegram.owner_user_id,
         watch=watch,
+        signature=settings.agent_name,
     )
     return RateLimitedChannel(telegram, settings.telegram.max_per_minute, time.monotonic, run_later)
 
@@ -102,7 +103,9 @@ def _account(settings: Settings, fallback: Channel, waiting: Callable[[], bool])
         log.info("no [telegram_caller] call_target; important messages stay with the bot")
         return None
     return TelegramAccountChannel(
-        AccountClient(KeyringSecretStore(), caller.call_target),
+        AccountClient(
+            KeyringSecretStore(), caller.call_target, signature=settings.agent_name
+        ),
         fallback=fallback,
         waiting=waiting,
         marker=paths.state_dir(settings.environment) / ACCOUNT_MARKER,

@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from aos.common.assistant_name import assistant_name
 from aos.platforms import posix
 
 LABEL = "local.aos.service"
@@ -45,13 +46,7 @@ def app_folder() -> Path:
 
 def display_name(root: Path) -> str:
     """The configured name, read here because no dependency may exist yet."""
-    settings = root / ".env"
-    lines = settings.read_text(encoding="utf-8").splitlines() if settings.is_file() else []
-    for line in lines:
-        key, _, value = line.partition("=")
-        if key.strip() == "AOS_AGENT_NAME" and value.strip():
-            return value.strip().strip("\"'")
-    return "Assistant"
+    return assistant_name(root)
 
 
 def app_info(name: str) -> bytes:

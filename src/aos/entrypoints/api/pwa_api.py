@@ -1,6 +1,6 @@
 """The installable-app manifest, so the interface opens as its own desktop window.
 
-Served by the API rather than as a file because the app's name is configuration (AOS_AGENT_NAME).
+Served by the API rather than as a file because the app's name is configuration (assistant-names.toml).
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ def register_pwa(app: FastAPI, runtime: Runtime) -> None:
     @app.get("/manifest.webmanifest")
     def app_manifest() -> JSONResponse:
         return JSONResponse(
-            manifest(runtime.settings.agent_name),
+            manifest(runtime.settings.agent_name.upper()),
             media_type="application/manifest+json",
             headers={"Cache-Control": "no-cache"},
         )

@@ -25,7 +25,7 @@ Single steps, from the repo root:
 - Tests live in `tests/unit/` and `tests/contract/` (104 `test_*.py` files). They use fakes, with no network
   calls, no real Telegram messages and no real social posts (a dry-run publisher records what would be sent).
 - Database tests migrate a throwaway file with the real Alembic migrations (`AOS_DATABASE_OVERRIDE`).
-- `tests/unit/test_naming_rule.py` fails if the configured assistant name (read from `AOS_AGENT_NAME` in the
+- `tests/unit/test_naming_rule.py` fails if the configured assistant name (read from `assistant-names.toml` or `ASSISTANT_NAME` in the
   environment or `.env`) appears in `src/`, `tests/`, `migrations/`, `run.py` or the frontend sources.
 - Ruff also enforces the code limits: at most 5 arguments, 50 statements and 10 branches per function, type
   annotations, security rules, no stray `print` outside entrypoints.

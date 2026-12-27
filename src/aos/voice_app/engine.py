@@ -28,6 +28,7 @@ from aos.app.devices.wake_client import WakeTurn
 from aos.app.identity.talk import TalkIdentity
 from aos.app.system.power import OFF_LINE
 from aos.app.team.companion import Companion
+from aos.domain.team.members import introduces_as
 from aos.ports.audio import AudioPort
 from aos.voice_app import activity as mark
 from aos.voice_app import arbiter, emergency, local_loop, manner
@@ -164,6 +165,9 @@ class Engine:
             self._post(chunk)
             if self.greeter is not None:
                 self.greeter.tick()
+
+    def introduction(self, member: str) -> str:
+        return introduces_as(self.parts.name) if member == CHIEF else ""
 
     def night(self) -> bool:
         """Within the quiet hours."""

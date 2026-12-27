@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from aos.common.assistant_name import meaning_of
 from aos.domain.team.personas import HONESTY, TEXTURE, VETERAN, persona_of
 from aos.domain.work.project import Division, resolve_key
 from aos.platforms import part
@@ -476,6 +477,20 @@ def roster(chief_name: str, growth_name: str = "Kabir") -> tuple[Member, ...]:
             workspaces=("ghumr",),
             division=Division.BUSINESS,
         ),
+    )
+
+
+def introduces(who: Member) -> str:
+    """How the assistant says its own name, in the words he used; the others have their briefs."""
+    return introduces_as(who.name) if who.key == CHIEF else ""
+
+
+def introduces_as(name: str) -> str:
+    meaning = meaning_of(name)
+    stands = f" ({meaning})" if meaning else ""
+    return (
+        f" Your name is {name}{stands}. Asked who you are, or introducing yourself, say it: "
+        f'"Main {name} hu" in Hinglish, "I am {name}" in English. You have no other name.'
     )
 
 

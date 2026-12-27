@@ -148,7 +148,7 @@ def test_the_mac_service_app_asks_for_the_microphone_and_is_built_once(
     from aos.platforms.mac import startup
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    (tmp_path / ".env").write_text("# name\nAOS_AGENT_NAME=Marvis\n")
+    (tmp_path / ".env").write_text("# name\nASSISTANT_NAME=Marvis\n")
     program = startup.build_app(tmp_path)
     if program is None:
         pytest.skip("no compiler here")

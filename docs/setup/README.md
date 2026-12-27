@@ -7,7 +7,8 @@ same everywhere; only the commands differ.
 2. **Run the setup script.** It can be run again at any time and does only what is missing: `.venv`,
    dependencies, the interface build (when Node.js is installed), `config.toml`, the database, the app
    window and the Telegram call library.
-3. **Name it.** Copy `.env.example` to `.env` and set `AOS_AGENT_NAME` and `AOS_OWNER_NAME`.
+3. **Name it.** Copy `.env.example` to `.env` and set `AOS_OWNER_NAME`; the assistant's own name comes from
+   `assistant-names.toml` (one per system), or `ASSISTANT_NAME` in `.env`.
 4. **Check `config.toml`.** It belongs to this computer and is never committed. Set `environment = "live"`
    for real use, and check every folder path in it (`[access]`, `[access.repos]`, `[studio]`, `[backup]`).
    A copy brought from another system still has that system's paths.

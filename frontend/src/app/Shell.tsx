@@ -351,7 +351,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [open]);
 
   useEffect(() => {
-    if (overview?.name) document.title = overview.name;
+    if (overview?.name) document.title = overview.name.toUpperCase();
   }, [overview?.name]);
 
   const collapse = () =>

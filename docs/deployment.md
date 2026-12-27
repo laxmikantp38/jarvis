@@ -25,8 +25,9 @@ This creates `.venv`, installs the project with its dev tools (`pip install -e "
 only on success), copies `config.example.toml` to `config.toml` if missing, creates `data/<env>/` and
 `logs/<env>/`, and runs `alembic upgrade head`. Then:
 
-1. Create `.env` from `.env.example` and set `AOS_AGENT_NAME` (the assistant's display name) and
-   `AOS_OWNER_NAME`.
+1. Create `.env` from `.env.example` and set `AOS_OWNER_NAME`. The assistant's name follows
+   the system (`assistant-names.toml`); `ASSISTANT_NAME` in `.env` gives this computer another one. The name
+   starts every Telegram message it sends, so two computers can be told apart.
 2. In `config.toml` set `environment = "live"` for real use (dev uses a throwaway database and stub channels
    that cannot message anyone), `[telegram] chat_id`, and review the rest. `run.py` reports settings that a
    newer `config.example.toml` added and your file lacks.

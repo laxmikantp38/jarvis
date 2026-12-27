@@ -423,7 +423,7 @@ def test_the_feed_is_newest_first_labelled_and_carries_the_policy(world) -> None
 def test_settings_show_each_value_with_the_key_it_lives_in(world) -> None:  # type: ignore[no-untyped-def]
     web, _team, _jobs, _desk, rt = world
     body = web.get("/api/settings/summary").json()
-    name = next(r for r in body["general"] if r["key"] == "AOS_AGENT_NAME")
+    name = next(r for r in body["general"] if r["key"] == "ASSISTANT_NAME")
     assert name["value"] == rt.settings.agent_name
     assert any(r["key"] == "timezone" and r["value"] == "Asia/Kolkata" for r in body["general"])
     assert any(r["key"] == "access.trusted_shell" for r in body["security"])

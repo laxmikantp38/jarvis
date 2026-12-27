@@ -32,6 +32,8 @@ from aos.adapters.channel.telegram_caller import (
     Secrets,
 )
 
+from aos.common.assistant_name import NEUTRAL, signed
+
 log = logging.getLogger(__name__)
 
 IDLE_SECONDS = 60.0
@@ -66,7 +68,10 @@ class AccountClient:
         *,
         library: Library = importlib.import_module,
         idle: float = IDLE_SECONDS,
+        signature: str = NEUTRAL,
     ) -> None:
+        self._signature = signature
+        """This computer's name, in front of everything it sends."""
         self._secrets = secrets
         self._target = target.strip().lstrip("@")
         self._library = library
@@ -96,7 +101,7 @@ class AccountClient:
         parse = self._plain()
 
         async def step(client: Any, peer: int) -> Any:
-            return await client.send_message(peer, text, parse_mode=parse)
+            return await client.send_message(peer, self._sign(text), parse_mode=parse)
 
         return _id(self._run(step, SEND_SECONDS))
 
@@ -104,7 +109,9 @@ class AccountClient:
         parse = self._plain()
 
         async def step(client: Any, peer: int) -> Any:
-            return await client.send_voice(peer, str(note), caption=caption, parse_mode=parse)
+            return await client.send_voice(
+                peer, str(note), caption=self._sign(caption), parse_mode=parse
+            )
 
         return _id(self._run(step, UPLOAD_SECONDS))
 
@@ -114,9 +121,12 @@ class AccountClient:
 
         async def step(client: Any, peer: int) -> Any:
             send = client.send_photo if photo else client.send_document
-            return await send(peer, str(path), caption=caption, parse_mode=parse)
+            return await send(peer, str(path), caption=self._sign(caption), parse_mode=parse)
 
         return _id(self._run(step, UPLOAD_SECONDS))
+
+    def _sign(self, text: str) -> str:
+        return signed(self._signature, text).rstrip()
 
     def read_new_replies(self, since: int) -> list[AccountReply]:
         """His text messages in the chat newer than message `since`, oldest first."""

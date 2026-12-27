@@ -34,6 +34,6 @@ function Inner() {
     drawBgBack(ctx, bg, sp.clock, dts, q, s);
     ctx.restore();
     drawDust(ctx, bg, w, h, sp.clock, dts, q);
-  }, 30, 1);
+  }, 20, 1);
   return <canvas ref={ref} aria-hidden data-fx="backdrop" className="absolute inset-0 h-full w-full opacity-[0.35]" />;
 }

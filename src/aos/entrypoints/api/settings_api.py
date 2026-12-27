@@ -137,7 +137,7 @@ def summary_of(runtime: Runtime) -> dict[str, Any]:
     n = s.notifications
     return {
         "general": [
-            row("Assistant name", s.agent_name, "AOS_AGENT_NAME", ENV_HELP),
+            row("Assistant name", s.agent_name, "ASSISTANT_NAME", ENV_HELP),
             row("Owner name", getattr(s, "owner_name", ""), "AOS_OWNER_NAME", ENV_HELP),
             row("Timezone", s.timezone, "timezone"),
         ],

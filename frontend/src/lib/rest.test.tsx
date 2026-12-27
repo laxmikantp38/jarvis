@@ -21,7 +21,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("rests after a quiet minute and wakes on the mouse", () => {
+it("rests after a quiet while and wakes on the mouse", () => {
   render(<Page />);
   expect(isResting()).toBe(false);
   act(() => void vi.advanceTimersByTime(QUIET_MS + 100));

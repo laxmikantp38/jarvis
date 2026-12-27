@@ -31,8 +31,9 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-CAPTION_LIMIT = 1024
-"""Telegram's limit for a photo or video caption; a longer card follows the media as text."""
+CAPTION_LIMIT = 1024 - 40
+"""Telegram's limit for a photo or video caption, less room for the name in front; a longer card
+follows the media as text."""
 MESSAGE_LIMIT = 4000
 """Under Telegram's 4,096 for a message; a card longer than this goes plain."""
 SHORT_CAPTION = 900

@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import (
     BaseSettings,
+    InitSettingsSource,
     PydanticBaseSettingsSource,
     SettingsConfigDict,
     TomlConfigSettingsSource,
@@ -33,6 +34,7 @@ from aos.adapters.system.voice_app_settings import (
     VoiceAppSettings as VoiceAppSettings,  # noqa: PLC0414
 )
 from aos.common import paths
+from aos.common.assistant_name import assistant_name
 from aos.domain.finance.money import Money
 from aos.domain.notification.policy import NotificationPolicy, TimeWindow
 from aos.domain.voice import pronounce
@@ -353,9 +355,9 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Neutral fallback only. The real name is AOS_AGENT_NAME in .env (git-ignored),
-    # so it can change without touching source or config (AD-9).
-    agent_name: str = "Assistant"
+    # The name of the computer it runs on (assistant-names.toml), or ASSISTANT_NAME in .env:
+    # never written in source (AD-9).
+    agent_name: str = Field(default_factory=assistant_name)
     # Shown in the greeting. AOS_OWNER_NAME in .env; never a real name in source.
     owner_name: str = "Owner"
     environment: Environment = "dev"
@@ -405,6 +407,11 @@ class Settings(BaseSettings):
         return ZoneInfo(self.timezone)
 
     @property
+    def name_plate(self) -> str:
+        """The name as titles show it: the window, its icons, the start-up banner."""
+        return self.agent_name.upper()
+
+    @property
     def is_live(self) -> bool:
         return self.environment == "live"
 
@@ -421,6 +428,8 @@ class Settings(BaseSettings):
         # without editing machine state.
         return (
             init_settings,
+            # The machine's own name, before an AOS_AGENT_NAME left over from an older set-up.
+            InitSettingsSource(settings_cls, {"agent_name": assistant_name()}),
             env_settings,
             dotenv_settings,
             TomlConfigSettingsSource(settings_cls),

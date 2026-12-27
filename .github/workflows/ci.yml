@@ -34,7 +34,7 @@ jobs:
 
       # AD-9: renaming the assistant must be a single configuration change.
       # The name may appear in config and docs, never in source. The test reads
-      # the name from AOS_AGENT_NAME, the one place it is set.
+      # the names from assistant-names.toml, the one place they are set.
       - name: Naming rule
         run: pytest tests/unit/test_naming_rule.py
 

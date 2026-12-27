@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 def _launch(settings: Settings) -> Launch:
     root = paths.project_root()
     python = part("window").gui_python(Path(sys.executable))
-    return Launch(python, root, settings.agent_name, root / ICON)
+    return Launch(python, root, settings.name_plate, root / ICON)
 
 
 def _install(settings: Settings) -> int:
@@ -66,7 +66,7 @@ def run_app(settings: Settings) -> int:
     from aos.desktop.start import Starter, clear_quit
 
     window = part("window")
-    window.own_entry(settings.agent_name, installed_shortcuts(settings.agent_name))
+    window.own_entry(settings.name_plate, installed_shortcuts(settings.name_plate))
     instance = SingleInstance(paths.project_root() / "data" / "desktop-app")
     try:
         instance.__enter__()
@@ -86,12 +86,12 @@ def run_app(settings: Settings) -> int:
         if clear_quit(flag):  # he had quit: opening the app starts everything again, now
             start()
         spec = WindowSpec(
-            title=settings.agent_name,
+            title=settings.name_plate,
             url=url,
             width=settings.app.window_width,
             height=settings.app.window_height,
             zoom=settings.app.zoom,
-            icon=window.icon_for(root / ICON, settings.agent_name),
+            icon=window.icon_for(root / ICON, settings.name_plate),
             storage=root / "data" / "desktop-app" / "webview",
             quit_flag=flag,
         )

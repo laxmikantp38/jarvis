@@ -121,6 +121,7 @@ class Conversation(Listening):
     async def setup(self) -> Setup:
         settings = self.parts.settings
         persona, title = await asyncio.to_thread(self._persona)
+        persona += self.engine.introduction(self.member)
         memory = await asyncio.to_thread(self._recap)
         wanted = manner.voice_for(self)
         voice = voice_or_default(wanted)

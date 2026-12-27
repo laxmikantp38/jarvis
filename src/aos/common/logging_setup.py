@@ -13,6 +13,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+from aos.common.assistant_name import assistant_name
 from aos.common.timeutil import isoformat_utc, utc_now
 
 REDACTED = "[redacted]"
@@ -57,11 +58,17 @@ class _RedactionFilter(logging.Filter):
 
 
 class _JsonFormatter(logging.Formatter):
+    def __init__(self) -> None:
+        super().__init__()
+        self._assistant = assistant_name().upper()
+        """Which computer's assistant wrote the line."""
+
     def format(self, record: logging.LogRecord) -> str:
         payload: dict[str, Any] = {
             "ts": isoformat_utc(utc_now()),
             "level": record.levelname,
             "logger": record.name,
+            "assistant": self._assistant,
             "message": _mask(record.getMessage()),
         }
         correlation = getattr(record, "correlation_id", None)

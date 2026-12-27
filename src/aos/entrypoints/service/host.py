@@ -122,7 +122,7 @@ class ServiceHost:
 
     def _announce(self) -> None:
         runtime = self._require_runtime()
-        name = self._settings.agent_name
+        name = self._settings.name_plate
         local = runtime.clock.now_local().strftime("%a %d %b, %H:%M")
         banner = f"\n  {name} is online.  {local}  ({self._settings.environment})"
         if not self._settings.is_live:
@@ -272,7 +272,7 @@ class ServiceHost:
 
         try:
             if runtime.voice_live.start(self._settings, publish, power):
-                name = self._settings.agent_name
+                name = self._settings.name_plate
                 print(f"  Voice:      listening for '{name}'." + chr(10), flush=True)
         except Exception:
             log.exception("the voice could not start")

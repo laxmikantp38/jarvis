@@ -37,6 +37,8 @@ from telegram.ext import (
 )
 from telegram.request import HTTPXRequest
 
+from aos.adapters.channel.signed_bot import SignedBot
+from aos.common.assistant_name import NEUTRAL, unsigned
 from aos.common.timeutil import utc_now
 from aos.ports.channel import SLASH_COMMANDS, DeliveryResult, InboundMessage, OutboundMessage
 from aos.ports.channel import MessageHandler as InboundHandler
@@ -103,7 +105,10 @@ class TelegramChannel:
         inbox: Path | None = None,
         owner_id: str = "",
         watch: PollWatch | None = None,
+        signature: str = NEUTRAL,
     ) -> None:
+        self._signature = signature
+        """This computer's name, in front of everything the bot sends."""
         self._watch = watch
         self._token = token
         self._chat_id = chat_id
@@ -182,10 +187,9 @@ class TelegramChannel:
             loop.close()
 
     async def _start_polling(self) -> Any:
-        builder = ApplicationBuilder().token(self._token)
-        if self._watch is not None:
-            builder = builder.get_updates_request(_WatchedRequest(self._watch))
-        application = builder.build()
+        polling = _WatchedRequest(self._watch) if self._watch is not None else None
+        bot = SignedBot(self._token, self._signature, polling)
+        application = ApplicationBuilder().bot(bot).build()
         # Only his chat. The bot can run commands on this machine, so a
         # stranger who finds it must get silence, not a refusal to probe.
         # And only him in it: the sender must be his own user id, never a bot.
@@ -251,7 +255,9 @@ class TelegramChannel:
             sender=str(message.chat_id),
             text=text,
             received_at=utc_now(),
-            reply_to_text=(quoted.text or quoted.caption or "") if quoted is not None else "",
+            reply_to_text=unsigned(self._signature, quoted.text or quoted.caption or "")
+            if quoted is not None
+            else "",
             secondhand=_secondhand(message),
         )
         # Hand back to the synchronous world; intake owns what happens next.

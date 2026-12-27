@@ -1,0 +1,10 @@
+# The assistant's name on each kind of computer. This file is the only place the names are written;
+# ASSISTANT_NAME in .env (or the environment) wins over it on one machine.
+
+[mac]
+name = "Rudra"
+meaning = "Rapid Understanding & Decision Resource Agent"
+
+[windows]
+name = "Shambhu"
+meaning = "Smart Helper & Automation Machine Built for Human Utility"

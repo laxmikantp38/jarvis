@@ -219,7 +219,7 @@ function CoreInner({ shape, vars }: { shape: CoreShape; vars: RefObject<HTMLDivE
     ctx.restore();
     drawMotes(ctx, w, h, st.clock, dts, motes, 1);
     if (bg) drawDust(ctx, bg, w, h, st.bgClock, dtb, q);
-  }, 30, shape.dpr);
+  }, 20, shape.dpr);
   const { vw, vh, glow } = shape;
   return (
     <div ref={root} aria-hidden data-fx="core" data-core={core} data-mic={mic ? "1" : "0"} data-voice={voice} style={{ filter: coreTint(voice) }} className="fx-core pointer-events-none absolute inset-0">

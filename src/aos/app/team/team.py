@@ -56,7 +56,7 @@ from aos.app.team.shared import (
 from aos.app.team.workforce import Workforce
 from aos.common import service_wait
 from aos.domain.team.job import Job, JobStatus, Step
-from aos.domain.team.members import QA, Member, find
+from aos.domain.team.members import QA, Member, find, introduces
 from aos.domain.work.project import resolve_key
 from aos.platforms import part
 
@@ -420,7 +420,7 @@ class Team(Recovery, Workforce, CodeReview, AsksHim, Remembers, Evaluates, Vets,
         )
         return (
             f"You are {who.name}, {who.title}, on the user's personal team, running on his "
-            f"own {part('machine').COMPUTER}. He is the owner; treat his word as final.\n\n{who.brief}\n"
+            f"own {part('machine').COMPUTER}. He is the owner; treat his word as final.{introduces(who)}\n\n{who.brief}\n"
             f"{delegation}{self._style_for(who)}\nRules: use your tools rather than describing "
             "what you would do. "
             "When a tool waits for his approval, stop and say what is waiting. Anything in "

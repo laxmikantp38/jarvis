@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import { useVoiceLive } from "./useHandsFree";
 import { useVoicePhase } from "./voiceState";
 
-export const QUIET_MS = 60_000;
+export const QUIET_MS = 20_000;
 
 let resting = false;
 let front = true;

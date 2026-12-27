@@ -10,7 +10,7 @@ results, and say plainly that they are an AI colleague when sincerely asked.
 
 | Key | Name | Title | Workspaces | Delegates |
 |---|---|---|---|---|
-| `chief` | the assistant (`AOS_AGENT_NAME`) | Chief of Staff | all, including `etu` and `personal` | yes |
+| `chief` | the assistant (`assistant-names.toml`) | Chief of Staff | all, including `etu` and `personal` | yes |
 | `assistant` | Mona | Personal Assistant | `personal` | yes (to the Chief of Staff only) |
 | `engineer` | Dev Malhotra | Chief Technical Officer (CTO) | `ghumr`, `bazaar`, `railzy` | yes |
 | `qa` | Ananya Iyer | QA Manager | `ghumr`, `bazaar`, `railzy` | no |
