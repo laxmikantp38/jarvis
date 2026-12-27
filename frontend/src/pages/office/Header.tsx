@@ -19,6 +19,7 @@ export interface HeaderProps {
   meeting: boolean;
   onMeeting: () => void;
   onLounge: () => void;
+  onRestart: () => void;
 }
 
 const ICON = "grid h-[46px] w-[46px] shrink-0 place-items-center rounded-xl text-white/85 hover:bg-white/10 hover:text-white";
@@ -69,6 +70,7 @@ export function Header(p: HeaderProps) {
     </>
   );
   const chatButton = <Act name="chat" label="Message the team" on={chat} onClick={() => setChat(!chat)} />;
+  const again = <Act name="restart" label={`Restart ${p.data.name}`} onClick={p.onRestart} />;
   if (p.system === "windows") {
     return (
       <header data-testid="office-header" className="absolute inset-x-0 top-0 z-20 flex items-center border-b border-[#4d7f9f]/50 pl-[18px] pr-[26px]" style={{ height: p.office.header, background: "linear-gradient(180deg,#02071a,#040d24)" }}>
@@ -79,7 +81,7 @@ export function Header(p: HeaderProps) {
           <h1 className="mt-[7px] flex items-center gap-4 font-display text-[26px] font-bold leading-none" style={{ color: p.office.accent }}>{name}<span className="rounded-lg border px-2 py-[3px] text-[15px] font-semibold" style={{ borderColor: p.office.accent }}>TEAM SCREEN</span></h1>
         </div>
         <p className="absolute left-1/2 flex -translate-x-1/2 items-center gap-[12px] text-[20px]"><i className="h-[12px] w-[12px] rounded-full" style={{ background: p.data.online ? p.office.accent : "#ff5a3c", boxShadow: `0 0 10px ${p.office.accent}` }} />Team <span style={{ color: p.office.accent }}>•&nbsp; {members}</span></p>
-        <div className="ml-auto flex items-center gap-[13px]">{tools}{chatButton}<Go to="/notifications" name="bell" label="Notifications" dot={waiting > 0} /><Go to="/settings" name="gear" label="Settings" /></div>
+        <div className="ml-auto flex items-center gap-[13px]">{tools}{chatButton}<Go to="/notifications" name="bell" label="Notifications" dot={waiting > 0} /><Go to="/settings" name="gear" label="Settings" />{again}</div>
       </header>
     );
   }
@@ -96,7 +98,7 @@ export function Header(p: HeaderProps) {
         <div className="ml-auto flex items-center gap-[6px]">
           <p className="mr-3 flex items-center gap-[10px] text-[18px]"><i className="h-[12px] w-[12px] rounded-full bg-[#2ee56b]" />{members}</p>
           <Go to="/notifications" name="bell" label="Notifications" dot={p.data.kpis.approvals > 0 || waiting > 0} />
-          <Clock data={p.data} />{tools}{chatButton}<Go to="/settings" name="gear" label="Settings" />
+          <Clock data={p.data} />{tools}{chatButton}<Go to="/settings" name="gear" label="Settings" />{again}
           <img src="/assets/studio/design/owner.webp" alt="" className="h-[42px] w-[42px] rounded-full object-cover ring-2 ring-white/40" />
         </div>
       </div>

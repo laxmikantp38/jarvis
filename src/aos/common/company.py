@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from aos.common.assistant_name import from_env_file
+
 log = logging.getLogger(__name__)
 
 FILE = "company.toml"
+ENV = "COMPANY_NAME"
+"""In the environment or `.env` it wins over the file, for one computer alone."""
 LONGEST = 40
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -29,10 +34,15 @@ def company(root: Path = ROOT) -> Company:
         raw = tomllib.loads((root / FILE).read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as failure:
         log.warning("%s could not be read: %s", FILE, failure)
-        return Company()
+        return Company(_chosen(root))
     logo = _words(raw.get("logo"))
     safe = logo if re.fullmatch(r"[\w-]+", logo) else ""
-    return Company(_words(raw.get("name")), _words(raw.get("tagline")), safe)
+    name = _chosen(root) or _words(raw.get("name"))
+    return Company(name, _words(raw.get("tagline")), safe)
+
+
+def _chosen(root: Path) -> str:
+    return _words(os.environ.get(ENV)) or _words(from_env_file(root, ENV))
 
 
 def _words(value: object) -> str:

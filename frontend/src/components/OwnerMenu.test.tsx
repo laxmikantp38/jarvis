@@ -44,3 +44,26 @@ it("keeps Shut down only inside the menu, as its last item", () => {
   const items = screen.getAllByRole("menuitem");
   expect(items[items.length - 1]).toBe(screen.getByTestId("shutdown-button"));
 });
+
+it("restarts after a yes: posts it and closes the window, which opens again by itself", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const fetched = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ ok: true, message: "" }), { status: 200 }));
+  const quit = vi.fn().mockResolvedValue(undefined);
+  (window as unknown as { pywebview: unknown }).pywebview = { api: { quit } };
+  render(<OwnerMenu />);
+  fireEvent.click(screen.getByTestId("owner-menu"));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Restart Marvis" }));
+  await waitFor(() => expect(quit).toHaveBeenCalled());
+  expect(fetched.mock.calls[0][0]).toBe("/api/system/restart");
+  expect(screen.getByRole("alert").textContent).toContain("Marvis is restarting");
+});
+
+it("stays open and says why when a restart could not begin", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ detail: "The restart could not begin; nothing was stopped." }), { status: 503 }));
+  render(<OwnerMenu />);
+  fireEvent.click(screen.getByTestId("owner-menu"));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Restart Marvis" }));
+  expect((await screen.findByRole("status")).textContent).toContain("nothing was stopped");
+  expect(screen.queryByRole("alert")).toBeNull();
+});

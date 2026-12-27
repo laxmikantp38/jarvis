@@ -44,7 +44,7 @@ TOP_SAFE, BOTTOM_SAFE = round(HEIGHT * 0.12), round(HEIGHT * 0.18)
 ZOOM = 0.12
 DIP_SECONDS = 0.2
 ENCODE = (
-    *("-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p"),
+    *("-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-threads", "2", "-pix_fmt", "yuv420p"),
     *("-r", str(FPS), "-video_track_timescale", "15360"),
 )
 

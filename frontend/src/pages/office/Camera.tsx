@@ -59,7 +59,7 @@ export function CameraPreview({ camera, onOpen, left, top }: { camera: OfficeCam
   );
 }
 
-/** The camera in the middle of the screen, 60 % of it, with its switch. */
+/** The camera in the middle of the screen, 80 % of it, with its switch. */
 export function CameraWindow({ camera, owner, now, zone, onClose }: { camera: OfficeCamera; owner: string; now?: string; zone?: string; onClose: () => void }) {
   const { state, on, wanted, note, id } = camera;
   const [busy, setBusy] = useState(false);
@@ -74,7 +74,7 @@ export function CameraWindow({ camera, owner, now, zone, onClose }: { camera: Of
     state.reload();
   };
   return (
-    <Modal label="Live camera" onClose={onClose} className="flex flex-col gap-3 p-4" style={{ width: "60vw", height: "60vh", minWidth: 340, minHeight: 300 }}>
+    <Modal label="Live camera" onClose={onClose} className="flex flex-col gap-3 p-4" style={{ width: "80vw", height: "80vh", minWidth: 340, minHeight: 300 }}>
       <header className="flex items-center gap-3">
         <Glyph name="camera" size={26} />
         <h2 className="font-display text-xl font-bold">Live Camera</h2>

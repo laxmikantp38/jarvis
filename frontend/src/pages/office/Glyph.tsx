@@ -15,6 +15,7 @@ const PATHS = {
   calendar: "M4 5.500h16V20H4zM4 10h16M8 3.500v4M16 3.500v4",
   person: "M12 11a4 4 0 100-8 4 4 0 000 8zM4.500 21c0-4 3.300-6.500 7.500-6.500s7.500 2.500 7.500 6.500",
   exit: "M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9",
+  restart: "M20 12a8 8 0 11-2.500-5.800M20 3v5h-5",
   menu: "M4 7h16M4 12h16M4 17h16",
 } as const;
 export type GlyphName = keyof typeof PATHS;

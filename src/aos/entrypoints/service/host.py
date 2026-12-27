@@ -11,7 +11,7 @@ import logging
 import signal
 import threading
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 from aos.adapters.system.file_instance_lock import FileInstanceLock
@@ -25,10 +25,12 @@ from aos.app.work.projects import SUPERSEDED, default_projects
 from aos.common import paths
 from aos.common.logging_setup import configure
 from aos.common.timeutil import utc_now
+from aos.desktop.again import spawn
 from aos.domain.scheduling.trigger import NotificationClass
 from aos.domain.work.social import default_accounts
 from aos.entrypoints.api.app import create_app
 from aos.entrypoints.api.server import LocalInterface
+from aos.entrypoints.service.limit_wiring import limits_for
 from aos.entrypoints.service.role_wiring import RoleFollower
 from aos.entrypoints.service.talking_wiring import bind as bind_talking
 from aos.entrypoints.service.talking_wiring import team_loop
@@ -85,7 +87,7 @@ class ServiceHost:
             self._follower = RoleFollower(self._runtime, self._report_missed)
             if self._runtime.quit is not None:  # started again: an old quit no longer applies
                 self._runtime.quit.clear()
-                self._runtime.quit.bind(self._stop.set)
+                self._runtime.quit.bind(self._stop.set, spawn)
             self._install_signal_handlers()
             self._announce()
             self._report_downtime()
@@ -302,7 +304,9 @@ class ServiceHost:
             channel.stop()
 
     def _start_watching(self) -> None:
-        self._require_runtime().watchdog.start()
+        runtime = self._require_runtime()
+        runtime.watchdog.limits = limits_for(runtime)
+        runtime.watchdog.start()
 
     def _on_inbound(self, message: InboundMessage) -> None:
         """Every channel converges here; none gets a private route in (AD-6)."""

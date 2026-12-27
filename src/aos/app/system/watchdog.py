@@ -47,6 +47,8 @@ class Watchdog:
         self._team = team
         self._disk_free = disk_free
         self._alert = alert
+        self.limits: Callable[[], list[tuple[str, str, str]]] = lambda: []
+        """Processes that grew too large (`limits.Limits`); set once the voice runs."""
         self._interval = interval
         self._sent: dict[str, datetime] = {}
         self._active: set[str] = set()
@@ -73,6 +75,9 @@ class Watchdog:
         raised += self._check_scheduler()
         raised += self._check_jobs()
         raised += self._check_disk()
+        for key, title, body in self.limits():
+            if self._tell(key, title, body, episode=False):
+                raised.append(key)
         return raised
 
     # --- what it looks at ------------------------------------------------------

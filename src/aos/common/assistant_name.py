@@ -31,14 +31,14 @@ def _known(root: Path) -> dict[str, dict[str, str]]:
         return {}
 
 
-def _from_env_file(root: Path) -> str:
+def from_env_file(root: Path, wanted: str = ENV) -> str:
     try:
         lines = (root / ".env").read_text(encoding="utf-8").splitlines()
     except OSError:
         return ""
     for line in lines:
         key, found, value = line.partition("=")
-        if found and key.strip() == ENV:
+        if found and key.strip() == wanted:
             return value.strip().strip("\"'")
     return ""
 
@@ -46,7 +46,7 @@ def _from_env_file(root: Path) -> str:
 def assistant_name(root: Path = ROOT, platform: str = sys.platform) -> str:
     """The override, else this system's own name, else a neutral word."""
     own = _known(root).get(SYSTEMS.get(platform, ""), {}).get("name", "")
-    name = os.environ.get(ENV, "").strip() or _from_env_file(root) or own or NEUTRAL
+    name = os.environ.get(ENV, "").strip() or from_env_file(root) or own or NEUTRAL
     return " ".join(name.split())[:LONGEST]
 
 

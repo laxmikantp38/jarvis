@@ -96,7 +96,7 @@ def add_music(  # noqa: PLR0913 - one mix and its few choices
     notes = ["the video stream was copied as it is" if copy else "the video was re-encoded to H.264"]
     notes.append("the original sound was kept under the music" if mixing else "no original sound")
     codec = ["-c:v", "copy"] if copy else [
-        "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-threads", "2", "-pix_fmt", "yuv420p",
     ]  # fmt: skip
     out.parent.mkdir(parents=True, exist_ok=True)
     run(

@@ -48,7 +48,7 @@ def test_each_system_has_its_own_name_and_the_override_wins(
 def test_the_real_file_names_both_computers_differently() -> None:
     mac, windows = assistant_name(platform="darwin"), assistant_name(platform="win32")
     assert mac and windows
-    if names.NEUTRAL not in {mac, windows} and not names._from_env_file(names.ROOT):
+    if names.NEUTRAL not in {mac, windows} and not names.from_env_file(names.ROOT):
         assert mac != windows
 
 

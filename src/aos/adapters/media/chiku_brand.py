@@ -69,7 +69,7 @@ def brand_and_mix(  # noqa: PLR0913 - one reel's facts
             "-i", str(video), "-stream_loop", "-1", "-ss", f"{start_seconds:.3f}",
             "-i", str(track), "-i", str(plate), "-i", str(end_card),
             "-filter_complex", graph, "-map", "[v]", "-map", "[a]",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-threads", "2", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "160k", "-t", f"{total:.3f}",
             "-movflags", "+faststart", str(out),
         )  # fmt: skip

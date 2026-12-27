@@ -7,6 +7,7 @@ care where the voice runs. While the process is starting or gone, the mic icon s
 from __future__ import annotations
 
 import base64
+import contextlib
 import logging
 import os
 import subprocess
@@ -16,6 +17,8 @@ import time
 from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
+
+import psutil  # type: ignore[import-untyped,unused-ignore]
 
 from aos.adapters.system.settings import Settings
 from aos.app.devices import wake_client
@@ -50,6 +53,15 @@ def engaged(state: dict[str, Any]) -> bool:
     if state.get("state") in SILENT:
         return False
     return state.get("phase") not in {"idle", "sleeping"} or bool(state.get("member"))
+
+
+def _end_tree(pid: int) -> None:
+    """The process and its own child (on Windows the interpreter is a child of its launcher)."""
+    with contextlib.suppress(psutil.Error):
+        process = psutil.Process(pid)
+        for each in (*process.children(recursive=True), process):
+            with contextlib.suppress(psutil.Error):
+                each.kill()
 
 
 class VoiceProcess:
@@ -148,6 +160,22 @@ class VoiceProcess:
             self._again = threading.Timer(wait, self._launch)
             self._again.daemon = True
             self._again.start()
+
+    @property
+    def pid(self) -> int | None:
+        return self._process.pid if self._process is not None and self._ready else None
+
+    def answers(self) -> bool:
+        try:
+            self._call("snapshot")
+        except PipeError:
+            return False
+        return True
+
+    def end_stuck(self) -> None:
+        """End the process; it is started again like after any other stop."""
+        if self._process is not None:
+            _end_tree(self._process.pid)
 
     # ------------------------------------------------------------------ what it tells and asks us
 

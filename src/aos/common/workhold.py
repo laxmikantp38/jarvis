@@ -125,6 +125,17 @@ class Hold:
             with self._change:
                 self._workers.remove(worker)
 
+    @contextlib.contextmanager
+    def turn(self) -> Iterator[None]:
+        """Wait for the heavy work before this one; meanwhile this thread counts as resting."""
+        worker: _Worker | None = getattr(self._mine, "worker", None)
+        if worker is not None:
+            worker.resting = True
+        with ONE_AT_A_TIME:
+            if worker is not None:
+                worker.resting = False
+            yield
+
     # ------------------------------------------------------------------ heavy processes
 
     def adopt(self, pid: int, what: str) -> _Helper | None:
@@ -134,6 +145,7 @@ class Hold:
         except psutil.Error:  # already finished
             return None
         lower(process)
+        _half(process)
         helper = _Helper(what, process)
         with self._change:
             self._helpers.append(helper)
@@ -156,6 +168,11 @@ class Hold:
         if helper.held:
             _each(helper.process, "resume")
             helper.held = False
+
+    def helpers(self) -> list[tuple[str, psutil.Process]]:
+        """The heavy processes that run or wait now, for the memory limit."""
+        with self._change:
+            return [(h.what, h.process) for h in self._helpers]
 
     def shut_seconds(self) -> float:
         with self._change:
@@ -207,6 +224,18 @@ def raise_own() -> None:
 
 
 HOLD = Hold()
+ONE_AT_A_TIME = threading.Lock()
+"""Held by the one heavy process there may be; the next one waits for it."""
+HEAVY_CORES = max(1, (psutil.cpu_count() or 2) // 2)
+"""Heavy work never gets more than half of the computer, however many threads it starts."""
+
+
+def _half(process: psutil.Process) -> None:
+    """Keep it, and whatever it starts, on some of the cores. macOS has no such setting: there the
+    low priority and the encoder's own thread limit do it."""
+    if hasattr(process, "cpu_affinity"):
+        with contextlib.suppress(psutil.Error, OSError, ValueError):
+            process.cpu_affinity(process.cpu_affinity()[-HEAVY_CORES:])
 
 
 def wait_for(process: subprocess.Popen[bytes], timeout: float, hold: Hold = HOLD) -> int:
@@ -224,10 +253,12 @@ def wait_for(process: subprocess.Popen[bytes], timeout: float, hold: Hold = HOLD
 def run_heavy(
     command: list[str], timeout: float, what: str, hold: Hold = HOLD
 ) -> subprocess.CompletedProcess[str]:
-    """Like `subprocess.run` with its output captured, as a process the talk can suspend."""
+    """Like `subprocess.run` with its output captured, as a process the talk can suspend.
+
+    One at a time: a second one waits for its turn, and the wait is not part of its timeout."""
     import tempfile  # noqa: PLC0415 - only for heavy work
 
-    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+    with hold.turn(), tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         # Files, not pipes: a suspended process never leaves a reader hanging on one.
         process = subprocess.Popen(  # noqa: S603 - list args, no shell; built by our own callers
             command, stdin=subprocess.DEVNULL, stdout=out, stderr=err

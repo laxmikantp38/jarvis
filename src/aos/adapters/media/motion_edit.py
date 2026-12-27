@@ -19,7 +19,8 @@ from aos.adapters.media.ffmpeg_editor import _end_frame, _workspace
 from aos.adapters.media.ffmpeg_tools import duration, run
 from aos.adapters.media.ffmpeg_video import pick_track
 from aos.adapters.media.motion_frames import Prepared, prepare
-from aos.adapters.media.motion_plan import FLASH, HEIGHT, WIDTH, Shot, flatlay, lookbook, single
+from aos.adapters.media.motion_plan import FLASH, Shot, flatlay, lookbook, single
+from aos.adapters.media.render_worker import render
 from aos.adapters.media.motion_regions import FLATLAY, RegionFinder, Regions
 from aos.adapters.media.reel_layout import Placement
 from aos.domain.marketing.asset import MOTION_EDIT

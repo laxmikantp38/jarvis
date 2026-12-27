@@ -34,7 +34,8 @@ from aos.adapters.media.motion_regions import Box
 from aos.adapters.media.reel_text import PosterLayer
 
 FPS = 30
-WORKERS = 3
+WORKERS = 1
+"""One: with three, and an encoder on every core, a reel took the whole computer."""
 """Frames drawn at once; leaves a core for ffmpeg and the rest of the machine."""
 LANCZOS, BILINEAR, BICUBIC = (
     Image.Resampling.LANCZOS,

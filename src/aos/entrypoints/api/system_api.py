@@ -29,7 +29,7 @@ NO_STORE = {"Cache-Control": "no-store"}
 CHANGED = "That could not be carried out. It is in the log."
 
 
-def register_system_api(app: FastAPI, runtime: Runtime) -> None:
+def register_system_api(app: FastAPI, runtime: Runtime) -> None:  # noqa: PLR0915
     guard = [Depends(local_only(runtime))]
 
     @app.get("/api/health")
@@ -106,6 +106,23 @@ def register_system_api(app: FastAPI, runtime: Runtime) -> None:
         await run_in_threadpool(lambda: switch.request(source))
         name = runtime.settings.agent_name
         message = f"{name} is shutting down. Open {name} again to start it."
+        return JSONResponse({"ok": True, "message": message}, headers=NO_STORE)
+
+    @app.post("/api/system/restart", dependencies=guard)
+    async def restart_everything(http: HttpRequest) -> JSONResponse:
+        """Stop the service and the window, then open both again; must say it is confirmed."""
+        body = await json_body(http)
+        if body.get("confirm") is not True:
+            raise HTTPException(400, "Restarting must be confirmed.")
+        switch = getattr(runtime, "quit", None)
+        if switch is None:
+            raise HTTPException(503, "Restarting is not available in this run.")
+        try:
+            await run_in_threadpool(lambda: switch.restart(text(body, "source") or "app"))
+        except OSError as failure:
+            why = "The restart could not begin; nothing was stopped."
+            raise HTTPException(503, why) from failure
+        message = f"{runtime.settings.agent_name} is restarting. It opens again by itself."
         return JSONResponse({"ok": True, "message": message}, headers=NO_STORE)
 
     @app.post("/api/system/stop", dependencies=guard)

@@ -3,7 +3,7 @@ import { change } from "../lib/api";
 import { systemHealth } from "../lib/health";
 import { useLive } from "../lib/live";
 import { useResource } from "../lib/resource";
-import { ShuttingDown, useShutdown } from "./shutdown";
+import { Restarting, ShuttingDown, useRestart, useShutdown } from "./shutdown";
 import { Chip, ITEM, type Tone } from "./status/Chip";
 import { emergencyStop } from "./status/emergency";
 import { StatusPill } from "./StatusPill";
@@ -36,6 +36,7 @@ export function PowerSwitch() {
   const [said, setSaid] = useState("");
   const name = overview?.name ?? "";
   const shutdown = useShutdown(name);
+  const again = useRestart(name);
   const [state, setState] = useState<PowerState | null>(null);
   // Faster while a job is still finishing its step, so PAUSING turns OFF soon after it parks.
   const power = useResource<PowerBody>("/api/system/power", overview?.paused ?? null, state === "pausing" ? 3000 : 15_000);
@@ -63,9 +64,10 @@ export function PowerSwitch() {
   };
 
   if (shutdown.stopped) return <ShuttingDown name={name} />;
+  if (again.restarting) return <Restarting name={name} />;
 
   return (
-    <Chip caption="System" value={powerLabel(current)} detail={detail} icon={ICON} tone={tone} popup="menu" testid="power-switch" data={{ "data-state": current.state }} said={shutdown.error || said} onDismiss={() => { setSaid(""); shutdown.clearError(); }}>
+    <Chip caption="System" value={powerLabel(current)} detail={detail} icon={ICON} tone={tone} popup="menu" testid="power-switch" data={{ "data-state": current.state }} said={shutdown.error || again.error || said} onDismiss={() => { setSaid(""); shutdown.clearError(); again.clearError(); }}>
       {(close) => (
         <>
           <div className="mb-2 flex justify-center">
@@ -84,6 +86,10 @@ export function PowerSwitch() {
           <button type="button" role="menuitem" className={`${ITEM} text-bad`} disabled={busy} onClick={() => { close(); void act(emergencyStop, STOP_CONFIRM); }}>
             Emergency stop
             <span className="block text-xs text-ink-dim">Pause now and cancel every open job.</span>
+          </button>
+          <button type="button" role="menuitem" data-testid="system-restart" className={`${ITEM} mt-2 border border-cyan/50 bg-cyan/10 font-semibold text-cyan`} disabled={!name} onClick={() => { close(); void again.restart(); }}>
+            Restart {name}
+            <span className="block text-xs font-normal text-ink-dim">Closes everything and opens it again by itself.</span>
           </button>
           <button type="button" role="menuitem" data-testid="system-shutdown" className={`${ITEM} mt-2 border border-bad/60 bg-bad/15 font-semibold text-bad`} disabled={shutdown.busy || !name} onClick={() => { close(); void shutdown.shutDown(); }}>
             Shut down {name} completely

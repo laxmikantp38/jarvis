@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 STOP_AFTER_S = 1.5
 """Long enough for the HTTP reply (and the app's own close) before the service goes."""
 HARD_EXIT_AFTER_S = 60.0
-SOURCES = frozenset({"app", "voice"})
+SOURCES = frozenset({"app", "voice", "limits"})
 
 Emit = Callable[..., Any]
 
@@ -43,13 +43,17 @@ class QuitSwitch:
         self._now = now
         self._stop_after_s = stop_after_s
         self._hard_exit = hard_exit
+        self._reopen: Callable[[int], object] | None = None
         self._stop: Callable[[], None] | None = None
         self._lock = threading.Lock()
         self._requested = False
 
-    def bind(self, stop: Callable[[], None]) -> None:
-        """The service's own clean stop (the host sets this once it is running)."""
-        self._stop = stop
+    def bind(
+        self, stop: Callable[[], None], reopen: Callable[[int], object] | None = None
+    ) -> None:
+        """The service's own clean stop, and what opens everything again after this process id
+        has ended (the host sets both once it is running)."""
+        self._stop, self._reopen = stop, reopen
 
     def clear(self) -> None:
         """A service that starts is wanted: a quit left behind no longer applies."""
@@ -78,6 +82,18 @@ class QuitSwitch:
         timer.daemon = True
         timer.start()
         return True
+
+    def restart(self, source: str) -> bool:
+        """Quit, and have everything opened again. False when a quit was already under way.
+
+        Raises OSError, with nothing stopped, when what opens it again could not be started."""
+        if self._reopen is None:
+            msg = "restarting is not available in this run"
+            raise OSError(msg)
+        if self._requested:
+            return False
+        self._reopen(os.getpid())
+        return self.request(source)
 
     def _go(self) -> None:
         if self._stop is None:

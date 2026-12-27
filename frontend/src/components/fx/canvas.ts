@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 import { onFrame } from "../../lib/motion";
-import { BEAT_MS, beatOf } from "../../lib/pace";
+import { beatOf } from "../../lib/pace";
 import { isResting, onRest } from "../../lib/rest";
 import { governFrame } from "./quality";
 
@@ -9,6 +9,8 @@ import { governFrame } from "./quality";
 export const MAX_DPR = 1.5;
 
 export type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number, now: number, dt: number) => void;
+
+const SLOW_FPS = 20;
 
 /**
  * A transparent canvas that fills its box and is redrawn from the page's one frame loop, at most `fps`
@@ -36,7 +38,7 @@ export function useCanvasLoop(draw: Draw, fps = 60, maxDpr = MAX_DPR): RefObject
     watch?.observe(canvas);
     const gap = 1000 / fps - 2;
     // A slow canvas draws on the page's shared beat, in the same picture as everything else that moves.
-    const onBeat = fps <= 1000 / BEAT_MS + 4;
+    const onBeat = fps <= SLOW_FPS;
     let lastDraw = -1e9;
     const draw = (now: number, dt: number) => {
       governFrame(now);

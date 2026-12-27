@@ -187,8 +187,8 @@ it("opens the camera large in the middle, and says plainly when there is none", 
   fireEvent.click(bar.getByRole("button", { name: "Camera" }));
   const large = screen.getByRole("dialog", { name: "Live camera" });
   await waitFor(() => expect(large.textContent).toContain("No camera was found."));
-  expect(large.style.width).toBe("60vw");
-  expect(large.style.height).toBe("60vh");
+  expect(large.style.width).toBe("80vw");
+  expect(large.style.height).toBe("80vh");
   expect(large.textContent).toContain("Turn camera off");
 });
 

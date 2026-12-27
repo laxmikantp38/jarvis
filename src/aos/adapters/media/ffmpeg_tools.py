@@ -105,8 +105,8 @@ def encode(frames: Iterable[Image.Image], size: tuple[int, int], fps: int, out: 
     command = [
         binary(), "-hide_banner", "-loglevel", "error", "-y",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{size[0]}x{size[1]}", "-r", str(fps),
-        "-i", "-", "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "19",
-        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out),
+        "-i", "-", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
+        "-threads", "1", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out),
     ]  # fmt: skip
     count = 0
     with tempfile.TemporaryFile() as errors:

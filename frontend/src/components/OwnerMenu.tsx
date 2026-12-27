@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLive } from "../lib/live";
-import { ShuttingDown, useShutdown } from "./shutdown";
+import { Restarting, ShuttingDown, useRestart, useShutdown } from "./shutdown";
 
 /** The owner's picture from the design; initials if it cannot load. */
 function OwnerPhoto({ owner }: { owner: string }) {
@@ -21,7 +21,9 @@ export function OwnerMenu() {
   const owner = overview?.owner ?? "Owner";
   const name = overview?.name ?? "";
   const [open, setOpen] = useState(false);
-  const { busy, error: said, stopped, shutDown, clearError } = useShutdown(name);
+  const { busy, error, stopped, shutDown, clearError } = useShutdown(name);
+  const again = useRestart(name);
+  const said = error || again.error;
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -59,6 +61,10 @@ export function OwnerMenu() {
             {owner}
             <span className="block text-xs font-normal text-ink-dim">Owner &amp; CEO</span>
           </p>
+          <button type="button" role="menuitem" data-testid="restart-button" title="Closes everything and opens it again by itself" disabled={!name} onClick={() => { setOpen(false); void again.restart(); }} className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-cyan hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 12a8 8 0 11-2.5-5.800M20 3v5h-5" /></svg>
+            Restart {name}
+          </button>
           <button type="button" role="menuitem" data-testid="shutdown-button" title={`Shut down ${name} completely: this screen, the service and everything it runs`} disabled={busy || !name} onClick={() => { setOpen(false); void shutDown(); }} className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-bad hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M12 3v9M6.3 6.3a8 8 0 1011.4 0" /></svg>
             Shut down {name}
@@ -68,10 +74,11 @@ export function OwnerMenu() {
       {said && !open && (
         <div role="status" className="absolute right-0 top-full z-30 mt-2 flex w-80 items-start gap-2 rounded-xl border border-cyan/30 bg-[#0b1a2e] p-3 text-xs text-ink shadow-[0_0_18px_rgba(0,191,255,0.25)]">
           <span className="min-w-0 flex-1">{said}</span>
-          <button type="button" aria-label="Dismiss" className="text-ink-dim hover:text-ink" onClick={clearError}>×</button>
+          <button type="button" aria-label="Dismiss" className="text-ink-dim hover:text-ink" onClick={() => { clearError(); again.clearError(); }}>×</button>
         </div>
       )}
       {stopped && <ShuttingDown name={name} />}
+      {again.restarting && <Restarting name={name} />}
     </div>
   );
 }

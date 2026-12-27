@@ -12,6 +12,7 @@ import { fetchTalking, useTalking } from "../lib/talking";
 import { fetchVoiceLive, setVoiceMuted, useVoiceLive } from "../lib/useHandsFree";
 import { NameCard, WallSign } from "./office/Cards";
 import type { Seated } from "./office/Cards";
+import { Restarting, useRestart } from "../components/shutdown";
 import { CameraPreview, CameraWindow, useOfficeCamera } from "./office/Camera";
 import { Controls } from "./office/Controls";
 import { Header } from "./office/Header";
@@ -71,6 +72,8 @@ export function Office() {
   const micOff = voice.muted || voice.state === "muted" || voice.state === "off" || !voice.enabled;
   const paused = talking?.paused === true;
 
+  const again = useRestart(overview?.name ?? "");
+
   const act = async (what: string, run: () => Promise<string>) => {
     setBusy(what);
     setSaid(await run());
@@ -99,7 +102,7 @@ export function Office() {
       <div className="absolute left-0 top-0 origin-top-left" style={{ width: shown, height: height / scale, transform: `scale(${scale})` }}>
         {!overview ? <p className="p-10 text-[22px] text-ink-dim">Loading...</p> : (
           <>
-            <Header office={office} system={system} data={overview} online={overview.online ? members.length + 1 : 0} micOff={micOff} onMic={() => void mic()} onCamera={() => setOpen("camera")} meeting={Boolean(meeting)} onMeeting={() => void toggleMeeting()} onLounge={() => setOpen("live")} />
+            <Header office={office} system={system} data={overview} online={overview.online ? members.length + 1 : 0} micOff={micOff} onMic={() => void mic()} onCamera={() => setOpen("camera")} meeting={Boolean(meeting)} onMeeting={() => void toggleMeeting()} onLounge={() => setOpen("live")} onRestart={() => void again.restart()} />
             <div className="absolute" style={{ left: (shown - DESIGN_W) / 2, top: spare, width: DESIGN_W, height: office.bottom, overflow: "clip", clipPath: `inset(${office.header}px 0 0 0)` }}>
               <img alt="" draggable={false} src={artUrl(system, "scene")} className="absolute left-0 top-0 max-w-none" style={{ width: DESIGN_W, height: 1152 }} />
               <WallSign office={office} system={system} company={overview.company} />
@@ -112,9 +115,9 @@ export function Office() {
               ))}
               {!chat && <Controls office={office} system={system} micOff={micOff} cameraOn={camera.on} paused={paused} waiting={waiting} busy={busy} onMic={() => void mic()} onCamera={() => setOpen("camera")} onScreen={() => go("/desktop")} onHand={() => void hand()} onChat={() => setChat(true)} onMore={() => setOpen("more")} onStop={() => void stop()} />}
               <CameraPreview camera={camera} onOpen={() => setOpen("camera")} left={DESIGN_W / 2} top={office.header + 10} />
-              {said && (
+              {(said || again.error) && (
                 <p role="status" className="absolute left-1/2 z-20 flex max-w-[900px] -translate-x-1/2 items-center gap-4 rounded-2xl border bg-[#0b1a2e] px-5 py-3 text-[20px]" style={{ top: office.bar[1] - 84, borderColor: office.accent }}>
-                  {said}<button type="button" aria-label="Dismiss" onClick={() => setSaid("")}>×</button>
+                  {said || again.error}<button type="button" aria-label="Dismiss" onClick={() => { setSaid(""); again.clearError(); }}>×</button>
                 </p>
               )}
             </div>
@@ -122,6 +125,7 @@ export function Office() {
         )}
       </div>
 
+      {again.restarting && <Restarting name={overview?.name ?? ""} />}
       {picked && <MemberModal member={picked} onClose={() => setSelected("")} />}
       {open === "camera" && <CameraWindow camera={camera} owner={overview?.owner || "Owner"} now={overview?.now} zone={overview?.zone} onClose={() => setOpen("")} />}
       {open === "live" && overview && (
