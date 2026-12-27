@@ -393,6 +393,16 @@ def test_other_host_gets_a_plain_body(monkeypatch: pytest.MonkeyPatch) -> None:
         assert absent not in body
 
 
+def test_cloudflare_is_asked_for_a_whole_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its own default stops at 256 tokens, in the middle of a sentence."""
+    seen = capture(monkeypatch)
+    base = "https://api.cloudflare.com/client/v4/accounts/a/ai/v1"
+    OpenAICompatibleProvider("k", "m", base_url=base).converse([{"role": "user", "content": "x"}])
+    body = body_of(seen[0])
+    assert body["max_tokens"] == nvidia.CLOUDFLARE_MAX_TOKENS
+    assert "temperature" not in body
+
+
 def test_a_dropped_connection_becomes_model_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
     def broken(request: object, timeout: float = 0) -> object:
         raise ConnectionResetError("reset")

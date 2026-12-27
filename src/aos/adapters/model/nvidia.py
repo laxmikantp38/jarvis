@@ -40,6 +40,7 @@ log = logging.getLogger(__name__)
 NVIDIA_BASE = "https://integrate.api.nvidia.com/v1"
 DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 MAX_TOKENS = 16_384
+CLOUDFLARE_MAX_TOKENS = 8_192
 # No streaming, so the socket is silent until the whole answer is ready.
 TIMEOUT = 600
 RATE_LIMITED = 429
@@ -74,6 +75,10 @@ class OpenAICompatibleProvider:
     def _is_nvidia(self) -> bool:
         host = urllib.parse.urlparse(self.base_url).hostname or ""
         return host == "nvidia.com" or host.endswith(".nvidia.com")
+
+    @property
+    def _is_cloudflare(self) -> bool:
+        return urllib.parse.urlparse(self.base_url).hostname == "api.cloudflare.com"
 
     @property
     def runs_locally(self) -> bool:
@@ -111,6 +116,9 @@ class OpenAICompatibleProvider:
             # Low effort skips the reasoning pass; anything else keeps it.
             thinking = self.effort != "low" and not self.no_thinking
             request["chat_template_kwargs"] = {"enable_thinking": thinking}
+        elif self._is_cloudflare:
+            # Its default is 256 tokens, reasoning included: answers stopped mid-sentence.
+            request["max_tokens"] = CLOUDFLARE_MAX_TOKENS
         functions = [_function(tool) for tool in tools or [] if "input_schema" in tool]
         if functions:
             request["tools"] = functions
