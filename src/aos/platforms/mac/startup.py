@@ -59,6 +59,8 @@ def app_info(name: str) -> bytes:
             "CFBundlePackageType": "APPL",
             "LSUIElement": True,
             "NSMicrophoneUsageDescription": f"{name} listens for its name and hears what you say.",
+            # Without this macOS ends the whole service the moment it opens the camera.
+            "NSCameraUsageDescription": f"{name} sees you while you talk, when the camera is on.",
             "NSAppleEventsUsageDescription": f"{name} opens and controls apps when you ask.",
         }
     )
@@ -67,7 +69,8 @@ def app_info(name: str) -> bytes:
 def build_app(root: Path) -> Path | None:
     """The app's program, built once; None when this Mac has no compiler.
 
-    An unchanged app is left alone: macOS ties the microphone permission to this exact build.
+    An unchanged app is left alone: macOS ties the microphone and camera permissions to this
+    exact build.
     """
     contents = app_folder() / "Contents"
     program, info = contents / "MacOS" / "service", contents / "Info.plist"

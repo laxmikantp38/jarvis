@@ -55,6 +55,7 @@ System Settings > Privacy & Security. They are asked in the assistant's name whe
 the terminal's or editor's name when it was started there:
 
 - **Microphone:** voice.
+- **Camera:** so the personal assistant can see you in a talk. The camera icon in the app turns it off.
 - **Accessibility:** typing into other apps.
 - **Screen Recording:** screenshots.
 - **Automation:** controlling other apps, restart and shut down.
