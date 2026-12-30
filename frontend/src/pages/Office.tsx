@@ -17,7 +17,6 @@ import { fetchVoiceLive, useVoiceLive } from "../lib/useHandsFree";
 import { NameCard, WallSign } from "./office/Cards";
 import type { Seated } from "./office/Cards";
 import { CameraPreview, CameraWindow, useOfficeCamera } from "./office/Camera";
-import { CloseUp } from "./office/CloseUp";
 import { MeetingRoom } from "./office/MeetingRoom";
 import { MemberModal } from "./office/MemberModal";
 import { Rail } from "./office/Rail";
@@ -116,7 +115,6 @@ export function Office() {
   const speaker = members.find((m) => voice.member !== "" && (m.key === voice.member || m.name.split(" ")[0] === voice.member.split(" ")[0]))?.key;
   /** The two at the front desk face the room, and turn to each other for as long as they talk. */
   const pose = speaker !== "assistant" ? "front" : step === "answer" ? "answer" : "listen";
-  const nameOf = (key: string) => members.find((m) => m.key === key)?.name.split(" ")[0] ?? "";
   const speaks = (key: string) => (step === "owner" && key === OWNER) || (step === "answer" && speaker === key);
 
   const chief: Seated = { key: OWNER, name: overview?.owner || "Owner", title: system === "mac" ? "Founder & CEO" : "CEO & Founder", pose: "idle", task: "", progress: null };
@@ -155,7 +153,6 @@ export function Office() {
                   ))}
                 </div>
               </div>
-              {system === "windows" && <CloseUp on={pose !== "front"} name={nameOf("assistant")} speaking={pose === "answer"} left={96} top={676} />}
               <CameraPreview camera={camera} onOpen={() => setOpen("camera")} left={system === "windows" ? 690 : DESIGN_W / 2} top={top + 8} />
             </div>
           </>

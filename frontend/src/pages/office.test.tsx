@@ -307,13 +307,9 @@ it("has the two in front face the room, and turn to each other only while they t
   };
   expect(pose({})).toBe("front");
   expect(pose({ state: "listening", phase: "listening", member: "Mona" })).toBe("listen");
-  expect(screen.getByTestId("close-up").textContent).toBe("Mona is listening");
   expect(pose({ state: "speaking", phase: "responding", member: "Mona" })).toBe("answer");
-  expect(screen.getByTestId("close-up").textContent).toBe("Mona is speaking"); // her face, close up, only in a talk with her
-  expect(screen.getByTestId("close-up").querySelectorAll('[data-angle][data-on="true"]')).toHaveLength(1);
   expect(pose({ state: "listening", phase: "follow_up", member: "Mona" })).toBe("listen");
   expect(pose({ state: "speaking", phase: "responding", member: "Kiara" })).toBe("front");
-  await waitFor(() => expect(screen.queryByTestId("close-up")).toBeNull());
   expect(pose({})).toBe("front");
 });
 
