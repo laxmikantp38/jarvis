@@ -8,7 +8,6 @@ dates and figures are these and no others.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
 
 
 @dataclass(frozen=True)
@@ -109,9 +108,17 @@ REAL = (
 )
 
 
+SHORTEST_NAME = 4
+"""Shorter words in a title ("The", "How") name nobody."""
+
+
 def real_story(turn: int) -> RealStory:
     return REAL[turn % len(REAL)]
 
 
-def of_the_day(day: date) -> int:
-    return day.toordinal() % len(REAL)
+def is_of(text: str, turn: int) -> bool:
+    """Whether a story he was sent is this one: it names who or what the title names."""
+    names = [
+        w for w in real_story(turn).title.split() if w[0].isupper() and len(w) >= SHORTEST_NAME
+    ]
+    return any(name in text for name in names)

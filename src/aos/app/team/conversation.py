@@ -11,7 +11,7 @@ import contextvars
 import logging
 import threading
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -26,6 +26,7 @@ from aos.domain.team.conversation import (
     thread_text,
     tokens_of,
 )
+from aos.domain.team.stories import in_short, is_story
 from aos.ports.persistence.conversation import ConversationRepository
 
 log = logging.getLogger(__name__)
@@ -285,6 +286,7 @@ class Conversation:
         window = self.repo.active(thread, self.max_messages + 2)
         mine = {job_id, origin} - {""}
         earlier = [m for m in window if m.id < asked.id and m.job_id not in mine]
+        earlier = [replace(m, text=in_short(m.text)) if is_story(m.text) else m for m in earlier]
         summary = ""
         if job_member in {CHIEF, thread}:  # the chief's own, or a member's own thread
             summary = self.repo.summary(thread).text[:SUMMARY_CHARS]

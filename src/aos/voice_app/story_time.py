@@ -11,11 +11,8 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from datetime import date
-from itertools import count
 from typing import TYPE_CHECKING, Any
 
-from aos.domain.team.business_stories import of_the_day, real_story
 from aos.domain.team.members import ASSISTANT
 from aos.voice_app.sleep_music import FADE_OUT_S, SleepMusic
 
@@ -35,8 +32,6 @@ START_S = 8.0
 """For her to begin a part before she could be asked for another."""
 QUICK_FADE_S = 1.5
 NEAR_END_S = 180.0
-_told = count()
-"""How many real stories she was given since the start: the next one is always another."""
 
 DECLARATION: dict[str, Any] = {
     "name": NAME,
@@ -87,7 +82,11 @@ def run(talk: Conversation, args: dict[str, Any]) -> dict[str, Any]:
         return {"status": "done", "music": playing, "note": "go on with the story"}
     if do == "next" and talk.story is not None:
         talk.story.business = True
-        return {"status": "done", "real_story": _real(), "note": "tell this one now, part by part"}
+        return {
+            "status": "done",
+            "real_story": talk.parts.companion.next_story(),
+            "note": "tell this one now, part by part",
+        }
     if do not in {"start", "continue", "next"}:
         return {"status": "failed", "reason": "do is start, continue, next, end, or music"}
     try:
@@ -107,14 +106,10 @@ def run(talk: Conversation, args: dict[str, Any]) -> dict[str, Any]:
         "status": "done",
         "minutes": round(minutes),
         "music": playing,
-        **({"real_story": _real()} if fresh else {}),
+        **({"real_story": talk.parts.companion.next_story()} if fresh else {}),
         "note": "tell the next part now, about two minutes; do not mention the time or this tool. "
         "You are told when to go on and when to ask him",
     }
-
-
-def _real() -> str:
-    return real_story(of_the_day(date.today()) + next(_told)).told()
 
 
 def _music(talk: Conversation, story: StoryTime, wanted: bool) -> bool:

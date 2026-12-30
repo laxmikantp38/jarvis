@@ -7,9 +7,7 @@ checked for facts, because no tool result stands behind a story.
 
 from __future__ import annotations
 
-from datetime import date
-
-from aos.domain.team.business_stories import of_the_day, real_story
+from aos.domain.team.business_stories import real_story
 
 MARK = "📖"
 
@@ -32,9 +30,10 @@ _BUSINESS = (
     "if he asks. Like a film: the small start, the insult or empty pocket, the night it nearly "
     "ended, the decision, the rise; energy by day, soft at night. Every name, date, figure and "
     "event is true, and no quote is invented; if he names a company, tell only what you are "
-    "sure of. Aloud, take the facts from story_time (business=true; do=next for another), else "
-    "tell today's. End on the one idea, for someone building his own online shop. At bedtime no "
-    "tasks, reports or his own numbers. "
+    "sure of. Aloud, take the facts from story_time (business=true; do=next for another); in "
+    "writing always tell the next real story given below, no other. End on the one "
+    "idea, for someone building his own online shop. At bedtime no tasks, reports or his own "
+    "numbers. "
 )
 _ROMANTIC = (
     "Romantic, for him alone: tender, with longing and humour, invented grown-ups, never real "
@@ -47,11 +46,20 @@ _CHILDREN_ONLY = (
 )
 
 
-def telling(*, alone: bool = True) -> str:
-    """How she tells a story now; `alone` is False when someone else is talking to her."""
-    today = f"Today's real story: {real_story(of_the_day(date.today())).told()} "
-    return _TELLING + _BUSINESS + today + (_ROMANTIC if alone else _CHILDREN_ONLY)
+def telling(*, alone: bool = True, turn: int = 0) -> str:
+    """How she tells a story now; `alone` is False when someone else is talking to her.
+
+    `turn` is which of the real stories comes next.
+    """
+    real = f"The next real story: {real_story(turn).told()} "
+    return _TELLING + _BUSINESS + real + (_ROMANTIC if alone else _CHILDREN_ONLY)
 
 
 def is_story(text: str) -> bool:
     return text.lstrip().startswith(MARK)
+
+
+def in_short(text: str) -> str:
+    """A story she told, as she remembers it later: its title only, so old ones take no room."""
+    title = text.lstrip().removeprefix(MARK).strip().split("\n", 1)[0].strip("* ")
+    return f"(You told him a story: {title[:120]})"

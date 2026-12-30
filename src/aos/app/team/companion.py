@@ -18,8 +18,9 @@ from typing import Any, ClassVar
 from aos.common.paths import state_dir
 from aos.domain.notification.policy import TimeWindow
 from aos.domain.team import companion as rules
+from aos.domain.team.business_stories import is_of, real_story
 from aos.domain.team.companion import Mode, Reply
-from aos.domain.team.stories import telling
+from aos.domain.team.stories import is_story, telling
 
 log = logging.getLogger(__name__)
 
@@ -76,6 +77,7 @@ class Companion:
         self._lock = threading.Lock()
         self._data = _defaults()
         self._recent: list[Reply] = []
+        self._stories = 0
         self._read_at = 0
         self._load()
 
@@ -129,6 +131,7 @@ class Companion:
         chosen = self.settings()
         with self._lock:
             recent = list(self._recent) if private else []
+            turn = self._stories
         how = rules.manner(
             self.effective(on_call=on_call, owner_speaking=owner_speaking),
             pet_names=chosen["pet_names"],
@@ -136,10 +139,21 @@ class Companion:
             flirting=chosen["flirting"],
             recent=recent,
         )
-        return f"{how} {telling(alone=owner_speaking)}"
+        return f"{how} {telling(alone=owner_speaking, turn=turn)}"
+
+    def next_story(self) -> str:
+        """A real story with its true facts; the one after it is another."""
+        with self._lock:
+            self._refresh()
+            told = real_story(self._stories).told()
+            self._stories += 1
+            self._save()
+        return told
 
     def replied(self, text: str) -> None:
         """One of her replies, so the next one does not open or joke the same way."""
+        if is_story(text) and is_of(text, self._stories):
+            self.next_story()
         reply = Reply.of(text, self.settings()["pet_names"])
         if reply is None:
             return
@@ -167,6 +181,7 @@ class Companion:
             for key, value in data.get("settings", {}).items():
                 if key in _CHECKS and _CHECKS[key](value):
                     self._data[key] = value
+            self._stories = int(data.get("stories", 0))
             self._recent = [
                 Reply(str(r["opener"]), str(r["line"]), str(r["pet"])) for r in data["recent"]
             ][-rules.RECENT_KEPT :]
@@ -177,7 +192,11 @@ class Companion:
         """Called with the lock held; a failed write is logged, never raised."""
         if self.path is None:
             return
-        body = {"settings": self._data, "recent": [r.to_dict() for r in self._recent]}
+        body = {
+            "settings": self._data,
+            "recent": [r.to_dict() for r in self._recent],
+            "stories": self._stories,
+        }
         temporary = self.path.with_suffix(".tmp")
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)

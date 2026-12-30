@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from aos.app.team.companion import Companion
 from aos.voice_app import story_time
 from aos.voice_app.conversation import Conversation
 from aos.voice_app.live import ToolCall
@@ -46,7 +47,8 @@ def talk() -> Any:
     return Talk(
         story=None, hush=False, speaking=False, generating=False, waiting_since=None, sent=[],
         heard_at=0.0, echo=SimpleNamespace(available=True),
-        tools=SimpleNamespace(busy=False), parts=SimpleNamespace(audio=voice),
+        tools=SimpleNamespace(busy=False),
+        parts=SimpleNamespace(audio=voice, companion=Companion()),
     )  # fmt: skip
 
 

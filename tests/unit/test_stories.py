@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from aos.app.agent.loop import Outcome
 from aos.app.review.answer_check import Rules, substantial
 from aos.app.team.companion import Companion
@@ -9,7 +11,7 @@ from aos.domain.execution.claims import check_reply
 from aos.domain.notification.plain_words import LIMIT, for_phone, report
 from aos.domain.team.business_stories import REAL, real_story
 from aos.domain.team.companion import MARKER
-from aos.domain.team.stories import MARK
+from aos.domain.team.stories import MARK, in_short
 
 STORY = f"{MARK} The little cloud\n\n" + "The little cloud drifted over the hill. " * 40
 
@@ -26,8 +28,21 @@ def test_she_can_tell_stories_in_every_manner_and_on_a_call() -> None:
             assert "never sexual or explicit" in how
 
 
-def test_a_business_story_is_real_and_there_is_one_for_every_day() -> None:
-    assert "Today's real story: " in Companion().manner()
+def test_a_story_in_the_thread_is_remembered_by_its_title_only() -> None:
+    assert in_short(STORY) == "(You told him a story: The little cloud)"
+
+
+def test_a_written_real_story_makes_way_for_the_next(tmp_path: Path) -> None:
+    her = Companion(tmp_path / "companion.json")
+    assert REAL[0].facts in her.manner()
+    her.replied(STORY)
+    assert REAL[0].facts in her.manner(), "a child's story changes nothing"
+    her.replied(f"{MARK} **Dhirubhai Ambani**\n\nHe went to Aden.")
+    assert REAL[1].facts in her.manner()
+    assert REAL[1].facts in Companion(tmp_path / "companion.json").manner(), "kept over a restart"
+
+
+def test_every_real_story_is_another() -> None:
     assert len({real_story(turn).title for turn in range(len(REAL))}) == len(REAL)
     assert real_story(len(REAL)) == REAL[0]
 
