@@ -26,6 +26,7 @@ from aos.domain.team.conversation import (
     thread_text,
     tokens_of,
 )
+from aos.domain.team.members import ASSISTANT as COMPANION
 from aos.domain.team.stories import in_short, is_story
 from aos.ports.persistence.conversation import ConversationRepository
 
@@ -41,6 +42,8 @@ CHIEF = "chief"
 TEAM = "team"
 """Every member's thread shown as one chat; never a thread of its own."""
 LONG = 80
+FRESH = timedelta(days=7)
+"""How far back the companion's own talk is read; older things are in the summary and memory."""
 SAME_MESSAGE = timedelta(seconds=5)
 
 spoken: contextvars.ContextVar[bool] = contextvars.ContextVar("spoken", default=False)
@@ -287,6 +290,8 @@ class Conversation:
         mine = {job_id, origin} - {""}
         earlier = [m for m in window if m.id < asked.id and m.job_id not in mine]
         earlier = [replace(m, text=in_short(m.text)) if is_story(m.text) else m for m in earlier]
+        if thread == COMPANION:
+            earlier = [m for m in earlier if self.now() - m.at <= FRESH]
         summary = ""
         if job_member in {CHIEF, thread}:  # the chief's own, or a member's own thread
             summary = self.repo.summary(thread).text[:SUMMARY_CHARS]

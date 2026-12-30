@@ -207,6 +207,11 @@ def test_the_chief_of_staff_holds_the_tools() -> None:
     assert "learning." in chief.tools
     assert not in_talk(chief).holds("learning.market")  # only in a study: a talk stays light
     assert in_talk(chief).holds("team.delegate")
+    for who in roster("Boss"):
+        talking = in_talk(who)
+        assert not [t for t in talking.tools if t.startswith("learning.")]
+        assert set(talking.tools) <= set(who.tools)
+        assert talking.brief == who.brief
     registry = build_registry()
     assert registry.get("learning.market").enabled
     assert registry.get("learning.discuss").enabled

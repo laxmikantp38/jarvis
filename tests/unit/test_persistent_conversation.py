@@ -590,3 +590,16 @@ def test_the_conversation_read_is_refused_for_a_foreign_host(web) -> None:  # ty
     assert client.get("/api/conversation?member=chief").status_code == 200
     foreign = client.get("/api/conversation?member=chief", headers={"Host": "evil.example"})
     assert foreign.status_code == 403
+
+
+def test_the_companion_reads_only_the_last_week_of_her_talk(engine: Engine) -> None:
+    repo = SqliteConversationRepository(session_factory(engine))
+    for member in ("assistant", "chief"):
+        repo.add(Message(member, "owner", "wake me at seven", BASE - timedelta(days=9)))
+        repo.add(Message(member, "owner", "I like tea", BASE - timedelta(days=1)))
+        repo.add(Message(member, "owner", "a story", BASE, job_id=f"j-{member}"))
+    conversation = Conversation(repo, lambda: BASE)
+    hers = conversation.context("assistant", "j-assistant")
+    assert "I like tea" in hers
+    assert "wake me" not in hers
+    assert "wake me" in conversation.context("chief", "j-chief")

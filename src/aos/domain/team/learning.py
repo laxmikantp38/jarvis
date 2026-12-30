@@ -33,8 +33,8 @@ def learners(members: tuple[Member, ...]) -> tuple[Member, ...]:
 
 
 def in_talk(who: Member) -> Member:
-    """The member as they answer him: the Chief of Staff holds the most tools, and leaves the ones
-    for studying to the study jobs, so a short word still fits the fast model."""
-    if "learning." not in who.tools:
-        return who
+    """The member as they answer him: the tools for studying stay with the study jobs, so a short
+    word still fits the fast model and nobody looks up what they were asked to tell."""
+    if _TOOLS[0] in who.tools:  # added by `learners`, after the member's own
+        return replace(who, tools=who.tools[: who.tools.index(_TOOLS[0])])
     return replace(who, tools=tuple(t for t in who.tools if t != "learning."))
