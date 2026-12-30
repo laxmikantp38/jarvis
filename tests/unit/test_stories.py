@@ -7,6 +7,7 @@ from aos.app.review.answer_check import Rules, substantial
 from aos.app.team.companion import Companion
 from aos.domain.execution.claims import check_reply
 from aos.domain.notification.plain_words import LIMIT, for_phone, report
+from aos.domain.team.business_stories import REAL, real_story
 from aos.domain.team.companion import MARKER
 from aos.domain.team.stories import MARK
 
@@ -23,6 +24,12 @@ def test_she_can_tell_stories_in_every_manner_and_on_a_call() -> None:
             assert "For a child:" in how
             assert "Romantic, for him alone" in how
             assert "never sexual or explicit" in how
+
+
+def test_a_business_story_is_real_and_there_is_one_for_every_day() -> None:
+    assert "Today's real story: " in Companion().manner()
+    assert len({real_story(turn).title for turn in range(len(REAL))}) == len(REAL)
+    assert real_story(len(REAL)) == REAL[0]
 
 
 def test_with_somebody_else_there_only_a_childrens_story() -> None:

@@ -24,9 +24,8 @@ SPECS = (
         inputs=("query",),
         idempotent=True,
         guidance=(
-            "query: a few general English words, never anything about the owner or a customer. "
-            "articles can be read with web.fetch; headlines and videos are titles only, so claim "
-            "no more than the title says."
+            "query: general English words, nothing private. Read articles with web.fetch; "
+            "headlines and videos are only titles."
         ),
     ),
     ToolSpec(
@@ -37,9 +36,8 @@ SPECS = (
         inputs=("title", "idea", "why", "source"),
         reads_untrusted_content=False,
         guidance=(
-            "Plain and short. title: the idea in under ten words. idea: what WE would do, one or "
-            "two sentences. why: who did it and what came of it, as the source says. "
-            "source: the article's link from learning.market. Nothing starts before he agrees."
+            "title: under ten words. idea: what WE would do, 1-2 sentences. why: who did it and "
+            "what came of it. source: the article's link from learning.market."
         ),
     ),
     ToolSpec(
@@ -50,10 +48,8 @@ SPECS = (
         inputs=("gaps", "plan", "measure"),
         reads_untrusted_content=False,
         guidance=(
-            "gaps: up to 3 lines, what others do and we do not. plan: up to 5 lines, each 'day: "
-            "what - who'. measure: one number to look at in a week. 900 characters in all, plain "
-            "words. When he agrees, memory.remember it (kind decision, 'Marketing plan: ...') and "
-            "hand each action to its colleague with team.delegate."
+            "gaps: up to 3 lines. plan: up to 5 lines, 'day: what - who'. measure: one number. "
+            "900 characters in all."
         ),
     ),
 )

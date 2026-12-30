@@ -8,26 +8,16 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from aos.domain.team.members import Member
 
+# Short on purpose: it is read with every word he says. The jobs carry the rest (app/growth).
 LEARNING_WORK = (
-    " In quiet hours you teach yourself marketing for GHUMR: learning.market shows what other "
-    "brands and the trade press are doing, web.fetch reads an article, memory.remember keeps the "
-    "lesson, and learning.discuss puts one idea to him, at his screen or on Telegram. "
-    "Once a week you hold what you learned against what GHUMR really does, name the gaps and bring "
-    "the 7-day plan that closes them with learning.plan. An idea or a plan is "
-    "a talk, not an order: answer his questions about it, change it with him, and only when he "
-    "agrees hand it to the right colleague with team.delegate (whatever is published, sent or "
-    "spent still needs its own approval). If he says no, remember why and do not bring it back. "
-    "Your colleagues learn too and bring him "
-    "ideas under their own names in this conversation: when he answers one, talk it through or ask "
-    "the colleague with team.delegate."
+    " In quiet hours you and the team learn from others and bring him ideas here. An idea is a "
+    "talk: only when he agrees, team.delegate it; what he refuses stays refused."
 )
 
 _OWN_FIELD = (
-    " In quiet hours you teach yourself your own field: learning.market shows what others do, "
-    "web.fetch reads an article, memory.remember keeps the lesson, and use what you learned in "
-    "your work. Do not wait to be asked: when a lesson gives a good idea, put it to him with "
-    "learning.discuss, one at a time, short. It is a talk, not an order: nothing starts before he "
-    "agrees, and what he refused you do not bring back."
+    " In quiet hours you learn your own field (learning.market, web.fetch, memory.remember), use "
+    "it in your work and, unasked, bring him your best idea with learning.discuss. It is a talk: "
+    "nothing starts before he agrees, and what he refuses stays refused."
 )
 _TOOLS = ("learning.market", "learning.discuss", "web.fetch")
 
@@ -40,3 +30,11 @@ def learners(members: tuple[Member, ...]) -> tuple[Member, ...]:
         )
         for m in members
     )  # fmt: skip
+
+
+def in_talk(who: Member) -> Member:
+    """The member as they answer him: the Chief of Staff holds the most tools, and leaves the ones
+    for studying to the study jobs, so a short word still fits the fast model."""
+    if "learning." not in who.tools:
+        return who
+    return replace(who, tools=tuple(t for t in who.tools if t != "learning."))

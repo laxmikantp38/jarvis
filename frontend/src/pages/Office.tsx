@@ -5,6 +5,7 @@ import { useChrome } from "../app/chrome";
 import { Beams, useBeams } from "../components/fx/Beams";
 import type { Pt } from "../components/fx/Beams";
 import { Figure, artUrl } from "../components/fx/Figure";
+import { FrontDesk } from "../components/fx/FrontDesk";
 import { Hologram } from "../components/fx/Hologram";
 import { DeskLife, RoomBack, RoomFront } from "../components/fx/RoomLife";
 import { CloseButton, Modal } from "../components/Modal";
@@ -16,11 +17,12 @@ import { fetchVoiceLive, useVoiceLive } from "../lib/useHandsFree";
 import { NameCard, WallSign } from "./office/Cards";
 import type { Seated } from "./office/Cards";
 import { CameraPreview, CameraWindow, useOfficeCamera } from "./office/Camera";
+import { CloseUp } from "./office/CloseUp";
 import { MeetingRoom } from "./office/MeetingRoom";
 import { MemberModal } from "./office/MemberModal";
 import { Rail } from "./office/Rail";
 import type { RailTab } from "./office/Rail";
-import { Plates, Studio } from "./office/Studio";
+import { Plates, Printed, Studio } from "./office/Studio";
 import { useOffice } from "./office/data";
 import { LIFE } from "./office/life";
 import { useMeeting } from "./office/meeting";
@@ -112,7 +114,9 @@ export function Office() {
   const step = voice.state === "speaking" || voice.phase === "responding" ? "answer" : voice.member && voice.phase === "listening" ? "owner" : "";
   // The voice gives a first name; the seats go by key.
   const speaker = members.find((m) => voice.member !== "" && (m.key === voice.member || m.name.split(" ")[0] === voice.member.split(" ")[0]))?.key;
-  const withHer = speaker === "assistant";
+  /** The two at the front desk face the room, and turn to each other for as long as they talk. */
+  const pose = speaker !== "assistant" ? "front" : step === "answer" ? "answer" : "listen";
+  const nameOf = (key: string) => members.find((m) => m.key === key)?.name.split(" ")[0] ?? "";
   const speaks = (key: string) => (step === "owner" && key === OWNER) || (step === "answer" && speaker === key);
 
   const chief: Seated = { key: OWNER, name: overview?.owner || "Owner", title: system === "mac" ? "Founder & CEO" : "CEO & Founder", pose: "idle", task: "", progress: null };
@@ -125,7 +129,7 @@ export function Office() {
           <>
             {system === "windows" && shown > DESIGN_W && <img alt="" draggable={false} src={artUrl(system, "scene")} className="absolute max-w-none blur-[14px] brightness-75" style={{ left: -20, top: -top - 20, width: shown + 40, height: 1192 }} />}
             <div className="absolute" style={{ left: (shown - DESIGN_W) / 2, top: spare - top, width: DESIGN_W, height: end, overflow: "clip", clipPath: `inset(${top}px 0 0 0)`, ...(shown > DESIGN_W ? { maskImage: SIDES, WebkitMaskImage: SIDES } : {}) }}>
-              <div className="office-camera absolute inset-0" data-near={system === "windows" && withHer && step !== ""} style={{ perspective: system === "mac" ? 6000 : 3000 }}>
+              <div className="office-camera absolute inset-0" data-near={system === "windows" && voice.member !== ""} style={{ perspective: system === "mac" ? 6000 : 3000 }}>
                 <div ref={room} data-testid="office-room" className="office-room absolute inset-0" style={{ "--over": system === "mac" ? 1 : 1.015 } as CSSProperties}>
                   <img alt="" draggable={false} src={artUrl(system, "scene")} className="absolute left-0 top-0 max-w-none" style={{ width: DESIGN_W, height: 1152 }} />
                   <RoomBack system={system} />
@@ -133,7 +137,8 @@ export function Office() {
                   {system === "mac" && <div aria-hidden className="absolute rounded-[18px] border border-[#ff7a2f]/45" style={{ ...at(GLOBE_CABIN), background: "radial-gradient(circle at 50% 45%, #2a1408, #0b0a10 72%)" }} />}
                   {system === "mac" && <Hologram name={overview.name} {...globe} warm onClick={() => setChat(true)} />}
                   {seated.map((m) => <DeskLife key={m.key} system={system} memberKey={m.key} busy={m.pose === "working" && !paused} />)}
-                  {seated.map((m) => <Figure key={m.key} system={system} memberKey={m.key} busy={m.pose === "working"} talking={speaks(m.key)} still={paused && m.key !== OWNER && m.pose === "working"} />)}
+                  {seated.map((m) => (PEOPLE[system][m.key]?.calm ? null : <Figure key={m.key} system={system} memberKey={m.key} busy={m.pose === "working"} talking={speaks(m.key)} still={paused && m.key !== OWNER && m.pose === "working"} />))}
+                  {system === "windows" && <FrontDesk pose={pose}><Printed company={overview.company} r={[1203, 844, 56, 46]} mark={26} /></FrontDesk>}
                   {system === "mac" && seated.filter((m) => speaks(m.key)).map((m) => <span key={m.key} aria-hidden className="pointer-events-none absolute rounded-[18px] border-[3px]" style={{ ...at(office.cabin[m.key]), borderColor: office.accent, boxShadow: `0 0 26px ${office.accent}` }} />)}
                   <RoomFront paused={paused} />
                   {motion && seated.map((m) => {
@@ -150,6 +155,7 @@ export function Office() {
                   ))}
                 </div>
               </div>
+              {system === "windows" && <CloseUp on={pose !== "front"} name={nameOf("assistant")} speaking={pose === "answer"} left={96} top={676} />}
               <CameraPreview camera={camera} onOpen={() => setOpen("camera")} left={system === "windows" ? 690 : DESIGN_W / 2} top={top + 8} />
             </div>
           </>

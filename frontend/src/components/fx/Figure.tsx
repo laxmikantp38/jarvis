@@ -11,7 +11,7 @@ import { Mouth } from "./Mouth";
  */
 
 /** Bumped whenever scripts/office_designs.py makes new cut-outs. */
-export const ART_VERSION = "8";
+export const ART_VERSION = "10";
 export const artUrl = (system: System, file: string) => `/assets/studio/offices/${system}/${file}.webp?v=${ART_VERSION}`;
 
 /** Which way each person's screen is, so a glance at work goes the right way (1 is to the right). */
@@ -43,10 +43,9 @@ const SOFT = "radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 
 const EYELID = "linear-gradient(#a35f3d, #d98d62 45%, #d28459 80%, #8a5236)";
 
 /** A large face seen from the side: the lid is shaded and has its lashes. */
-function SideLids({ f }: { f: FigureSpec }) {
-  const [w, h] = f.lid;
-  return f.eyes.map((e) => (
-    <span key={e[0]} className="life-blink absolute" style={{ ...inside([e[0] - w / 2, e[1] - h / 2, w, h], f.body), rotate: "-24deg" }}>
+export function Eyelids({ eyes, body, slant }: { eyes: number[][]; body: number[]; slant: number }) {
+  return eyes.map(([x, y, w, h = w / 2]) => (
+    <span key={x} className="life-blink absolute" style={{ ...inside([x - w / 2, y - h / 2, w, h], body), rotate: `${slant}deg` }}>
       <i className="absolute inset-0" style={{ background: EYELID, maskImage: SOFT, WebkitMaskImage: SOFT }} />
       <i className="absolute" style={{ left: "4%", right: "4%", top: "38%", height: "48%", borderBottom: "1.8px solid rgba(24,12,10,0.9)", borderRadius: "0 0 50% 50%", filter: "blur(0.25px)" }} />
     </span>
@@ -83,7 +82,7 @@ function Calm({ system, memberKey, f, talking, life }: { system: System; memberK
         <div className="life-breathe absolute inset-0" style={{ transformOrigin: about(f.seat, f.body) }}>
           <img alt="" draggable={false} src={picture} className="absolute inset-0 h-full w-full" />
           {talking && <Mouth system={system} memberKey={memberKey} picture={picture} size={[f.body[2], f.body[3]]} from={f.body} />}
-          <SideLids f={f} />
+          <Eyelids eyes={f.eyes.map((e) => [...e, ...f.lid])} body={f.body} slant={-24} />
         </div>
       </div>
     </div>

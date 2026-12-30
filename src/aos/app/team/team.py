@@ -58,6 +58,7 @@ from aos.app.team.workforce import Workforce
 from aos.domain.notification.plain_words import report
 from aos.domain.team.introduction import introduces
 from aos.domain.team.job import Job, JobStatus, Step
+from aos.domain.team.learning import in_talk
 from aos.domain.team.members import QA, Member, find
 from aos.domain.work.project import resolve_key
 from aos.platforms import part
@@ -200,7 +201,7 @@ class Team(
             agent = (
                 held
                 if held is not None and self.wiring.conversation is None
-                else self._fresh_agent(who, read_only=read_only)
+                else self._fresh_agent(in_talk(who), read_only=read_only)
             )
             self._chats[thread] = agent
             self._style(agent, who)
@@ -380,9 +381,8 @@ class Team(
     # --- helpers -------------------------------------------------------------
 
     def _project_keys(self) -> tuple[str, ...]:
-        if self.wiring.project_keys is None:
-            return PROJECTS
-        return tuple(self.wiring.project_keys())
+        keys = self.wiring.project_keys
+        return PROJECTS if keys is None else tuple(keys())
 
     def _project_context(self, project: str, brief: str) -> str:
         if not project or self.wiring.project_context is None:

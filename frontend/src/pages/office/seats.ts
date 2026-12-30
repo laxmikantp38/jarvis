@@ -23,6 +23,12 @@ export interface FigureSpec {
   chest?: number;
 }
 export const PEOPLE = people as unknown as Record<System, Record<string, FigureSpec>>;
+/** The two at the Windows front desk (scripts/office_front.py): facing the room, him talking to her, her talking. */
+export type Pose = "front" | "listen" | "answer";
+interface Sitting { seat: [number, number]; body: Rect }
+/** `eyes`: each one's middle and width. */
+export interface PoseSpec { desk: Rect; eyes: [number, number, number][]; slant: number; assistant: Sitting; owner: Sitting }
+export const POSES = people.poses as unknown as Record<Pose, PoseSpec>;
 
 export const OWNER = "owner";
 

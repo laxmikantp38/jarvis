@@ -6,7 +6,7 @@ import { statusWord } from "../../lib/office";
 import { useResource } from "../../lib/resource";
 import { useSpaces } from "../../lib/spaces";
 import type { Overview } from "../../lib/types";
-import { Logo, lettered } from "./Cards";
+import { Logo, Wave, lettered } from "./Cards";
 import type { Seated } from "./Cards";
 import { inRupees, missionsOf, rupees } from "./missions";
 import type { Mission } from "./missions";
@@ -41,7 +41,7 @@ function Sign({ company, r, size }: { company: Overview["company"]; r: Rect; siz
   );
 }
 
-function Printed({ company, r, mark, turn }: { company: Overview["company"]; r: Rect; mark: number; turn?: string }) {
+export function Printed({ company, r, mark, turn }: { company: Overview["company"]; r: Rect; mark: number; turn?: string }) {
   if (!company?.name) return null;
   return (
     <span aria-hidden className="pointer-events-none absolute flex flex-col items-center justify-center" style={{ ...at(r), transform: turn, gap: mark * 0.1 }}>
@@ -139,6 +139,9 @@ export function Studio({ data, office, onAssistant, onMeeting }: { data: Overvie
   );
 }
 
+/** Short enough for a card above somebody's head. */
+const ROLE: Record<string, string> = { growth: "Growth (CGO)", manager: "Social & Content" };
+
 const GOLD: CSSProperties = { background: "linear-gradient(#fff3d6, #e2b878)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" };
 
 /** Over the people: a small card above each at the long desk, and the two plates in front. */
@@ -148,7 +151,7 @@ export function Plates({ people, speaks, office, inMeeting }: { people: Seated[]
     const talking = speaks(who.key);
     const tone = talking ? "#3dffb0" : inMeeting.includes(who.key) ? office.accent : who.pose === "idle" ? "#2ee56b" : colour;
     const said = talking ? "Speaking" : inMeeting.includes(who.key) ? "In meeting" : `${word.charAt(0)}${word.slice(1).toLowerCase()}`;
-    const title = /\(([A-Z]{2,5})\)/.exec(who.title)?.[1] ?? who.title.split(" / ")[0];
+    const title = ROLE[who.key] ?? /\(([A-Z]{2,5})\)/.exec(who.title)?.[1] ?? who.title.split(" / ")[0];
     const name = who.name.split(" ")[0];
     const dot = <i className="h-[9px] w-[9px] shrink-0 rounded-full" style={{ background: tone, boxShadow: `0 0 7px ${tone}` }} />;
     const state = <span className="ml-auto shrink-0 text-[12.5px] font-semibold leading-none" style={{ color: tone }}>{said}</span>;
@@ -159,7 +162,9 @@ export function Plates({ people, speaks, office, inMeeting }: { people: Seated[]
         <div key={who.key} aria-hidden data-testid={`plate-${who.key}`} className="pointer-events-none absolute flex flex-col items-center justify-center px-3 text-center" style={at(office.plate[who.key])}>
           <b className="font-display text-[27px] font-bold uppercase leading-none tracking-[0.03em]" style={GOLD}>{name}</b>
           <span className="mt-[6px] max-w-full truncate text-[18px] leading-none text-[#fbeedd]">{who.task || title}</span>
-          {!quiet && <span className="absolute -top-[30px] flex items-center gap-[6px] rounded-full border bg-[#0a0d14]/90 px-3 py-[6px]" style={{ borderColor: tone }}>{dot}{state}</span>}
+          {talking && <span aria-hidden className="absolute -inset-[7px] rounded-[10px] fx-pulse" style={{ "--pulse-s": "1.4s", boxShadow: `0 0 26px 6px ${tone}`, border: `2px solid ${tone}` } as CSSProperties} />}
+          {talking && <span className="absolute -top-[54px] flex items-center gap-[10px] whitespace-nowrap rounded-full border-2 bg-[#06140f]/95 px-[18px] py-[9px] text-[19px] font-semibold leading-none" style={{ borderColor: tone, color: tone, boxShadow: `0 0 22px ${tone}` }}><Wave colour={tone} />{who.key === OWNER ? "You are speaking" : `${name} is speaking`}</span>}
+          {!quiet && !talking && <span className="absolute -top-[30px] flex items-center gap-[6px] rounded-full border bg-[#0a0d14]/90 px-3 py-[6px]" style={{ borderColor: tone }}>{dot}{state}</span>}
         </div>
       );
     }

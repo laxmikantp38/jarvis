@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import fixture from "../fixtures/overview.json";
 import { Shell } from "../app/Shell";
 import { LiveProvider } from "../lib/live";
+import { UNKNOWN, setVoiceLive } from "../lib/useHandsFree";
 import { PORTRAITS, artOf, cabinKeys, poseOf } from "../lib/office";
 import { Office } from "./Office";
 import { places } from "./office/MeetingRoom";
@@ -223,8 +224,9 @@ it("gives the assistant her own cabin, with her live state, when six are on the 
   expect(screen.getAllByTestId(/^plate-/)).toHaveLength(six.team.length); // the owner has a seat, the chief of staff is the voice itself
 });
 
+const mona = { key: "assistant", name: "Mona Kapoor", title: "Personal Assistant", colour: "#ff8fc8", initials: "M", state: "idle", doing: "", job: "", today: 0 };
+
 it("shows her speaking when the voice gives her first name", async () => {
-  const mona = { key: "assistant", name: "Mona Kapoor", title: "Personal Assistant", colour: "#ff8fc8", initials: "M", state: "idle", doing: "", job: "", today: 0 };
   const base = globalThis.fetch;
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => url.includes("/api/overview")
     ? { ok: true, status: 200, json: async () => ({ ...fixture, team: [...fixture.team, mona] }) }
@@ -235,7 +237,7 @@ it("shows her speaking when the voice gives her first name", async () => {
   await waitFor(() => expect(document.querySelector('[data-figure-of="assistant"]')?.getAttribute("data-mood")).toBe("talking"));
   expect(document.querySelector('[data-figure-of="assistant"] [data-life="mouth"]')).toBeTruthy();
   expect(document.querySelector(".office-camera")?.getAttribute("data-near")).toBe("true"); // the camera goes closer
-  expect(screen.getByTestId("plate-assistant").textContent).toContain("Speaking");
+  expect(screen.getByTestId("plate-assistant").textContent).toContain("Mona is speaking");
   expect(document.querySelector('[data-figure-of="owner"] [data-life="mouth"]')).toBeNull();
 });
 
@@ -290,4 +292,37 @@ it("the boards on the wall show the shop's real numbers, or say there are none",
   for (const said of ["Orders3", "Conversion0.18%", "Marketing₹0"]) expect(board.textContent).toContain(said);
   expect(screen.getByRole("region", { name: "Mission Hub" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Meeting room" })).toBeTruthy();
+});
+
+it("has the two in front face the room, and turn to each other only while they talk", async () => {
+  const base = globalThis.fetch;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => url.includes("/api/overview")
+    ? { ok: true, status: 200, json: async () => ({ ...fixture, team: [...fixture.team, mona] }) } : base(url, init)));
+  shown();
+  await screen.findByTestId("plate-assistant");
+  const desk = await screen.findByTestId("front-desk");
+  const pose = (change: Partial<typeof UNKNOWN>) => {
+    act(() => setVoiceLive({ ...UNKNOWN, ...change }));
+    return desk.getAttribute("data-pose");
+  };
+  expect(pose({})).toBe("front");
+  expect(pose({ state: "listening", phase: "listening", member: "Mona" })).toBe("listen");
+  expect(screen.getByTestId("close-up").textContent).toBe("Mona is listening");
+  expect(pose({ state: "speaking", phase: "responding", member: "Mona" })).toBe("answer");
+  expect(screen.getByTestId("close-up").textContent).toBe("Mona is speaking"); // her face, close up, only in a talk with her
+  expect(screen.getByTestId("close-up").querySelectorAll('[data-angle][data-on="true"]')).toHaveLength(1);
+  expect(pose({ state: "listening", phase: "follow_up", member: "Mona" })).toBe("listen");
+  expect(pose({ state: "speaking", phase: "responding", member: "Kiara" })).toBe("front");
+  await waitFor(() => expect(screen.queryByTestId("close-up")).toBeNull());
+  expect(pose({})).toBe("front");
+});
+
+it("shows the owner speaking while they are heard", async () => {
+  shown();
+  await screen.findByTestId("plate-owner");
+  act(() => setVoiceLive({ state: "listening", phase: "listening", muted: false, member: "Mona", mic_ok: true, enabled: true, level: 0, text: "" }));
+  expect(screen.getByTestId("plate-owner").textContent).toContain("You are speaking");
+  expect(document.querySelector(".office-camera")?.getAttribute("data-near")).toBe("true");
+  act(() => setVoiceLive(UNKNOWN));
+  expect(screen.getByTestId("plate-owner").textContent).not.toContain("speaking");
 });

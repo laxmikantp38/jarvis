@@ -55,6 +55,17 @@ def tick(one: Any, clock: Clock, after: float) -> bool | None:
     return asyncio.run(story_time.tick(one))
 
 
+def test_a_business_story_is_a_real_one_and_the_next_is_another(clock: Clock) -> None:
+    her = talk()
+    first = story_time.run(her, {"do": "start", "business": True})["real_story"]
+    second = story_time.run(her, {"do": "next"})["real_story"]
+    assert "True facts:" in first
+    assert first != second
+    assert tick(her, clock, 120) is False
+    assert "do=next" in her.sent[-1]
+    assert "real_story" not in story_time.run(talk(), {"do": "start"}), "a child's story is hers"
+
+
 def test_it_goes_on_for_fifteen_minutes_then_asks_and_silence_ends_it(clock: Clock) -> None:
     her = talk()
     assert story_time.run(her, {"do": "start"})["minutes"] == 15

@@ -37,7 +37,7 @@ export function WallSign({ office, system, company }: { office: OfficeSpec; syst
 }
 
 /** Bars that move beside whoever is speaking. */
-function Wave({ colour }: { colour: string }) {
+export function Wave({ colour }: { colour: string }) {
   return <span className="flex h-[16px] items-end gap-[3px]">{[9, 16, 12, 7].map((v, i) => <i key={i} className="office-wave w-[3px] rounded-full" style={{ height: v, background: colour, animationDelay: `${-i * 0.23}s` }} />)}</span>;
 }
 

@@ -11,8 +11,11 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
+from datetime import date
+from itertools import count
 from typing import TYPE_CHECKING, Any
 
+from aos.domain.team.business_stories import of_the_day, real_story
 from aos.domain.team.members import ASSISTANT
 from aos.voice_app.sleep_music import FADE_OUT_S, SleepMusic
 
@@ -32,17 +35,22 @@ START_S = 8.0
 """For her to begin a part before she could be asked for another."""
 QUICK_FADE_S = 1.5
 NEAR_END_S = 180.0
+_told = count()
+"""How many real stories she was given since the start: the next one is always another."""
 
 DECLARATION: dict[str, Any] = {
     "name": NAME,
     "description": "Keeps the time of a long story told aloud. Call do=start before a bedtime, "
     "business or long story. When he is asked and says go on: do=continue. When he wants it "
-    "over, or says good night: do=end. Music on or off during a story: do=music.",
+    "over, or says good night: do=end. For a business or motivating story: business=true on "
+    "start gives you a real one with its true facts, and do=next gives another. "
+    "Music on or off during a story: do=music.",
     "parameters": {
         "type": "object",
         "properties": {
-            "do": {"type": "string", "enum": ["start", "continue", "end", "music"]},
+            "do": {"type": "string", "enum": ["start", "continue", "next", "end", "music"]},
             "minutes": {"type": "number", "description": "only when he gave a length (default 15)"},
+            "business": {"type": "boolean", "description": "a real business story"},
             "music": {
                 "type": "boolean",
                 "description": "soft sleep music under it: true only at bedtime (his or a "
@@ -61,6 +69,7 @@ class StoryTime:
     """When she was last told to go on."""
     music: SleepMusic | None = None
     asked_at: float | None = None
+    business: bool = False
 
 
 def offered(talk: Conversation, tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -76,8 +85,11 @@ def run(talk: Conversation, args: dict[str, Any]) -> dict[str, Any]:
     if do == "music" and talk.story is not None:
         playing = _music(talk, talk.story, args.get("music") is True)
         return {"status": "done", "music": playing, "note": "go on with the story"}
-    if do not in {"start", "continue"}:
-        return {"status": "failed", "reason": "do is start, continue, end, or music during a story"}
+    if do == "next" and talk.story is not None:
+        talk.story.business = True
+        return {"status": "done", "real_story": _real(), "note": "tell this one now, part by part"}
+    if do not in {"start", "continue", "next"}:
+        return {"status": "failed", "reason": "do is start, continue, next, end, or music"}
     try:
         minutes = float(args.get("minutes") or MINUTES)
     except (TypeError, ValueError):
@@ -85,7 +97,9 @@ def run(talk: Conversation, args: dict[str, Any]) -> dict[str, Any]:
     minutes = min(max(minutes, 1.0), LONGEST)
     now = time.monotonic()
     before = talk.story.music if talk.story is not None else None
-    story = StoryTime(now + minutes * 60, now, music=before)
+    fresh = args.get("business") is True or do == "next"
+    business = fresh or (talk.story is not None and talk.story.business)
+    story = StoryTime(now + minutes * 60, now, music=before, business=business)
     wanted = args.get("music", before is not None) is True
     playing = _music(talk, story, wanted)
     talk.story = story
@@ -93,9 +107,14 @@ def run(talk: Conversation, args: dict[str, Any]) -> dict[str, Any]:
         "status": "done",
         "minutes": round(minutes),
         "music": playing,
+        **({"real_story": _real()} if fresh else {}),
         "note": "tell the next part now, about two minutes; do not mention the time or this tool. "
         "You are told when to go on and when to ask him",
     }
+
+
+def _real() -> str:
+    return real_story(of_the_day(date.today()) + next(_told)).told()
 
 
 def _music(talk: Conversation, story: StoryTime, wanted: bool) -> bool:
@@ -144,11 +163,11 @@ async def tick(talk: Conversation) -> bool | None:
     left, story.told_at = story.until - now, now
     if left <= 0:
         story.asked_at = now
-    await talk.send_text(_note(left))
+    await talk.send_text(_note(left, story.business))
     return False
 
 
-def _note(left: float) -> str:
+def _note(left: float, business: bool = False) -> str:
     if left <= 0:
         what = (
             "The time is up. Close this part gently, then ask him softly, in one short sentence, "
@@ -160,6 +179,11 @@ def _note(left: float) -> str:
     else:
         what = (
             "Go straight on with the next part, about two minutes. If that story is finished, "
-            "begin another of the same kind. Do not greet, sum up or ask anything."
+            + (
+                "call story_time with do=next for another real one. "
+                if business
+                else "begin another of the same kind. "
+            )
+            + "Do not greet, sum up or ask anything."
         )
     return f"(System note, not from him; never read it out. {what})"

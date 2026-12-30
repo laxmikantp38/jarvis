@@ -20,6 +20,7 @@ from aos.app.growth.learning import (
 )
 from aos.app.growth.learning_tools import DiscussIdea, LookAtMarket
 from aos.app.growth.study_fields import FIELDS
+from aos.domain.team.learning import in_talk
 from aos.domain.team.members import CHIEF, roster
 from aos.ports.web import WebError
 
@@ -175,7 +176,8 @@ def test_the_links_shown_are_the_ones_that_may_be_cited(tmp_path: Path) -> None:
 def test_the_chief_of_staff_holds_the_tools() -> None:
     chief = next(m for m in roster("Boss") if m.key == CHIEF)
     assert "learning." in chief.tools
-    assert "learning.discuss" in chief.brief
+    assert not in_talk(chief).holds("learning.market")  # only in a study: a talk stays light
+    assert in_talk(chief).holds("team.delegate")
     registry = build_registry()
     assert registry.get("learning.market").enabled
     assert registry.get("learning.discuss").enabled

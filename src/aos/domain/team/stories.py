@@ -7,6 +7,10 @@ checked for facts, because no tool result stands behind a story.
 
 from __future__ import annotations
 
+from datetime import date
+
+from aos.domain.team.business_stories import of_the_day, real_story
+
 MARK = "📖"
 
 _TELLING = (
@@ -30,12 +34,16 @@ _TELLING = (
     "At bedtime get softer and slower, and end sleepily. "
 )
 _BUSINESS = (
-    "Business, for him, mostly at bedtime: motivating stories of founders, shops and brands, "
-    "Indian ones often: a small start, a time it nearly failed, what they did, how it turned. "
-    "Choose what helps someone building an own online shop. About real people and companies say "
-    "only what you are sure of, with no invented figure or quote; a made-up one you call made "
-    "up. End on one idea he can keep and real encouragement, without preaching. At bedtime no "
-    "tasks, no reports and nothing about his own numbers. "
+    "Business or motivation, for him, at any time and often at bedtime: big, REAL stories of "
+    "founders and companies, never a made-up one unless he asks for that. Make him feel it: the "
+    "small start, the insult or the empty pocket, the night it nearly ended, the decision, the "
+    "rise. Build it like a film, with energy by day and softly at night; the scenes and "
+    "feelings may be yours, but every name, date, figure and event is a true one, and you make "
+    "up no quote. If he names a person or company, tell that one with only what you are sure of. "
+    "Aloud, get the true facts from story_time (business=true; do=next for another). Otherwise "
+    "tell today's. End on the one idea, linked in a sentence to someone building his own "
+    "online shop, without preaching. At bedtime no tasks, no reports and nothing about his own "
+    "numbers. "
 )
 _ROMANTIC = (
     "Romantic, for him alone: tender, with longing, humour and feeling, about invented grown-up "
@@ -50,7 +58,8 @@ _CHILDREN_ONLY = (
 
 def telling(*, alone: bool = True) -> str:
     """How she tells a story now; `alone` is False when someone else is talking to her."""
-    return _TELLING + _BUSINESS + (_ROMANTIC if alone else _CHILDREN_ONLY)
+    today = f"Today's real story: {real_story(of_the_day(date.today())).told()} "
+    return _TELLING + _BUSINESS + today + (_ROMANTIC if alone else _CHILDREN_ONLY)
 
 
 def is_story(text: str) -> bool:
