@@ -51,10 +51,11 @@ MEMBERS = {m.key: m for m in roster("Chief", "Zara")}
 def test_kabir_can_hand_work_to_the_team_and_wait_for_it_but_not_act_outward() -> None:
     kabir = MEMBERS["growth"]
     assert kabir.delegates
-    for tool in ("team.delegate", "team.wait", "team.status", "team.important", MESSAGE, LATEST):
+    for tool in ("team.delegate", "team.wait", "team.status", "team.important", MESSAGE, LATEST,
+                 "telegram.call_owner"):  # fmt: skip
         assert kabir.holds(tool), tool
     for outward in ("marketing.make_image", "shell.run", "repo.write",
-                    "system.power", "telegram.call_owner", "files.write", "automation.create"):  # fmt: skip
+                    "system.power", "files.write", "automation.create"):  # fmt: skip
         assert not kabir.holds(outward), outward
     assert kabir.workspaces == ("ghumr",)
 

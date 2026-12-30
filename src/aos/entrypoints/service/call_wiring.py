@@ -13,15 +13,18 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import datetime
+from functools import partial
 
 from aos.adapters.notification.channel_notifier import ChannelNotifier
-from aos.app.notification.call_owner_tool import TITLE, Ring
-from aos.domain.scheduling.trigger import Delivery, NotificationClass
+from aos.adapters.system.settings import Settings
 from aos.app.growth.brevity import one_line
 from aos.app.growth.plan import plan_text
+from aos.app.notification.call_owner_tool import TITLE, Ring
 from aos.domain.execution.approval import Request
 from aos.domain.execution.permission import PLAN_TOOL
-from aos.ports.caller import CallResult, StartTalk
+from aos.domain.scheduling.trigger import Delivery, NotificationClass
+from aos.domain.team.members import CHIEF, roster_of
+from aos.ports.caller import CallOutcome, CallResult, StartTalk
 from aos.ports.notification import NotificationRequest
 
 LiveStarts = Callable[..., StartTalk | None]
@@ -34,16 +37,38 @@ NO_LIVE = "Ringing him now on Telegram with the message (a live talk needs the G
 ON_A_CALL = "Not calling: he is on a call with you right now."
 
 
+def first_names(settings: Settings) -> Callable[[str], str]:
+    """A member's first name by their key, as they say it on the phone."""
+    names = {m.key: m.name.split()[0] for m in roster_of(settings)}
+    return lambda key: names.get(key, key)
+
+
 def owner_ring(
-    notifier: ChannelNotifier, now: Callable[[], datetime], talks: LiveStarts | None = None
+    notifier: ChannelNotifier,
+    now: Callable[[], datetime],
+    talks: LiveStarts | None = None,
+    names: Callable[[str], str] = lambda key: key,
 ) -> Ring:
-    def ring(words: str, speaker: str, live: bool = False) -> tuple[bool, str]:
+    def talk(words: str, speaker: str) -> StartTalk | None:
+        """The live talk, as whoever is calling: their voice, their work, their first words."""
+        if talks is None:
+            return None
+        if speaker in {"", CHIEF}:
+            return talks()
+        name = names(speaker)
+        return talks(speaker, words if words.startswith(name) else f"{name} here. {words}")
+
+    def ring(
+        words: str, speaker: str, live: bool = False, *, own_idea: bool = False
+    ) -> tuple[bool, str]:
         moment = now()
         request = NotificationRequest(
             dedupe_key=f"call-owner:{moment.isoformat()}",
             title=TITLE,
             body=words,
-            notification_class=NotificationClass.CRITICAL,
+            notification_class=(
+                NotificationClass.IMPORTANT if own_idea else NotificationClass.CRITICAL
+            ),
             due_at=moment,
             deliver=Delivery.CALL,
             speaker=speaker,
@@ -51,14 +76,17 @@ def owner_ring(
         blocked = notifier.blocked_now(request)
         if blocked:
             return False, f"Not calling: {blocked}."
-        start = talks() if live and talks is not None else None
+        start = talk(words, speaker) if live else None
         if start is not None and notifier.on_a_call():
             return False, ON_A_CALL
+        settled = (
+            _settled if not own_idea else partial(_leave_word, notifier, request, names(speaker))
+        )
         refusal = notifier.call_refusal()
         if start is not None:
-            placed = notifier.talk_now(request, words, start, _settled)
+            placed = notifier.talk_now(request, words, start, settled)
         else:
-            placed = notifier.call_now(request, words, _settled)
+            placed = notifier.call_now(request, words, settled)
         if not placed:
             voice = replace(
                 request, dedupe_key=f"{request.dedupe_key}:voice", deliver=Delivery.VOICE
@@ -76,6 +104,23 @@ def owner_ring(
 
 def _settled(result: CallResult | None) -> None:
     """The call desk logs every outcome itself (`notify.call`); nothing more to do here."""
+
+
+def _leave_word(
+    notifier: ChannelNotifier, call: NotificationRequest, name: str, result: CallResult | None
+) -> None:
+    """A call of a member's own that he did not pick up: what it was about, as a message."""
+    if result is None or result.outcome not in {CallOutcome.MISSED, CallOutcome.DECLINED}:
+        return  # answered, or the desk already sent a voice note instead
+    notifier.send_now(
+        replace(
+            call,
+            dedupe_key=f"{call.dedupe_key}:word",
+            title=f"{name} tried to call you",
+            notification_class=NotificationClass.IMPORTANT,
+            deliver=Delivery.TEXT,
+        )
+    )
 
 
 def opening_for(name: str, request: Request | None) -> str:

@@ -41,7 +41,9 @@ class OutboundMessage:
 
     def rendered(self) -> str:
         prefix = "(missed while I was off) " if self.late else ""
-        return with_workspace(self.workspace, f"{prefix}{self.title}\n{self.body}".strip())
+        same = self.title.strip().casefold() == self.body.strip().casefold()
+        words = self.title if same else f"{self.title}\n{self.body}"  # never the same line twice
+        return with_workspace(self.workspace, f"{prefix}{words}".strip())
 
 
 def with_workspace(name: str, text: str) -> str:

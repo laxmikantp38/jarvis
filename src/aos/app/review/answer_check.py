@@ -19,6 +19,7 @@ from aos.app.agent.loop import Outcome
 from aos.app.ai.ladder import run_within
 from aos.common.logging_setup import redact
 from aos.domain.execution.action import Action, Result
+from aos.domain.team.stories import is_story
 from aos.ports.model import Completion, ModelUnavailable
 
 log = logging.getLogger(__name__)
@@ -111,7 +112,12 @@ class Verdict:
 
 
 def substantial(outcome: Outcome, rules: Rules) -> bool:
-    """At least `min_tools` successful tool calls, or `min_steps` steps, or a long reply."""
+    """At least `min_tools` successful tool calls, or `min_steps` steps, or a long reply.
+
+    A story told without any tool is made up on purpose: there are no facts to check.
+    """
+    if is_story(outcome.reply) and not outcome.actions:
+        return False
     worked = sum(1 for a in outcome.actions if a.result is Result.SUCCEEDED)
     return (
         worked >= rules.min_tools

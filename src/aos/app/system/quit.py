@@ -18,6 +18,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from aos.common.workhold import HOLD, Hold
+
 log = logging.getLogger(__name__)
 
 STOP_AFTER_S = 1.5
@@ -94,6 +96,16 @@ class QuitSwitch:
             return False
         self._reopen(os.getpid())
         return self.request(source)
+
+    def leave(self, hold: Hold = HOLD) -> None:
+        """After the clean stop of a quit: end a render still going, and this process with it.
+
+        At once, so the job is not written down as failed: it stays open and resumes next time."""
+        if not self._requested:
+            return
+        hold.end()
+        logging.shutdown()
+        self._hard_exit(0)
 
     def _go(self) -> None:
         if self._stop is None:

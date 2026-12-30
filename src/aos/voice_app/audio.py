@@ -225,6 +225,8 @@ class Speaker:
         self.gaps = self.late = 0
         """Since it was opened: times the speech ran dry, and blocks the device missed."""
         self.volume = 1.0
+        self.under: Callable[[bytes, float], bytes] | None = None
+        """Mixes something soft under what is played (a bedtime story's music), until closed."""
         self.tap: Callable[[bytes], None] | None = None
         """Told what was just played, silence included (the echo canceller's far end)."""
 
@@ -277,10 +279,13 @@ class Speaker:
             self.level = 0.0
             self._was_playing = False
             self._ended_at = time.monotonic()
-        out[: len(chunk)] = chunk
-        out[len(chunk) :] = b"\x00" * (wanted - len(chunk))
+        played = chunk + b"\x00" * (wanted - len(chunk))
+        under = self.under
+        if under is not None:
+            played = under(played, self.volume)
+        out[:] = played
         if self.tap is not None:
-            self.tap(chunk + b"\x00" * (wanted - len(chunk)))
+            self.tap(played)
 
     def play(self, pcm: bytes) -> None:
         pcm = scaled(pcm, self.volume)
@@ -312,6 +317,7 @@ class Speaker:
 
     def close(self) -> None:
         self.clear()
+        self.under = None
         stream, self._stream = self._stream, None
         if stream is not None:
             if self.gaps or self.late:

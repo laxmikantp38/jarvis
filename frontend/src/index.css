@@ -204,10 +204,12 @@ body {
   inherits: false;
   initial-value: 0deg;
 }
-.office-rig {
-  transform-style: preserve-3d;
-  transform: scale(1.03) rotateX(var(--rx)) rotateY(var(--ry));
-}
-.office-rig > [data-depth] {
-  backface-visibility: hidden;
-}
+
+/* The header's page icons, and the footer, whose panels open upwards. */
+.page-icons { scrollbar-width: none; }
+.page-icons::-webkit-scrollbar { display: none; }
+.page-icon { color: rgba(226, 238, 248, 0.78); border: 1px solid transparent; }
+.page-icon:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+.page-icon.active { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.app-footer .top-full { top: auto; bottom: 100%; margin: 0 0 14px; }
+.app-footer [data-testid="status-group"] .top-full { left: 0; right: auto; }

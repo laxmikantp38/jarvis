@@ -48,7 +48,7 @@ export function PowerSwitch() {
 
   const health = systemHealth({ online: Boolean(overview?.online), connected, error, checks: checks ?? [] });
   const limited = current.state === "on" && !health.healthy;
-  const tone: Tone = current.state === "off" ? "dim" : current.state === "pausing" || limited ? "warn" : "ok";
+  const tone: Tone = current.state === "off" ? "bad" : current.state === "pausing" || limited ? "warn" : "ok";
   const detail =
     current.state === "on"
       ? limited ? "on, running with limits" : "on"

@@ -120,8 +120,7 @@ class Watchdog:
             detail = f"no progress for {minutes(idle)}"
             if not self._team.flag_stalled(job.id, detail):
                 continue  # already marked; once per job, however often it is looked at
-            who = f"{job.title[:80]} ({job.member}, job {job.id})"
-            body = f"{who} has made {detail}. It is still running."
+            body = f"\"{job.title[:80]}\" has made {detail}. It is still running."
             if self._tell(key, "Job looks stuck", body, episode=False):
                 raised.append(key)
         return raised

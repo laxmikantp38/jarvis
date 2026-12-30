@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchTalk, sendCommand } from "../lib/api";
 import { useThreads } from "../lib/talkLive";
 import { OPEN_CHAT, TEAM, setTarget, useTarget } from "../lib/talkTarget";
+import { useChrome } from "../app/chrome";
 import { useChatView } from "./teamView";
 import { artOf } from "../lib/office";
 import { useResource } from "../lib/resource";
@@ -72,6 +73,9 @@ const MAX_RECORDING_MS = 60_000;
 /** Replies to a hands-free command are read aloud (even with spoken replies off) for this long after it. */
 const VOICE_REPLY_MS = 180_000;
 
+/** The top of the page's footer, in this (perhaps scaled) page's own pixels. */
+const FOOT_CSS = "calc(var(--foot, 0px) / var(--zoom, 1))";
+
 type PanelSize = "normal" | "min" | "max";
 const SIZE_KEY = "assistant.conversationSize";
 const OPEN_KEY = "assistant.conversationOpen";
@@ -137,6 +141,8 @@ export function CommandBar() {
   /** True once the conversation has been read at least once, so what was already there is not read aloud. */
   const [size, setSize] = useState<PanelSize>("min");
   const [unreadCount, setUnreadCount] = useState(0);
+  const { setUnread } = useChrome();
+  useEffect(() => setUnread(unreadCount), [setUnread, unreadCount]); // the footer's chat button shows it
   const replyCount = useRef(0);
   const [linesReady, setLinesReady] = useState(false);
   const [pending, setPending] = useState<Pending[]>([]);
@@ -498,7 +504,8 @@ export function CommandBar() {
       )}
       {open && size !== "min" && (
         <aside
-          className={`chat-panel fixed bottom-24 right-3 z-30 flex ${PANEL_CLASS[size]} flex-col rounded-2xl backdrop-blur-md`}
+          className={`chat-panel fixed right-3 z-30 flex ${PANEL_CLASS[size]} flex-col rounded-2xl backdrop-blur-md`}
+          style={{ bottom: `calc(${FOOT_CSS} + 5.5rem)`, maxHeight: "calc((100vh - var(--head, 0px) - var(--foot, 0px)) / var(--zoom, 1) - 6.5rem)" }}
           aria-label="Conversation"
         >
           <PanelHeader
@@ -539,7 +546,8 @@ export function CommandBar() {
         </aside>
       )}
       <form
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#050e1c] via-[#050e1c] to-transparent px-5 pb-4 pt-10"
+        className="pointer-events-none fixed inset-x-0 z-20 bg-gradient-to-t from-[#050e1c] via-[#050e1c]/90 to-transparent px-5 pb-3 pt-6"
+        style={{ bottom: FOOT_CSS }}
         onSubmit={(e) => {
           e.preventDefault();
           void send(text);

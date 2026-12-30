@@ -80,7 +80,7 @@ class Member:
 
 _TEAM_TOOLS = ("team.",)
 _READ = ("files.read", "files.list", "web.fetch")
-_MEMORY = ("memory.remember", "memory.recall")
+_EVERYONE = ("memory.remember", "memory.recall", "telegram.call_owner")
 
 CHIEF = "chief"
 MANAGER = "manager"
@@ -211,14 +211,13 @@ def roster(chief_name: str, growth_name: str = "Zara") -> tuple[Member, ...]:
             tools=(
                 *_TEAM_TOOLS,
                 *_READ,
-                *_MEMORY,
+                *_EVERYONE,
                 "task.",
                 "files.",
                 "system.",
                 "desktop.", "browser.", "media.",
                 "shell.run",
                 "site.",
-                "telegram.call_owner",
                 "telegram.send_file",
                 "automation.create",
             ),
@@ -253,10 +252,9 @@ def roster(chief_name: str, growth_name: str = "Zara") -> tuple[Member, ...]:
             ),
             tools=(
                 "routine.",
-                "telegram.call_owner",
                 "telegram.send_file",
                 "automation.create",
-                *_MEMORY,
+                *_EVERYONE,
                 "team.delegate",
                 "team.wait",
                 "system.notify",
@@ -289,7 +287,7 @@ def roster(chief_name: str, growth_name: str = "Zara") -> tuple[Member, ...]:
             tools=(
                 *_TEAM_TOOLS,
                 *_READ,
-                *_MEMORY,
+                *_EVERYONE,
                 "repo.",
                 "site.",
                 "marketing.products",
@@ -322,7 +320,7 @@ def roster(chief_name: str, growth_name: str = "Zara") -> tuple[Member, ...]:
             ),
             tools=(
                 *_READ,
-                *_MEMORY,
+                *_EVERYONE,
                 "marketing.qa_check",
                 "marketing.assets",
                 "growth.latest",
@@ -378,7 +376,7 @@ def roster(chief_name: str, growth_name: str = "Zara") -> tuple[Member, ...]:
             tools=(
                 *_TEAM_TOOLS,
                 *_READ,
-                *_MEMORY,
+                *_EVERYONE,
                 "marketing.products",
                 "marketing.product",
                 "marketing.describe_product",
@@ -420,7 +418,7 @@ def roster(chief_name: str, growth_name: str = "Zara") -> tuple[Member, ...]:
             ),
             tools=(
                 *_READ,
-                *_MEMORY,
+                *_EVERYONE,
                 "marketing.make_video",
                 "growth.latest",
                 "marketing.describe_video",
@@ -463,7 +461,7 @@ def roster(chief_name: str, growth_name: str = "Zara") -> tuple[Member, ...]:
             ),
             tools=(
                 *_TEAM_TOOLS,
-                *_MEMORY,
+                *_EVERYONE,
                 "growth.",
                 "marketing.assets",
                 "marketing.products",

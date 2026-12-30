@@ -78,8 +78,6 @@ const main = () => within(screen.getByRole("main"));
 
 it("is in the navigation and lists one row per lifecycle", async () => {
   open();
-  expect(screen.queryByRole("navigation", { name: "Sections" })).toBeNull(); // no sidebar: it opens from the top bar
-  fireEvent.click(await screen.findByRole("button", { name: "Open menu" }));
   const nav = await screen.findByRole("navigation", { name: "Sections" });
   expect(within(nav).getByRole("link", { name: /Activity Log/ })).toBeTruthy();
   const row = await main().findByRole("button", { name: "ask Kiara to fix the jhumki page" });

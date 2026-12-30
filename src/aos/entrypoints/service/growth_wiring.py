@@ -31,6 +31,7 @@ from aos.app.team.team import Team
 from aos.common import paths
 from aos.common.timeutil import utc_now
 from aos.domain.execution.permission import IDEA_TOOL, PLAN_TOOL
+from aos.domain.notification.plain_words import tidy
 from aos.domain.scheduling.trigger import NotificationClass
 from aos.domain.team.members import GROWTH
 from aos.entrypoints.service.keychain import secret
@@ -80,11 +81,12 @@ def message_owner(settings: Settings, notifier: Notifier) -> Callable[[str, bool
     `team.important` on his job, as for every member."""
 
     def send(text: str, important: bool) -> None:
+        short = compact(tidy(text), settings.growth.message_max_chars)
         notifier.submit(
             NotificationRequest(
                 dedupe_key=f"growth-message:{uuid4().hex}",
                 title="",
-                body=says_as_kabir(settings, compact(text, settings.growth.message_max_chars)),
+                body=says_as_kabir(settings, short),
                 notification_class=(
                     NotificationClass.IMPORTANT if important else NotificationClass.NORMAL
                 ),

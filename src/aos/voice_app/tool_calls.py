@@ -17,7 +17,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from aos.voice_app import activity as mark
-from aos.voice_app import computer_tools
+from aos.voice_app import computer_tools, story_time
 from aos.voice_app.activity import short
 from aos.voice_app.live import ToolCall
 from aos.voice_app.look import State
@@ -152,6 +152,7 @@ class ToolRunner:
             "team_status": tools.team_status,
             "approvals_waiting": tools.approvals_waiting,
             "system_power": tools.system_power,
+            story_time.NAME: lambda: story_time.run(self.conversation, call.args),
         }
         if call.name not in simple:
             return failed(reason=f"no tool named {call.name}")

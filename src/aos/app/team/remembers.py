@@ -11,7 +11,7 @@ from aos.app.team.conversation import spoken, thread_of
 from aos.app.team.persona import MARK, doing_text, voice_of
 from aos.app.team.presence import Line, Presences
 from aos.domain.execution.approval import Request
-from aos.domain.execution.brief import brief_of, card_payload
+from aos.domain.execution.brief import POST_MARK, brief_of, card_payload
 from aos.domain.team.companion import MARKER
 from aos.domain.team.conversation import OWNER, channel_of
 from aos.domain.team.job import Job
@@ -140,6 +140,8 @@ class Remembers:
     def _plain_ask(request: Request) -> str:
         """One line to ask, then the action and the whole target, then the id."""
         brief = brief_of(request)
+        if POST_MARK in str(getattr(request, "consequences", "")):  # the exact words, once
+            return f"{brief.summary}\n(id {request.id})"
         action = getattr(request, "action", "")
         target = str(getattr(request, "target", ""))
         return f"{brief.summary}\n  {action}: {target} (id {request.id})"

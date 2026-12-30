@@ -67,7 +67,7 @@ export const SECTIONS: Section[] = [
   {
     path: "settings",
     label: "Settings",
-    icon: "M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 8.5 4 8l-1 3 2 1v2l-2 1 1 3 2-.5 1.5 1.5-.5 2 3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z",
+    icon: "M12 15.200a3.200 3.200 0 100-6.400 3.200 3.200 0 000 6.400zM19.400 13.500l1.600 1.200-1.900 3.300-1.900-.7a7.600 7.600 0 01-2 1.200l-.3 2h-3.800l-.3-2a7.600 7.600 0 01-2-1.200l-1.900.7L5 14.700l1.600-1.200a7.700 7.700 0 010-3L5 9.300 6.900 6l1.900.7a7.600 7.600 0 012-1.200l.3-2h3.800l.3 2a7.600 7.600 0 012 1.200l1.900-.7L21 9.300l-1.600 1.200a7.700 7.700 0 010 3z",
   },
 ];
 
@@ -88,7 +88,7 @@ export const MODULE_NAV: Section[] = [
 /** Any workspace page, for the breadcrumb; the Shell swaps in the workspace's own name. */
 export const WORKSPACE_PAGE: Section = { path: "w/:key", label: "Workspace", icon: SPACE_ICON };
 
-/** Pages reachable from the top bar and the Command Center but not listed in the sidebar. */
+/** Pages reachable from the top bar and the Command Center but not listed in the header. */
 const EXTRA: Section[] = [{ path: "approvals", label: "Approvals", icon: "" }];
 
 /** The section a pathname belongs to: the same patterns the router's routes use. */

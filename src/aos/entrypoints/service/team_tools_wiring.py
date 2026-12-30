@@ -50,6 +50,7 @@ def routine_tools_for(  # noqa: PLR0913 - the pieces the alarm service needs, ke
     executor: Executor,
     ring: Ring | None = None,
     speaker: Callable[[], str] = lambda: "",
+    names: Callable[[str], str] = lambda key: key,
 ) -> dict[str, Tool]:
     """The routine tools over the same alarm service, lock and announcements as the Alarms page.
 
@@ -65,5 +66,5 @@ def routine_tools_for(  # noqa: PLR0913 - the pieces the alarm service needs, ke
         def status() -> str:
             return status_line(speaker(), day.waiting() if day.waiting else None)
 
-        tools.append(CallOwner(ring, RoutineAdd(day).invoke, status, speaker, now, zone))
+        tools.append(CallOwner(ring, RoutineAdd(day).invoke, status, speaker, now, zone, names))
     return {tool.name: tool for tool in tools}

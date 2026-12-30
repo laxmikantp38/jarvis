@@ -26,6 +26,7 @@ from aos.common import paths
 from aos.common.logging_setup import configure
 from aos.common.timeutil import utc_now
 from aos.desktop.again import spawn
+from aos.domain.notification.plain_words import for_phone
 from aos.domain.scheduling.trigger import NotificationClass
 from aos.domain.work.social import default_accounts
 from aos.entrypoints.api.app import create_app
@@ -122,6 +123,8 @@ class ServiceHost:
                 self._stop_channels()
                 self._require_runtime().team.shutdown()
         log.info("stopped cleanly")
+        if self._runtime.quit is not None:
+            self._runtime.quit.leave()
         return 0
 
     # --- startup ---------------------------------------------------------
@@ -321,7 +324,7 @@ class ServiceHost:
                 OutboundMessage(
                     dedupe_key=f"reply:{message.channel}:{message.external_id}",
                     title="",
-                    body=text,
+                    body=text if message.text.startswith("/") else for_phone(text),
                     notification_class=NotificationClass.NORMAL,
                     urgent=True,  # an answer to the owner is never held behind the rate limit
                 )

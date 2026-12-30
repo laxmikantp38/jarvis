@@ -701,7 +701,7 @@ class TestLifecycle:
 
         second, _ = lifecycle_for(tmp_path, clock, phone, resumed=3)
         assert second.on_start() == ""
-        assert not any("Recovered" in t for t in phone.texts())
+        assert not any("on again" in t for t in phone.texts())
 
     def test_an_unclean_stop_is_found_by_the_next_start_with_the_time_and_job_count(
         self, tmp_path: Path, clock: Clock
@@ -716,8 +716,9 @@ class TestLifecycle:
         recovering, _ = lifecycle_for(tmp_path, clock, again, resumed=2, beat=died)
         said = recovering.on_start()
 
-        assert said == "Recovered after an unexpected stop at Sat 28 Nov, 11:30; 2 jobs resumed."
-        assert again.texts() == ["Helper started (v1.2.3)", said]
+        when = "Sat 28 Nov, 11:30"
+        assert said == f"I am on again. I stopped unexpectedly at {when}. 2 jobs continued."
+        assert again.texts() == [said]  # one message, not two
         assert again.events[-1][0] == "system.health_changed"
 
     def test_a_computer_that_was_off_is_not_called_a_crash(
@@ -741,14 +742,14 @@ class TestLifecycle:
             boot_time=lambda: BASE + timedelta(hours=8),  # booted after the last sign of life
         )
         said = again.on_start()
-        assert said.startswith("Started after the computer was off")
+        assert said.startswith("I am on again. The computer was off since")
         assert "unexpected" not in said
 
     def test_one_job_is_not_plural(self, tmp_path: Path, clock: Clock) -> None:
         crashed, _ = lifecycle_for(tmp_path, clock, Phone())
         crashed.on_start()
         again, _ = lifecycle_for(tmp_path, clock, Phone(), resumed=1)
-        assert again.on_start().endswith("1 job resumed.")
+        assert again.on_start().endswith("1 job continued.")
 
     def test_detection_does_not_depend_on_the_crashing_process(
         self, tmp_path: Path, clock: Clock

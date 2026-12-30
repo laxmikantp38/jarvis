@@ -111,7 +111,7 @@ class Recovery(QueueControls):
             again = job.retried(uuid4().hex[:8], self.wiring.now(), keep_place=True).queued()
             self._save(again)
             self._log(again, "retried", f"attempt {again.attempt} after a restart", keep=True)
-            self._tell(again, f"job {job.id} was interrupted by a restart; trying again.")
+            self._tell(again, f"\"{job.title}\" was cut short by a restart. I am trying it again.")
             return True
         self._report_safely(failed)
         return False

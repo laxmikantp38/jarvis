@@ -48,4 +48,11 @@ httpx==0.28.1
 # Desktop app window (optional: the service runs without it)
 pywebview==6.2.1
 pywin32==312; sys_platform == "win32"
+# Songs in his own browser: Windows' media controls and volume mixer
+pycaw==20260927; sys_platform == "win32"
+winrt-runtime==4.2.1; sys_platform == "win32"
+winrt-Windows.Foundation==4!10.0.28000.3231; sys_platform == "win32"
+winrt-Windows.Foundation.Collections==4!10.0.28000.3231; sys_platform == "win32"
+winrt-Windows.Media.Control==4!10.0.28000.3231; sys_platform == "win32"
+winrt-Windows.Storage.Streams==4!10.0.28000.3231; sys_platform == "win32"
 pythonnet==3.2.1; sys_platform == "win32"

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from aos.domain.notification.plain_words import for_phone
 from aos.domain.scheduling.trigger import NotificationClass
 from aos.ports.channel import ACCOUNT_CHANNEL, Channel, OutboundMessage
 
@@ -77,7 +78,7 @@ class TeamNotify:
         message = OutboundMessage(
             dedupe_key=f"team:{uuid4().hex}",
             title="",
-            body=text,
+            body=text if ids or origin == "approval" else for_phone(text),  # an OK: every word
             notification_class=NotificationClass.NORMAL,
             urgent=urgent,
             approvals=ids,

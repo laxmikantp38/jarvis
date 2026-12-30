@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 
 from aos.domain.execution.action import Action, Result
+from aos.domain.team.stories import is_story
 
 _ANY = "*"
 _BACKING: dict[str, tuple[str, ...]] = {
@@ -77,7 +78,9 @@ def delegated(actions: tuple[Action, ...]) -> bool:
 
 
 def check_reply(text: str, actions: tuple[Action, ...]) -> list[str]:
-    """The unbacked claims in a live final reply."""
+    """The unbacked claims in a live final reply; what a story's people say is not a claim."""
+    if is_story(text) and not actions:
+        return []
     return unbacked_claims(text, actions, first_person_only=delegated(actions))
 
 

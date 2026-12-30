@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 
 from aos.app.team.facts import live_block
 from aos.voice_app import activity as mark
-from aos.voice_app import computer_tools, eyes, local_wake, manner, stopwords
+from aos.voice_app import computer_tools, eyes, local_wake, manner, stopwords, story_time
 from aos.voice_app.activity import short
 from aos.voice_app.listening import TURN_GRACE_S, Listening
 from aos.voice_app.live import (
@@ -133,11 +133,12 @@ class Conversation(Listening):
         full = "\n\n".join(p for p in (full, facts, manner.addition(self), eyes.note(self)) if p)
         if self.switched_from:
             full = f"{full}\n\n{self._handover()}"
+        tools = story_time.offered(self, TOOLS)
         return Setup(
             model=settings.live_model,
             instruction=full,
             voice=voice,
-            tools=computer_tools.offered(TOOLS, others=self.parts.turn.shared),
+            tools=computer_tools.offered(tools, others=self.parts.turn.shared),
             handle="" if self.withheld() else self.handle,
             proactive=settings.proactive_audio,
         )
@@ -354,6 +355,8 @@ class Conversation(Listening):
 
     async def should_end(self) -> bool:
         """Checked every tick: the desktop ends a conversation once he has gone quiet."""
+        if (over := await story_time.tick(self)) is not None:
+            return over
         if not self._idle():
             return False
         await self.closing_sound()

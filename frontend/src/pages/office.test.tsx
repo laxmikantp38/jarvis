@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import fixture from "../fixtures/overview.json";
+import { Shell } from "../app/Shell";
 import { LiveProvider } from "../lib/live";
 import { PORTRAITS, artOf, cabinKeys, poseOf } from "../lib/office";
 import { Office } from "./Office";
@@ -43,7 +44,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 const shown = () => render(
-  <MemoryRouter><LiveProvider><Office /></LiveProvider></MemoryRouter>,
+  <MemoryRouter initialEntries={["/office"]}><LiveProvider><Shell><Office /></Shell></LiveProvider></MemoryRouter>,
 );
 
 // --- the state -> pose mapping ------------------------------------------------------------------
@@ -111,8 +112,8 @@ it("opens on this computer's own design, with the company's name, live cards and
   expect((await screen.findByTestId("office")).dataset.office).toBe("windows");
   await waitFor(() => expect(screen.getByTestId("company-sign").textContent).toBe("ΛCMEWorks"));
   expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(fixture.name.toUpperCase());
-  await waitFor(() => expect(screen.getByTestId("plate-manager").textContent).toContain("Waiting: Post the saree reel"));
-  await waitFor(() => expect(screen.getByTestId("plate-engineer").textContent).toContain("Working: Build the wishlist"));
+  await waitFor(() => expect(screen.getByTestId("plate-manager").textContent).toContain("Post the saree reel"));
+  await waitFor(() => expect(screen.getByTestId("plate-engineer").textContent).toContain("Build the wishlist"));
   expect(screen.getByTestId("plate-owner").textContent).toContain("Founder & CEO");
 }, 15000);
 
@@ -122,8 +123,8 @@ it("the other kind of computer has the wall of cabins instead", async () => {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("/api/overview") ? { ok: true, json: async () => mac } : base(url)));
   shown();
   await waitFor(() => expect(screen.getByTestId("office").dataset.office).toBe("mac"));
-  expect((await screen.findByTestId("plate-qa")).textContent).toContain("Glass Cabin 06");
-  expect(screen.getByRole("button", { name: "Meeting Room" })).toBeTruthy();
+  expect((await screen.findByTestId("plate-qa")).textContent).toContain("QA Manager");
+  expect(screen.getByRole("link", { name: "Meeting Room" })).toBeTruthy();
 });
 
 it("each control does one real thing", async () => {
@@ -134,11 +135,17 @@ it("each control does one real thing", async () => {
   const bar = within(await screen.findByRole("group", { name: "Office controls" }));
   fireEvent.click(bar.getByRole("button", { name: "Pause the team" }));
   await waitFor(() => expect(calls.mock.calls.some(([url, init]) => url === "/api/talking" && init?.body === '{"do":"pause"}')).toBe(true));
-  fireEvent.click(bar.getByRole("button", { name: "Emergency stop" }));
-  await waitFor(() => expect(calls.mock.calls.some(([url]) => url === "/api/system/stop")).toBe(true));
+  const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+  fireEvent.click(bar.getByRole("button", { name: "Shut down" }));
+  expect(ask).toHaveBeenCalledTimes(1);
+  expect(calls.mock.calls.some(([url]) => url === "/api/system/quit")).toBe(false); // nothing without a yes
+  vi.spyOn(window, "close").mockImplementation(() => {});
+  ask.mockReturnValue(true);
+  fireEvent.click(bar.getByRole("button", { name: "Shut down" }));
+  await waitFor(() => expect(calls.mock.calls.some(([url]) => url === "/api/system/quit")).toBe(true));
   fireEvent.click(bar.getByRole("button", { name: "More controls" }));
-  fireEvent.click(screen.getByRole("button", { name: "Live operations" }));
-  expect(screen.getByRole("dialog", { name: "Live operations" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("link", { name: "Live operations" }));
+  expect(await screen.findByRole("dialog", { name: "Live operations" })).toBeTruthy();
 });
 
 it("fits any window without cutting anybody off", () => {
@@ -147,7 +154,7 @@ it("fits any window without cutting anybody off", () => {
       const { scale, shown: seen } = fit(office, w, h);
       expect((2048 - seen) / 2).toBeLessThanOrEqual(left);
       expect((2048 + seen) / 2).toBeGreaterThanOrEqual(right);
-      expect(office.bottom * scale).toBeLessThanOrEqual(h + 25 * scale);
+      expect((office.bottom - office.header) * scale).toBeLessThanOrEqual(h + 1);
     }
   }
 });
@@ -232,8 +239,8 @@ it("a meeting fills the screen with everybody, and both ways out work", async ()
   fireEvent.click(room.getByRole("button", { name: "Back to cabins" }));
   await waitFor(() => expect(screen.queryByTestId("meeting-room")).toBeNull());
   fireEvent.click(screen.getByRole("button", { name: "More controls" }));
-  fireEvent.click(screen.getByRole("button", { name: "Open the meeting" }));
-  fireEvent.click(within(screen.getByTestId("meeting-room")).getByRole("button", { name: "End meeting" }));
+  fireEvent.click(screen.getByRole("link", { name: "Meeting room" }));
+  fireEvent.click(within(await screen.findByTestId("meeting-room")).getByRole("button", { name: "End meeting" }));
   await waitFor(() => expect(calls.mock.calls.some(([url, init]) => url.includes("/api/meeting") && !!init?.method && init.method !== "GET")).toBe(true));
 });
 
@@ -245,4 +252,13 @@ it("seats the owner in the far row and nobody twice", () => {
   expect(far).toContain("owner");
   expect(far.indexOf("owner")).toBeGreaterThan(0);
   expect(far.indexOf("owner")).toBeLessThan(far.length - 1);
+});
+
+it("the assistant's globe is in the room with its name, and a click opens the message bar", async () => {
+  shown();
+  const globe = await screen.findByTestId("hologram");
+  expect(globe.textContent).toContain(fixture.name.toUpperCase());
+  expect(within(await screen.findByRole("group", { name: "Office controls" })).getByRole("button", { name: "Message the team" })).toBeTruthy();
+  expect(document.querySelector("[data-life=typing]")).toBeTruthy(); // the one with a running job types
+  expect(screen.getByTestId("plate-owner").textContent).not.toContain("Idle");
 });

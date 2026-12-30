@@ -21,7 +21,7 @@ export function ChatOrb({ count, onOpen }: { count: number; onOpen: () => void }
       onClick={onOpen}
       aria-label={count > 0 ? "Open conversation (new reply)" : "Open conversation"}
       title="Conversation"
-      className="chat-orb fixed bottom-6 right-6 z-30 grid h-14 w-14 place-items-center rounded-full text-cyan hover:brightness-125"
+      className="chat-orb fixed bottom-[calc(var(--foot,0px)/var(--zoom,1)+1.5rem)] right-6 z-30 grid h-14 w-14 place-items-center rounded-full text-cyan hover:brightness-125"
     >
       <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z" />

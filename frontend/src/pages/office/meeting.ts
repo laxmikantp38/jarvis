@@ -17,11 +17,13 @@ const POLL_MS = 5000;
 export function useMeeting() {
   const { lastEvent } = useLive();
   const [meeting, setMeeting] = useState<Meeting | null>(null);
+  const [known, setKnown] = useState(false);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     try {
       const body = await getJson<{ meeting: Meeting | null }>("/api/meeting");
       setMeeting(body.meeting ?? null);
+      setKnown(true);
     } catch {
       /* the next poll or event tries again */
     }
@@ -43,5 +45,5 @@ export function useMeeting() {
       setBusy(false);
     }
   }, [meeting, load]);
-  return { meeting, busy, toggle };
+  return { meeting, known, busy, toggle };
 }

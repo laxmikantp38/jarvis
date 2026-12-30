@@ -55,6 +55,7 @@ from aos.app.team.shared import (
     refuse_outside,
 )
 from aos.app.team.workforce import Workforce
+from aos.domain.notification.plain_words import report
 from aos.domain.team.introduction import introduces
 from aos.domain.team.job import Job, JobStatus, Step
 from aos.domain.team.members import QA, Member, find
@@ -368,7 +369,8 @@ class Team(
                 return
             self._reported.add(job.id)
         if job.origin and not job.parent:
-            text = f"{self.label(job.project)}{self._member(job.member).name}: {job.result}"
+            said = report(self._member(job.member).name, job.title, job.result)
+            text = f"{self.label(job.project)}{said}"
             rated = getattr(self.wiring.notify, "reply", None)  # with good / poor buttons
             if rated is not None and job.status is not JobStatus.CANCELLED:
                 rated(job.origin, text, job.files, job.id)

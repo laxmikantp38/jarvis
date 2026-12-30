@@ -1,5 +1,6 @@
 /* The team, relaxed (components/fx/Figure.tsx). Transforms and opacity only. */
 .life-shift, .life-breathe, .life-look { will-change: transform; }
+/* A person may have moves of their own: the --*-name variables, set in Figure.tsx. */
 .life-blink { opacity: 0; }
 
 @keyframes life-breathe { 0%, 100% { transform: none; } 45%, 55% { transform: scale(1.01, 1.018); } }
@@ -12,7 +13,7 @@
   56%, 70% { transform: rotate(-1.7deg) translateY(.7%); }
   78%, 100% { transform: none; }
 }
-.life-shift { animation: life-shift var(--shift) ease-in-out var(--late) infinite; }
+.life-shift { animation: var(--shift-name, life-shift) var(--shift) ease-in-out var(--late) infinite; }
 
 /* Looking about: at the owner, at the screen, a small nod, a tilt. */
 @keyframes life-look {
@@ -39,13 +40,63 @@
   45% { transform: rotate(2.8deg) translateY(-1%); }
   70% { transform: rotate(-.6deg) translateY(1.6%); }
 }
-.life-look { animation: life-look var(--look) ease-in-out var(--late) infinite; }
-.life[data-mood="busy"] .life-look { animation-name: life-look-busy; }
-.life[data-mood="talking"] .life-look { animation: life-talk 1.7s ease-in-out infinite; }
+.life-look { animation: var(--look-name, life-look) var(--look) ease-in-out var(--late) infinite; }
+.life[data-mood="busy"] .life-look { animation-name: var(--busy-name, life-look-busy); }
+.life[data-mood="talking"] .life-look { animation: var(--talk-name, life-talk) 1.7s ease-in-out infinite; }
+/* To him: she stays leaning in, instead of looking about. */
+.life[data-mood="talking"] .life-shift { animation-name: var(--talk-shift-name, life-shift); }
+@keyframes life-shift-to-him { 0%, 100% { transform: scale(1.06); } 35% { transform: rotate(1.4deg) translateY(-.6%) scale(1.09); } 70% { transform: rotate(-1.2deg) scale(1.07); } }
 
 /* A blink, then a double one. */
 @keyframes life-blink { 0%, 46%, 49.5%, 93%, 96%, 97%, 100% { opacity: 0; } 47%, 48.5%, 94%, 95%, 98%, 99% { opacity: 1; } }
-.life-blink { animation: life-blink var(--blink) linear var(--late) infinite; }
+.life-blink { animation: var(--blink-name, life-blink) var(--blink) linear var(--late) infinite; }
+
+/* Speaking (components/fx/Mouth.tsx): --open is 0..1, as loud as the voice is now. */
+.life-jaw { transform: translateY(calc(var(--open) * var(--drop))); }
+/* Behind the jaw, so it is uncovered from the top: a little of the teeth first, then the dark. */
+.life-mouth {
+  opacity: min(1, calc(var(--open) * 5)); border-radius: 50% / 12% 12% 88% 88%;
+  background: radial-gradient(ellipse 40% 30% at 50% 22%, rgba(214,190,176,.8) 40%, transparent 100%), linear-gradient(#4a1417, #260609 60%, #4d1519);
+}
+
+/* The personal assistant: leans in, tips her head, glances back over her shoulder, winks. */
+@keyframes life-shift-lively {
+  0%, 10% { transform: none; }
+  18%, 32% { transform: rotate(3deg) translate(1.6%, -.6%) scale(1.025); }
+  40%, 52% { transform: rotate(-2.8deg) translate(-1.2%, .6%); }
+  58% { transform: rotate(1.2deg) translateY(-1.2%); }
+  64%, 80% { transform: rotate(2deg) translateY(-.8%) scale(1.035); }
+  90%, 100% { transform: none; }
+}
+@keyframes life-look-lively {
+  0%, 6% { transform: none; }
+  12%, 24% { transform: rotate(8deg) translate(2%, 1%); }
+  30%, 38% { transform: rotate(-6.5deg) translate(-3%, -.8%); }
+  42% { transform: rotate(-3deg) translateY(3.4%); }
+  46% { transform: rotate(-3deg) translateY(-1%); }
+  52%, 66% { transform: rotate(calc(var(--side) * 6deg)) translate(calc(var(--side) * 4%), 1%); }
+  72%, 88% { transform: rotate(-8deg) translate(-2%, 1.4%); }
+  95%, 100% { transform: none; }
+}
+@keyframes life-look-busy-lively {
+  0%, 26% { transform: rotate(calc(var(--side) * 5deg)) translate(calc(var(--side) * 4%), 2.6%); }
+  34%, 48% { transform: rotate(-7deg) translateY(-1%); }
+  56%, 80% { transform: rotate(calc(var(--side) * 6deg)) translate(calc(var(--side) * 4.4%), 3%); }
+  86%, 94% { transform: rotate(5deg) translateY(-1%); }
+  100% { transform: rotate(calc(var(--side) * 5deg)) translate(calc(var(--side) * 4%), 2.6%); }
+}
+@keyframes life-talk-lively {
+  0%, 100% { transform: none; }
+  16% { transform: rotate(-3deg) translateY(2%); }
+  34% { transform: rotate(2.4deg) translate(.8%, -1%); }
+  52% { transform: rotate(3.6deg) translateY(1.6%); }
+  72% { transform: rotate(-1.6deg) translate(-.8%, -.8%); }
+  86% { transform: rotate(-2.6deg) translateY(1.2%); }
+}
+/* The other eye blinks as everyone's does; this one also closes alone, a little longer. */
+@keyframes life-wink { 0%, 46%, 49.5%, 69%, 77%, 93%, 96%, 97%, 100% { opacity: 0; } 47%, 48.5%, 70%, 76%, 94%, 95%, 98%, 99% { opacity: 1; } }
+@keyframes life-glow { 0%, 100% { opacity: .5; transform: scale(.98); } 50% { opacity: 1; transform: scale(1.12); } }
+.life-glow { background: radial-gradient(ellipse closest-side, rgba(255,110,185,.85), rgba(255,110,185,.38) 55%, transparent); animation: life-glow 5.2s ease-in-out infinite; }
 
 @keyframes life-type { 0%, 100% { transform: none; } 20% { transform: translateY(2.6%); } 40% { transform: translate(.8%, -1.2%); } 60% { transform: translateY(3%); } 75% { transform: translate(-.8%, 0); } }
 .life-type { animation: life-type .62s ease-in-out infinite; }
@@ -53,9 +104,9 @@
 @keyframes life-steam { 0% { opacity: 0; transform: translateY(20%) scaleX(1); } 30% { opacity: .8; } 100% { opacity: 0; transform: translateY(-60%) scaleX(1.7) skewX(10deg); } }
 .life-steam { animation: life-steam 3.4s ease-out infinite; }
 
-.life[data-mood="still"] :is(.life-shift, .life-breathe, .life-look, .life-blink) { animation: none; }
-[data-motion="off"] :is(.life-shift, .life-breathe, .life-look, .life-blink, .life-type, .life-steam) { animation: none; }
-:is([data-rest="on"], [data-paced="on"]) :is(.life-shift, .life-breathe, .life-look, .life-blink, .life-type, .life-steam) { animation-play-state: paused !important; }
+.life[data-mood="still"] :is(.life-shift, .life-breathe, .life-look, .life-blink, .life-glow) { animation: none; }
+[data-motion="off"] :is(.life-shift, .life-breathe, .life-look, .life-blink, .life-glow, .life-type, .life-steam) { animation: none; }
+:is([data-rest="on"], [data-paced="on"]) :is(.life-shift, .life-breathe, .life-look, .life-blink, .life-glow, .life-type, .life-steam) { animation-play-state: paused !important; }
 
 /* components/Modal.tsx */
 @keyframes modal-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
@@ -74,3 +125,13 @@
 .office-wave { transform-origin: bottom; animation: life-wave .9s ease-in-out infinite; }
 [data-motion="off"] .office-wave { animation: none; }
 :is([data-rest="on"], [data-paced="on"]) .office-wave { animation-play-state: paused !important; }
+
+/* The room leans with the mouse (pages/office/tilt.ts); --rx and --ry are registered in index.css. */
+.office-room { will-change: transform; transform: rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--over, 1)); }
+[data-motion="off"] .office-room { transform: none; }
+/* The light of a screen on whoever works at it. */
+@keyframes life-screen { 0%, 100% { opacity: .55; } 13% { opacity: .85; } 29% { opacity: .5; } 47% { opacity: .95; } 68% { opacity: .62; } 84% { opacity: .9; } }
+.office-screen { animation: life-screen 3.1s ease-in-out infinite; }
+:is([data-rest="on"], [data-paced="on"]) .office-screen { animation-play-state: paused !important; }
+.office-globe { transition: filter .2s; }
+.office-globe:hover, .office-globe:focus-visible { filter: brightness(1.2); outline: none; }

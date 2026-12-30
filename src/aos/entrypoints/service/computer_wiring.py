@@ -37,7 +37,8 @@ def capability_rows(runtime: Runtime) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
     for label, names in GROUPS:
         wired = all(name in tools and registry.get(name).enabled for name in names)
-        needs_browser = names[0].startswith(("browser.", "media."))
+        his_own = hasattr(tools.get(names[0]), "player")  # songs in the browser he uses
+        needs_browser = names[0].startswith(("browser.", "media.")) and not his_own
         ready = wired and (browser or not needs_browser)
         note = ""
         if needs_browser and not browser:
@@ -51,10 +52,15 @@ def capability_rows(runtime: Runtime) -> list[dict[str, object]]:
 def with_computer(runtime: Runtime) -> Runtime:
     settings, executor = runtime.settings, runtime.executor
     session = getattr(executor.tools.get("browser.close"), "session", None)
+    own = getattr(executor.tools.get("media.play"), "player", None)
     channels = TeamNotify(runtime.channels)
 
     def held() -> str | None:
         return SWITCHED_OFF if runtime.system.state.paused else standby_hold(runtime.role)
+
+    def hush() -> str:
+        window = silence(session) if session is not None else ""
+        return (own.silence() if own else "") or window
 
     def ask_owner(request: Request) -> None:
         channels.approval(request.prompt(), (request.id,), ())
@@ -65,8 +71,8 @@ def with_computer(runtime: Runtime) -> Runtime:
             paths.state_dir(settings.environment) / "computer.json", settings.computer.enabled
         ),
         held=held,
-        player_open=lambda: session is not None and has_player(session),
-        silence=lambda: silence(session) if session is not None else "",
+        player_open=own.is_open if own else lambda: session is not None and has_player(session),
+        silence=hush,
         ask_owner=ask_owner,
         tell=lambda text: channels("approval", text, ()),
         talk_volume=settings.computer.talk_volume,

@@ -47,3 +47,16 @@ reserve, gathered again if it runs dry. After a talk the log says how often it r
   Telegram note (`app/system/limits.py`). Ten minutes with the window open: 3 to 15.5 % of the PC, memory steady.
 - **Reels:** `motion_edit.py` used `render` without importing it from 21:03 until this fix, so every reel failed; a test now covers it.
 - **Company name:** `COMPANY_NAME` in the environment or `.env` wins over `company.toml`.
+
+## 2026-12-28: the new rooms with the first office's life (owner: "combine both, remove unnecessary")
+- **Back, in both offices:** the assistant's globe with its name and voice colours (`fx/Hologram.tsx`; the eighth place in the Mac's
+  wall), the room leaning with the mouse (`office/tilt.ts`), neon and city lights, swaying plants, steam, the screen's light and typing
+  hands while somebody works (`fx/RoomLife.tsx`, `fx/Figure.tsx`), a line of light for every real hand-off (`fx/Beams.tsx`).
+  All places are in `office/life.ts`. While nobody touches the mouse only the people go on, slower.
+- **Gone:** the microphone and camera icon on every card (one word says the state), version labels, the page label in the header,
+  the wall slogan, the cabin numbers, the painted buttons behind the real ones.
+- The Mac's lower row is in line with the upper one (`in_line` in `scripts/office_designs.py`).
+
+## 2026-12-29: one fixed frame
+
+The drawer is gone. `app/AppHeader.tsx` (company, assistant, every page as an icon) and `app/AppFooter.tsx` (states, controls, machine, owner) are drawn once by `Shell` for every page, the office included; `app/frame.ts` sizes them. The office fills the room between them. The message bar opens from the chat button in the footer.

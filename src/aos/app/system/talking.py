@@ -188,7 +188,7 @@ class Talking:
         log.info("team resumed after %.0f s: %s", lasted, why)
         self._safely(self.kick)
         if self._told and self._forced != "paused":
-            self._safely(lambda: self.tell(OVER, f"After {lasted:.0f} s."))
+            self._safely(lambda: self.tell(OVER, ""))
         return True
 
     def _watch(self) -> None:
@@ -235,9 +235,9 @@ class Talking:
         if busy:
             log.warning("not paused after %.0f s, finishing a step: %s", took, ", ".join(busy))
         if held or busy or queued:
-            parts = [f"Waiting: {', '.join(dict.fromkeys(held))}."] if held else []
-            parts += [f"{queued} queued."] if queued else []
-            parts += [f"Not paused yet, finishing a step: {', '.join(busy)}."] if busy else []
+            parts = [f"{', '.join(dict.fromkeys(held))} go on when you finish."] if held else []
+            parts += [f"{queued} more jobs are waiting."] if queued else []
+            parts += [f"Still finishing a step: {', '.join(busy)}."] if busy else []
             self._told = True
             self._safely(lambda: self.tell(ON, " ".join(parts)))
         self._publish()

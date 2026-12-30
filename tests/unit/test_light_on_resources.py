@@ -184,6 +184,27 @@ def test_the_opener_runs_apart_and_waits_for_the_window(tmp_path: Path) -> None:
         assert not again.window_closed(tmp_path)
 
 
+def test_a_quit_ends_a_render_that_is_still_going_and_the_process(tmp_path: Path) -> None:
+    hold, left = Hold(), []
+    long = [sys.executable, "-c", "import time; time.sleep(60)"]
+    work = threading.Thread(target=lambda: run_heavy(long, 90, "a test", hold), daemon=True)
+    work.start()
+    while not hold.helpers():
+        time.sleep(0.02)
+    process = hold.helpers()[0][1]
+    switch = QuitSwitch(
+        tmp_path / "flag", lambda *a, **k: None, utc_now, stop_after_s=60, hard_exit=left.append
+    )
+    switch.leave(hold)
+    assert process.is_running(), "an ordinary stop leaves it to its own end"
+    assert not left
+    switch.request("app")
+    switch.leave(hold)
+    work.join(10)
+    assert not work.is_alive()
+    assert left == [0]
+
+
 # --- the company's name ------------------------------------------------------------------------
 
 

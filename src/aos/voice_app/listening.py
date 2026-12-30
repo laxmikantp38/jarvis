@@ -28,8 +28,9 @@ from aos.voice_app.wake import rms
 
 if TYPE_CHECKING:
     from aos.voice_app.engine import Engine, Parts
+    from aos.voice_app.story_time import StoryTime
     from aos.voice_app.tool_calls import ToolRunner
-    from aos.voice_app.turns import Turn
+from aos.voice_app.turns import Turn
 
 TURN_GRACE_S = 10.0
 """Words he has just said keep the talk open this long while the reply is on its way."""
@@ -89,6 +90,7 @@ class Listening:
         self.mode_note = ""
         """How she talks from now on, waiting to go along with his next words."""
         self.emergency_at = 0.0
+        self.story: StoryTime | None = None
         self.standing_by_at: float | None = None
         """When stand_by was called: the talk ends now, and nothing more is sent or said."""
 
@@ -245,7 +247,7 @@ class Listening:
             self.hint("processing")
 
     def _idle(self) -> bool:
-        if self.speaking or self.tools.busy:
+        if self.speaking or self.tools.busy or self.story is not None:
             return False
         now = time.monotonic()
         if self.turn.started is not None and now - self.turn.started < TURN_GRACE_S:

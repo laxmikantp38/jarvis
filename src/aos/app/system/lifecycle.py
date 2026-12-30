@@ -98,21 +98,23 @@ class Lifecycle:
             stopped = beat
         self._marker.mark_running()
         started = f"{self._name} started (v{self._version})"
-        self._say("started", started, "system.started", send=send)
         closing = self._closing_note()
+        alone = stopped is None and not closing  # else the one message below says it all
+        self._say("started", started, "system.started", send=send and alone)
         if stopped is None:
             if closing:
                 self._say("recovered", closing, "system.health_changed", send=send)
             return closing
         count = self._resumed()
         when = stopped.astimezone(self._zone).strftime("%a %d %b, %H:%M")
-        jobs = f"{count} job{'s' if count != 1 else ''}"
+        some = f"{count} job{'s' if count != 1 else ''} continued."
+        jobs = some if count else "No jobs to continue."
         booted = self._boot_time()
         if booted is not None and booted > stopped:
             # The computer itself was off since then (a shutdown that could not say goodbye).
-            said = f"Started after the computer was off (last running {when}); {jobs} resumed."
+            said = f"I am on again. The computer was off since {when}. {jobs}"
         else:
-            said = f"Recovered after an unexpected stop at {when}; {jobs} resumed."
+            said = f"I am on again. I stopped unexpectedly at {when}. {jobs}"
         said = f"{said} {closing}" if closing else said
         self._say("recovered", said, "system.health_changed", send=send)
         return said

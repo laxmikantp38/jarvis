@@ -174,6 +174,14 @@ class Hold:
         with self._change:
             return [(h.what, h.process) for h in self._helpers]
 
+    def end(self) -> None:
+        """Everything is going down: end the heavy processes and whatever they started."""
+        for what, process in self.helpers():
+            log.info("ending %s", what)
+            with contextlib.suppress(psutil.Error):
+                for each in (*process.children(recursive=True), process):
+                    each.kill()
+
     def shut_seconds(self) -> float:
         with self._change:
             running = time.monotonic() - self._shut_at if self._since is not None else 0.0

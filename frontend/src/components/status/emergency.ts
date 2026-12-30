@@ -1,8 +1,6 @@
 import { change, type Change } from "../../lib/api";
 import { setVoiceMuted, voiceNow } from "../../lib/useHandsFree";
 
-export const AGAIN = "Turning on again is separate: System, then Turn on; Mic, then Unmute.";
-
 /**
  * The emergency stop: the service pauses everything, cancels open jobs and stops media and browser
  * actions; the voice is muted as well, so nothing keeps talking or listening.

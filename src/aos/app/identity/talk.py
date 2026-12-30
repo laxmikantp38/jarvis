@@ -31,8 +31,8 @@ RETRY_AFTER_S = 2.0
 """More sound to collect when there was too little speech in it."""
 KEEP_S = 10.0
 EVERY_S = 30.0
-OPEN_TOOLS = frozenset({"stand_by"})
-"""What anybody may use while the guard is on: it only makes the voice go quiet."""
+OPEN_TOOLS = frozenset({"stand_by", "story_time"})
+"""What anybody may use while the guard is on: the voice goes quiet, or tells a child a story."""
 REFUSED = (
     "not available: only the owner's recognised voice may use this. Say politely that he can "
     "use the app on the computer instead"

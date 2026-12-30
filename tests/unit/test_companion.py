@@ -121,7 +121,7 @@ def test_her_talk_has_her_manner_and_voice_and_others_are_unchanged() -> None:
         await running(engine, script)
         hers = connector.setups[0]
         assert hers.voice == "Aoede" and "Your manner right now: Companion" in hers.instruction
-        assert "a natural, warm woman's voice" in hers.instruction
+        assert "a warm, velvety woman's voice" in hers.instruction
 
         engine, connector, _api, _view, _speaker = make()
 

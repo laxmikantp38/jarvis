@@ -42,6 +42,12 @@ dependencies = [
     # Settings > People and voices: the encrypted profiles, and faces where there is a camera.
     "cryptography>=43",
     "opencv-python-headless>=4.10",
+    # Songs in his own browser: Windows' media controls and volume mixer.
+    "pycaw>=20240210; sys_platform == 'win32'",
+    "winrt-Windows.Foundation>=3; sys_platform == 'win32'",
+    "winrt-Windows.Foundation.Collections>=3; sys_platform == 'win32'",
+    "winrt-Windows.Media.Control>=3; sys_platform == 'win32'",
+    "winrt-Windows.Storage.Streams>=3; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
@@ -130,7 +136,7 @@ mypy_path = "src"
 packages = ["aos"]
 
 [[tool.mypy.overrides]]
-module = ["keyring.*", "riva.*", "sounddevice", "pywebrtc_audio", "sherpa_onnx", "sentencepiece", "webview", "webview.*"]
+module = ["keyring.*", "riva.*", "sounddevice", "pywebrtc_audio", "sherpa_onnx", "sentencepiece", "webview", "webview.*", "winrt.*", "pycaw.*", "comtypes", "comtypes.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

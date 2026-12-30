@@ -1,7 +1,7 @@
 """The catalogue families that act on his screen or look through his folders.
 
-`desktop.*` (from `desktop_specs.py`), `browser.*` and `media.*` over the assistant's own browser
-window, and the read-only file finder. Opening, searching, reading, scrolling, tabs and media
+`desktop.*` (from `desktop_specs.py`), `browser.*` over the assistant's own browser window,
+`media.*` in the browser he uses himself, and the read-only file finder. Opening, searching, reading, scrolling, tabs and media
 are L0; filling is L1; a click is L1, raised to L2 when its control sends, pays, signs in,
 posts or the like.
 """
@@ -135,14 +135,14 @@ BROWSER = (
     _spec(
         "media.play",
         "search YouTube, start a video or song and check that it is really playing",
-        "a browser window plays it, with sound",
+        "his own browser plays it, with sound",
         Level.OBSERVE,
         "query",
         optional=("kind",),
         guidance=(
             "query is what to play, keeping his year and language words. kind: song, playlist "
-            "or video. For 'another one' use media.control next, not this. If an advertisement "
-            f"is playing first, say so. {_RESULT}"
+            "or video. For 'another one' use media.control next, not this. It opens in his own browser by "
+            f"itself: never give him a link instead. Advertisements are skipped by themselves. {_RESULT}"
         ),
     ),
     _spec(

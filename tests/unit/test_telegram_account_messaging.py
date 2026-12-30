@@ -592,10 +592,9 @@ def test_the_seventh_call_me_in_an_hour_is_a_voice_note(tmp_path: Path) -> None:
     assert len(caller.calls) == 6 and len(rig.wire.voices) == 1
 
 
-def test_the_ceo_and_mona_hold_call_me_and_an_evaluation_never_rings() -> None:
+def test_everyone_holds_call_me_and_an_evaluation_never_rings() -> None:
     team = {m.key: m for m in roster("Chief")}
-    assert team[CHIEF].holds(CALL_OWNER) and team[ASSISTANT].holds(CALL_OWNER)
-    assert not any(team[k].holds(CALL_OWNER) for k in ("engineer", "qa", "manager", "producer"))
+    assert len(team) == 7 and all(member.holds(CALL_OWNER) for member in team.values())
     assert CALL_OWNER in EVAL_BLOCKED
     spec = build_registry().get(CALL_OWNER)
     assert spec.level is Level.OBSERVE and set(spec.optional) == {
@@ -604,5 +603,6 @@ def test_the_ceo_and_mona_hold_call_me_and_an_evaluation_never_rings() -> None:
         "date",
         "in_minutes",
         "live",
+        "he_asked",
     }
     assert Delivery.CALL.value == "call"

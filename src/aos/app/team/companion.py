@@ -19,6 +19,7 @@ from aos.common.paths import state_dir
 from aos.domain.notification.policy import TimeWindow
 from aos.domain.team import companion as rules
 from aos.domain.team.companion import Mode, Reply
+from aos.domain.team.stories import telling
 
 log = logging.getLogger(__name__)
 
@@ -128,13 +129,14 @@ class Companion:
         chosen = self.settings()
         with self._lock:
             recent = list(self._recent) if private else []
-        return rules.manner(
+        how = rules.manner(
             self.effective(on_call=on_call, owner_speaking=owner_speaking),
             pet_names=chosen["pet_names"],
             playfulness=chosen["playfulness"],
             flirting=chosen["flirting"],
             recent=recent,
         )
+        return f"{how} {telling(alone=owner_speaking)}"
 
     def replied(self, text: str) -> None:
         """One of her replies, so the next one does not open or joke the same way."""

@@ -1,181 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import type { CSSProperties, ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { CommandBar } from "../components/CommandBar";
-import { OwnerMenu } from "../components/OwnerMenu";
 import { ScreenGlow } from "../components/ScreenGlow";
 import { usePace } from "../lib/pace";
 import { useRest } from "../lib/rest";
-import { StatusGroup } from "../components/status/StatusGroup";
-import { CountBadge } from "../components/ui";
 import { useNow } from "../lib/clock";
 import { ALL, useLive } from "../lib/live";
-import { MachineMeter } from "../components/MachineMeter";
 import { useBellCount } from "../lib/unread";
-import { colourOf, selectorOptions } from "../lib/workspaces";
+import { selectorOptions } from "../lib/workspaces";
+import { OPEN_CHAT } from "../lib/talkTarget";
+import { OFFICES, systemOf } from "../pages/office/seats";
+import { AppFooter } from "./AppFooter";
 import { AppHeader } from "./AppHeader";
 import { ChromeContext } from "./chrome";
-import { MODULE_NAV, SECTIONS, WORKSPACE_OVERVIEW, sectionFor, subtitleFor } from "./sections";
-import type { Section } from "./sections";
+import { frameOf, useWindow } from "./frame";
+import { sectionFor, subtitleFor } from "./sections";
 
 function Icon({ d }: { d: string }) {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
       <path d={d} />
     </svg>
-  );
-}
-
-/** The assistant mark: a hexagon ring around a lit core. */
-function Mark({ size = 44 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden className="shrink-0 drop-shadow-[0_0_8px_rgba(0,191,255,0.8)]">
-      <circle cx="24" cy="24" r="22" fill="#0b1a2e" stroke="#00BFFF" strokeOpacity=".7" strokeWidth="1.5" />
-      <polygon points="24,9 37,16.5 37,31.5 24,39 11,31.5 11,16.5" fill="none" stroke="#00BFFF" strokeWidth="2" />
-      <polygon points="24,16 31,20 31,28 24,32 17,28 17,20" fill="#00BFFF" fillOpacity=".25" stroke="#7fdcff" strokeWidth="1" />
-      <circle cx="24" cy="24" r="3.5" fill="#f5fdff" />
-    </svg>
-  );
-}
-
-/** Menu order from designs 07 and 08; "Workspaces" is a group between Virtual Office and Projects. */
-const NAV_BEFORE = ["", "office"];
-const NAV_AFTER = ["projects", "team", "tasks", "social", "chiku", "creator", "content", "calendar", "dev", "desktop", "reports", "activity", "ai", "alarms", "automations", "notifications", "settings"];
-/** The workspace tile colours of design 07. */
-const TILE: Record<string, string> = { ghumr: "#E8445A", bazaar: "#F58A1F", railzy: "#19B5C8", etu: "#8A5CF6" };
-const NAV_LABEL: Record<string, string> = { office: "Virtual Office (3D)", team: "AI Team" };
-
-function NavItem({ s, close, badge = 0, label, roomy = false }: { s: Section; close: () => void; badge?: number; label?: string; roomy?: boolean }) {
-  return (
-    <NavLink
-      to={`/${s.path}`}
-      end={s.path === ""}
-      onClick={close}
-      title={label ?? s.label}
-      className={({ isActive }) =>
-        `flex items-center gap-3 rounded-xl border border-transparent px-3 ${roomy ? "py-[6px]" : "py-[5px]"} text-[14px] tracking-[-0.01em] font-medium ${isActive ? "nav-active" : "text-ink/85 hover:bg-white/5 hover:text-white"}`
-      }
-    >
-      <Icon d={s.icon} />
-      <span className="min-w-0 flex-1 truncate">{label ?? s.label}</span>
-      {s.path === "notifications" && <CountBadge n={badge} />}
-    </NavLink>
-  );
-}
-
-/** "<name> Online / v<version>" with a glowing dot, from the overview and the settings summary. */
-function Online() {
-  const { overview, version } = useLive();
-  const online = Boolean(overview?.online);
-  return (
-    <div className="glass mx-3.5 mb-[23px] mt-2 flex h-[66px] items-center gap-3 px-3.5">
-      <span className={`h-3 w-3 shrink-0 rounded-full ${online ? "fx-live bg-ok shadow-[0_0_12px_3px_rgba(32,217,138,0.8)]" : "bg-warn"}`} />
-      <p className="min-w-0 text-sm font-semibold leading-tight">
-        <span className="block truncate">{overview?.name ?? ""} {online ? "Online" : "Offline"}</span>
-        {version && <span className="block text-xs font-medium text-ink-dim">v{version}</span>}
-      </p>
-    </div>
-  );
-}
-
-function Menu({
-  open,
-  close,
-  navRef,
-  badge,
-}: {
-  badge: number;
-  open: boolean;
-  close: () => void;
-  navRef: React.RefObject<HTMLElement>;
-}) {
-  const { overview, workspaces } = useLive();
-  const [grouped, setGrouped] = useState(true);
-  const name = overview?.name ?? "";
-  const spaces = selectorOptions(workspaces, overview?.projects);
-  const find = (path: string): Section | undefined => [...SECTIONS, ...MODULE_NAV].find((s) => s.path === path);
-  const item = (path: string) => {
-    const s = find(path);
-    return s ? (
-      <li key={path}>
-        <NavItem s={s} close={close} badge={badge} label={NAV_LABEL[path]} roomy={NAV_BEFORE.includes(path)} />
-      </li>
-    ) : null;
-  };
-  return (
-    <>
-      {open && <div className="fixed inset-0 z-30 bg-black/60" onClick={close} aria-hidden />}
-      <nav
-        id="sections"
-        ref={navRef}
-        aria-label="Sections"
-        aria-hidden={!open}
-        className={`fixed left-0 top-0 z-40 flex h-[calc(100vh/var(--zoom,1))] w-72 flex-col border-r border-cyan/25 bg-[#061120] shadow-[0_0_30px_rgba(0,191,255,0.12)] transition-[transform,visibility] duration-200 ${open ? "visible translate-x-0" : "invisible -translate-x-full"}`}
-      >
-        <div className="flex h-[86px] shrink-0 items-center gap-3 px-4">
-          <Mark size={52} />
-          <span className="min-w-0 leading-tight">
-            <span className="block truncate font-display text-[26px] font-extrabold tracking-wide">{name.toUpperCase()}</span>
-            <span className="block text-xs text-ink-dim">{[overview?.company?.name.toUpperCase(), overview?.company?.tagline].filter(Boolean).join(" ") || "AI Virtual Company"}</span>
-          </span>
-        </div>
-        <ul className="scroll min-h-0 flex-1 space-y-px overflow-y-auto px-3 py-1">
-          {NAV_BEFORE.map(item)}
-          <li>
-            <div className="flex items-center gap-1">
-              <NavLink
-                to="/workspaces"
-                onClick={close}
-                aria-label="Workspace Overview"
-                title="Workspaces"
-                className={({ isActive }) =>
-                  `flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-transparent px-3.5 py-[6px] text-[15px] font-medium ${isActive ? "nav-active" : "text-ink/85 hover:bg-white/5 hover:text-white"}`
-                }
-              >
-                <Icon d={WORKSPACE_OVERVIEW.icon} />
-                <span className="min-w-0 flex-1 truncate">Workspaces</span>
-              </NavLink>
-              <button
-                type="button"
-                onClick={() => setGrouped((g) => !g)}
-                aria-label={grouped ? "Collapse workspaces" : "Expand workspaces"}
-                aria-expanded={grouped}
-                className="grid h-8 w-8 place-items-center rounded-lg text-ink-dim hover:text-ink"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={grouped ? "" : "-rotate-90"} aria-hidden><path d="M6 9l6 6 6-6" /></svg>
-              </button>
-            </div>
-            {grouped && (
-              <ul className="space-y-px pl-4">
-                {spaces.map((w) => {
-                  const colour = TILE[w.key] ?? colourOf(w.key);
-                  const letter = w.name.replace(/^GHUMR\s+/, "").slice(0, 1).toUpperCase();
-                  return (
-                    <li key={w.key}>
-                      <NavLink
-                        to={`/w/${w.key}`}
-                        onClick={close}
-                        title={w.name}
-                        className={({ isActive }) =>
-                          `flex items-center gap-3 rounded-xl border border-transparent px-3 py-[3px] text-[13px] tracking-[-0.01em] font-medium ${isActive ? "nav-active" : "text-ink/85 hover:bg-white/5 hover:text-white"}`
-                        }
-                      >
-                        <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-[12px] font-bold text-white" style={{ background: colour }}>
-                          {letter}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">{w.name}</span>
-                      </NavLink>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </li>
-          {NAV_AFTER.map(item)}
-        </ul>
-        <div className="shrink-0"><Online /></div>
-      </nav>
-    </>
   );
 }
 
@@ -204,7 +50,7 @@ function DateTimeCard() {
   );
 }
 
-/** Under the header: where he is, which workspace is shown, and the computer's state. */
+/** Under the header: where the owner is, and which workspace is shown. */
 function PageBar({ home: onHome }: { home: boolean }) {
   const { overview, workspaces, project, setProject } = useLive();
   const options = selectorOptions(workspaces, overview?.projects);
@@ -247,9 +93,6 @@ function PageBar({ home: onHome }: { home: boolean }) {
         </>
       )}
       {home && <DateTimeCard />}
-      <StatusGroup />
-      <MachineMeter />
-      <OwnerMenu />
     </div>
   );
 }
@@ -276,52 +119,52 @@ function RestKeeper() {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
   const { overview } = useLive();
   const bell = useBellCount();
   const barRef = useRef<HTMLDivElement>(null);
-  const navRef = useRef<HTMLElement>(null);
-
-  // The drawer: Escape closes it, focus moves into it on open and back to the button on close.
-  useEffect(() => {
-    if (!open) return;
-    navRef.current?.querySelector("a")?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        document.querySelector<HTMLElement>("[aria-controls='sections']")?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  const [chat, setChat] = useState(false);
+  const [unread, setUnread] = useState(0);
 
   useEffect(() => {
     if (overview?.name) document.title = overview.name.toUpperCase();
   }, [overview?.name]);
 
-  // The Command Center is laid out for the design's 1672px width: narrower windows scale it down, wider ones
-  // simply get more room. The Virtual Office is a design of its own: it draws its own top and bottom, and the
-  // message bar comes when it is asked for.
-  const { pathname } = useLocation();
+  // "Message" on any page opens the bar; opening it puts the cursor there.
+  useEffect(() => {
+    const show = () => setChat(true);
+    window.addEventListener(OPEN_CHAT, show);
+    return () => window.removeEventListener(OPEN_CHAT, show);
+  }, []);
+  useEffect(() => {
+    if (chat) barRef.current?.querySelector<HTMLElement>("input")?.focus();
+  }, [chat]);
+
+  // The header and the footer are the same on every page and never move; the page scrolls between them. The
+  // Command Center is laid out for the design's 1672px width: narrower windows scale it down.
+  const { pathname, search } = useLocation();
+  useEffect(() => { document.documentElement.scrollTop = 0; }, [pathname]); // a page opens at its top
   const home = pathname === "/";
   const office = pathname === "/office";
   const zoom = useDesignZoom(home);
-  const [chat, setChat] = useState(false);
-  const chrome = useMemo(() => ({ openMenu: () => setOpen(true), menuOpen: open, chat, setChat, waiting: bell.total }), [open, chat, bell.total]);
+  const { width, height, page } = useWindow();
+  const system = systemOf((office && new URLSearchParams(search).get("office")) || overview?.system);
+  const look = OFFICES[system];
+  const { head, foot, headPx, footPx } = frameOf(look, width, height);
+  const chrome = useMemo(() => ({ chat, setChat, waiting: bell.total, unread, setUnread }), [chat, bell.total, unread]);
+  const under = { paddingBottom: (footPx + (chat ? 100 : 24)) / zoom };
   return (
     <ChromeContext.Provider value={chrome}>
-      {!office && <AppHeader page={sectionFor(pathname)?.label ?? "Not found"} onChat={() => barRef.current?.querySelector<HTMLElement>("textarea, input")?.focus()} />}
-      <div style={{ "--zoom": zoom, zoom: zoom === 1 ? undefined : zoom } as React.CSSProperties}>
-        <Menu badge={bell.total} open={open} close={() => setOpen(false)} navRef={navRef} />
-        <div className="min-h-screen">
+      <AppHeader office={look} system={system} scale={head} height={headPx} page={page} />
+      <div style={{ paddingTop: headPx, "--head": `${headPx}px`, "--foot": `${footPx}px` } as CSSProperties}>
+        <div style={{ "--zoom": zoom, zoom: zoom === 1 ? undefined : zoom } as CSSProperties}>
           {!office && <PageBar home={home} />}
-          <main className={home ? "w-full pb-36 pl-[30px] pr-[22px] pt-[15px]" : office ? "w-full" : "w-full px-[clamp(16px,1.5vw,40px)] pb-36 pt-5"}>{children}</main>
+          <main style={office ? undefined : under} className={home ? "w-full pl-[30px] pr-[22px] pt-[15px]" : office ? "w-full" : "w-full px-[clamp(16px,1.5vw,40px)] pt-5"}>{children}</main>
+          <div ref={barRef} hidden={!chat}><CommandBar /></div>
+          {!office && <ScreenGlow />}
+          <RestKeeper />
         </div>
-        <div ref={barRef} hidden={office && !chat}><CommandBar /></div>
-        {!office && <ScreenGlow />}
-        <RestKeeper />
       </div>
+      <AppFooter office={look} scale={foot} height={footPx} />
     </ChromeContext.Provider>
   );
 }

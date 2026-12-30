@@ -36,12 +36,13 @@ it("moves every loop on together, and leaves one-time animations to the browser"
   expect(once).toBe(0);
 });
 
-it("stands still while the page rests, so an idle computer stays cool", () => {
+it("while the page rests only the people go on, slower", () => {
   render(<Page />);
   act(() => void vi.advanceTimersByTime(21_000));
-  const before = moving.map((a) => a.currentTime);
+  const [life, plant] = moving.map((a) => a.currentTime);
   act(() => void vi.advanceTimersByTime(3000));
-  expect(moving.map((a) => a.currentTime)).toEqual(before);
+  expect(moving[1].currentTime).toBe(plant);
+  expect(moving[0].currentTime).toBeGreaterThan(life + 2000);
 });
 
 it("counts beats", () => {

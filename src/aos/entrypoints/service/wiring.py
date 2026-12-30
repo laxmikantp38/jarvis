@@ -104,7 +104,7 @@ from aos.entrypoints.service.ai_wiring import build_ai_registry, build_usage
 from aos.entrypoints.service.automation_wiring import Automations, automations_for, quiet
 from aos.entrypoints.service.autopilot_wiring import autopilot_of, workspace_of
 from aos.entrypoints.service.browser_wiring import hold_screen
-from aos.entrypoints.service.call_wiring import member_talk, owner_ring
+from aos.entrypoints.service.call_wiring import first_names, member_talk, owner_ring
 from aos.entrypoints.service.channel_wiring import account_of, approvals_waiting
 from aos.entrypoints.service.channel_wiring import channels_for as _channels_for
 from aos.entrypoints.service.computer_wiring import with_computer
@@ -357,12 +357,13 @@ def build(settings: Settings, *, eval_mode: bool = False, service: bool = False)
             bus=bus,
             executor=executor,
             ring=owner_ring(  # live "call me" pauses the PC voice, so both share one VoiceLive
-                notifier,
-                utc_now,
+                notifier, utc_now,
                 starts := live_calls(
                     settings, voice_live := voice_of(settings, talking := talking_of(settings)), notifier, announcer(bus), utc_now
                 ),
+                names := first_names(settings),
             ),
+            names=names,
             speaker=lambda: job_scope(teams)()[1],
         )
         | always_on.tools
@@ -371,7 +372,7 @@ def build(settings: Settings, *, eval_mode: bool = False, service: bool = False)
         notifier,
         starts,
         executor.approvals.get,
-        lambda key: (team.member(key).name.split()[0] if team.member(key) else key),
+        names,
         enabled=settings.telegram_caller.member_calls,
         limit_s=settings.telegram_caller.member_call_seconds,
     )

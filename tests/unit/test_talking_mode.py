@@ -251,7 +251,7 @@ def test_what_does_not_pause_is_named_and_not_killed(
     talk.heard("typing")
     until(lambda: told)
     assert told[0][0] == ON
-    assert "Not paused yet, finishing a step: Meera" in told[0][1]
+    assert "Still finishing a step: Meera" in told[0][1]
     until(lambda: hold.held() == ["Meera"])
     assert job.done == [0], "the step it was in was finished"
     until(lambda: len(told) == 2)

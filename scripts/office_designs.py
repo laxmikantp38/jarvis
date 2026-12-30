@@ -28,12 +28,19 @@ OUT = ROOT / "public/assets/studio/offices"
 W, H = 2048, 1152
 Points = list[list[int]]
 
+# The Mac's lower row moves left into line with the upper one; the globe takes the place that leaves.
+LOWER = {"rows": (537, 943), "by": 243, "people": ("manager", "qa", "producer")}
+
 # Boxes (x0, y0, x1, y1) whose lettering is lifted off the glass, and panels filled in whole.
 LETTERS = {
-    "windows": [(1002, 300, 1128, 348), (72, 525, 119, 578), (597, 498, 652, 545), (336, 775, 414, 848), (1456, 690, 1542, 745), (580, 862, 611, 898)],
-    "mac": [(576, 238, 666, 272), (626, 580, 742, 632), (1303, 642, 1360, 664), (1688, 608, 1782, 656), (436, 444, 470, 482), (536, 150, 572, 184), (1044, 150, 1078, 184), (1548, 150, 1582, 184), (800, 558, 818, 586)],
+    "windows": [(1002, 300, 1128, 348), (72, 525, 119, 578), (597, 498, 652, 545), (336, 775, 414, 848), (1456, 690, 1542, 745), (580, 862, 611, 898), (1258, 296, 1478, 338)],
+    "mac": [(410, 476, 508, 524), (576, 238, 666, 272), (626, 580, 742, 632), (1303, 642, 1360, 664), (1688, 608, 1782, 656), (436, 444, 470, 482), (536, 150, 572, 184), (1044, 150, 1078, 184), (1548, 150, 1582, 184), (800, 558, 818, 586)],
 }
 PANELS = {"windows": [(570, 200, 890, 322)], "mac": [(386, 146, 508, 294), (28, 148, 148, 184)]}
+
+
+# The painted buttons, filled in: the live ones float in front while the room leans behind them.
+BAR = {"windows": (744, 964, 1304, 1058), "mac": (722, 940, 1322, 1032)}
 
 
 def poly(points: Points, grow: int = 0) -> np.ndarray:
@@ -78,6 +85,8 @@ def unlettered(img: np.ndarray, system: str) -> np.ndarray:
         part = cv2.cvtColor(img[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY).astype(int)
         behind = cv2.medianBlur(part.astype(np.uint8), 31).astype(int)
         mask[y0:y1, x0:x1] = np.where(np.abs(part - behind) > 9, 255, 0)
+    x0, y0, x1, y1 = BAR[system]
+    mask[y0:y1, x0:x1] = 255
     out = cv2.inpaint(out, cv2.dilate(mask, np.ones((5, 5), np.uint8)), 5, cv2.INPAINT_TELEA)
     for x0, y0, x1, y1 in PANELS[system]:
         # a plain board: each edge's colour carried across
@@ -140,6 +149,33 @@ def build(system: str, people: dict[str, dict]) -> dict[str, dict]:
     return figures
 
 
+def in_line(path: Path, figures: dict[str, dict]) -> None:
+    """The Mac's lower cabins, moved left as one, with their people."""
+    (y0, y1), by = LOWER["rows"], LOWER["by"]
+    img = read(path)
+    row = img[y0:y1].copy()
+    img[y0:y1, : W - by] = row[:, by:]
+    Image.fromarray(img[..., ::-1]).save(path, quality=90, method=6)
+    for key in LOWER["people"]:
+        f = figures[key]
+        for place in (f["body"], f["head"], f["neck"], f["seat"], *f["eyes"]):
+            place[0] = round(place[0] - by, 1)
+
+
+def globe() -> None:
+    """The assistant's globe on its platform, lifted out of the first office: its light is its outline."""
+    x0, y0, w, h = 600, 230, 490, 500
+    part = read(PORTRAITS / "office-scene-v2.webp")[y0 : y0 + h, x0 : x0 + w].astype(np.float32)
+    shape = np.zeros((h, w), np.uint8)
+    cv2.circle(shape, (243, 204), 170, 255, -1)
+    glass = soft(shape, 3) / 255
+    cv2.ellipse(shape, (245, 425), (212, 62), 0, 0, 360, 255, -1)
+    cv2.fillPoly(shape, [np.array([(150, 340), (336, 340), (375, 420), (110, 420)], np.int32)], 255)
+    light = np.clip(part.max(axis=2) / 150, 0, 1)
+    alpha = soft(shape, 5) / 255 * np.maximum(light, 0.62 * glass) * 255
+    Image.fromarray(np.dstack([part[..., ::-1], alpha]).astype(np.uint8), "RGBA").save(OUT / "globe.webp", quality=92, method=6)
+
+
 def mark(system: str, box: tuple[int, int, int, int]) -> None:
     """The company's mark lifted off its board: bright on dark, so its light is its outline."""
     x0, y0, x1, y1 = box
@@ -170,6 +206,8 @@ def main() -> None:
     portraits()
     people = json.loads((HERE / "office_people.json").read_text(encoding="utf-8"))
     figures = {system: build(system, spec) for system, spec in people.items()}
+    in_line(OUT / "mac/scene.webp", figures["mac"])
+    globe()
     (ROOT / "src/pages/office/seats.json").write_text(json.dumps(figures) + "\n", encoding="utf-8")
 
 
