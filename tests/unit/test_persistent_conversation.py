@@ -24,8 +24,10 @@ from aos.adapters.persistence.sqlite.conversation_repository import SqliteConver
 from aos.adapters.persistence.sqlite.engine import create_sqlite_engine, session_factory
 from aos.adapters.persistence.sqlite.models import Base
 from aos.app.agent.loop import Outcome
+from aos.app.team.companion import Companion
 from aos.app.team.conversation import REFRESH_EVERY, Conversation
 from aos.app.team.team import Team, Wiring
+from aos.domain.team.business_stories import REAL
 from aos.domain.team.conversation import Message, Summary, fit, thread_text, tokens_of
 from aos.domain.team.job import JobStatus
 from aos.domain.team.members import find, roster
@@ -603,3 +605,15 @@ def test_the_companion_reads_only_the_last_week_of_her_talk(engine: Engine) -> N
     assert "I like tea" in hers
     assert "wake me" not in hers
     assert "wake me" in conversation.context("chief", "j-chief")
+
+
+def test_a_checked_story_reaches_her_with_his_request_and_nobody_else(engine: Engine) -> None:
+    heard = Heard()
+    team = team_for(conversation_for(engine), heard)
+    team.wiring = replace(team.wiring, companion=Companion())
+    for member in ("chief", "assistant"):
+        job = team.talk(member, "tell me a business story")
+        until(lambda j=job: team.job(j.id).status is JobStatus.COMPLETED)  # type: ignore[misc,union-attr]
+    assert REAL[0].facts not in heard.requests[0]
+    assert REAL[0].facts in heard.requests[1]
+    assert team.job(job.id).brief == "tell me a business story"  # type: ignore[union-attr]

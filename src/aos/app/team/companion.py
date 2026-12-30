@@ -18,9 +18,9 @@ from typing import Any, ClassVar
 from aos.common.paths import state_dir
 from aos.domain.notification.policy import TimeWindow
 from aos.domain.team import companion as rules
-from aos.domain.team.business_stories import is_of, real_story
+from aos.domain.team.business_stories import beside, named, real_story, wanted
 from aos.domain.team.companion import Mode, Reply
-from aos.domain.team.stories import is_story, telling
+from aos.domain.team.stories import telling
 
 log = logging.getLogger(__name__)
 
@@ -78,6 +78,7 @@ class Companion:
         self._data = _defaults()
         self._recent: list[Reply] = []
         self._stories = 0
+        self._real_asked = False
         self._read_at = 0
         self._load()
 
@@ -131,7 +132,6 @@ class Companion:
         chosen = self.settings()
         with self._lock:
             recent = list(self._recent) if private else []
-            turn = self._stories
         how = rules.manner(
             self.effective(on_call=on_call, owner_speaking=owner_speaking),
             pet_names=chosen["pet_names"],
@@ -139,7 +139,7 @@ class Companion:
             flirting=chosen["flirting"],
             recent=recent,
         )
-        return f"{how} {telling(alone=owner_speaking, turn=turn)}"
+        return f"{how} {telling(alone=owner_speaking)}"
 
     def next_story(self) -> str:
         """A real story with its true facts; the one after it is another."""
@@ -150,10 +150,23 @@ class Companion:
             self._save()
         return told
 
+    def beside(self, text: str) -> str:
+        """What goes beside his request: the next real story when he asks for one, else nothing."""
+        self._real_asked = wanted(text, before=self._real_asked)
+        if not self._real_asked:
+            return ""
+        story = named(text)
+        if story is not None:
+            return beside(story)
+        with self._lock:
+            self._refresh()
+            story = real_story(self._stories)
+            self._stories += 1
+            self._save()
+        return beside(story)
+
     def replied(self, text: str) -> None:
         """One of her replies, so the next one does not open or joke the same way."""
-        if is_story(text) and is_of(text, self._stories):
-            self.next_story()
         reply = Reply.of(text, self.settings()["pet_names"])
         if reply is None:
             return

@@ -32,14 +32,23 @@ def test_a_story_in_the_thread_is_remembered_by_its_title_only() -> None:
     assert in_short(STORY) == "(You told him a story: The little cloud)"
 
 
-def test_a_written_real_story_makes_way_for_the_next(tmp_path: Path) -> None:
+def test_a_checked_story_stands_beside_his_request_each_time_another(tmp_path: Path) -> None:
     her = Companion(tmp_path / "companion.json")
-    assert REAL[0].facts in her.manner()
-    her.replied(STORY)
-    assert REAL[0].facts in her.manner(), "a child's story changes nothing"
-    her.replied(f"{MARK} **Dhirubhai Ambani**\n\nHe went to Aden.")
-    assert REAL[1].facts in her.manner()
-    assert REAL[1].facts in Companion(tmp_path / "companion.json").manner(), "kept over a restart"
+    assert her.beside("tell my child a story") == ""
+    assert her.beside("another one") == "", "another what? not a business story"
+    assert REAL[0].facts in her.beside("Tell me a real motivational business story")
+    assert REAL[1].facts in her.beside("another one")
+    assert REAL[2].facts in Companion(tmp_path / "companion.json").beside(
+        "ek business kahani sunao"
+    )
+    assert her.beside("set an alarm at seven") == ""
+    assert her.beside("another one") == ""
+
+
+def test_a_story_he_names_is_the_one_he_gets() -> None:
+    lego = next(s for s in REAL if "LEGO" in s.title)
+    assert lego.facts in Companion().beside("the business story of Lego please")
+    assert REAL[0].facts in Companion().beside("a business story from the founders of a company")
 
 
 def test_every_real_story_is_another() -> None:

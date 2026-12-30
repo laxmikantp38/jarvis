@@ -7,6 +7,7 @@ dates and figures are these and no others.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 
@@ -108,6 +109,17 @@ REAL = (
 )
 
 
+_STORY = re.compile(r"\b(stor(y|ies)|kaha+ni(ya+n?)?)\b|कहानी|कहानियाँ", re.IGNORECASE)
+_BUSINESS = re.compile(
+    r"\b(business|motivat\w*|inspir\w*|founders?|compan(y|ies)|startups?|entrepreneurs?|success)\b"
+    r"|बिज़नेस|बिजनेस|मोटिवेश",
+    re.IGNORECASE,
+)
+_ANOTHER = re.compile(
+    r"^\W*(please |ok(ay)? |yes,? )?(tell me )?(another|one more|next|ek aur|aur ek|एक और)\b"
+    r"(\s+(one|story|kahani|कहानी|please|sunao))*\W*$",
+    re.IGNORECASE,
+)
 SHORTEST_NAME = 4
 """Shorter words in a title ("The", "How") name nobody."""
 
@@ -116,9 +128,29 @@ def real_story(turn: int) -> RealStory:
     return REAL[turn % len(REAL)]
 
 
-def is_of(text: str, turn: int) -> bool:
-    """Whether a story he was sent is this one: it names who or what the title names."""
-    names = [
-        w for w in real_story(turn).title.split() if w[0].isupper() and len(w) >= SHORTEST_NAME
-    ]
-    return any(name in text for name in names)
+def wanted(text: str, *, before: bool) -> bool:
+    """Whether he asks for a real one; `before`: his last request was one, so "another" is too."""
+    if _STORY.search(text) and _BUSINESS.search(text):
+        return True
+    return before and bool(_ANOTHER.match(text))
+
+
+def named(text: str) -> RealStory | None:
+    """The story of somebody he names, when it is one of these."""
+    said = set(re.findall(r"\w+", text.lower()))
+    for story in REAL:
+        names = re.findall(r"\w+", story.title)
+        if any(n[0].isupper() and len(n) >= SHORTEST_NAME and n.lower() in said for n in names):
+            return story
+    return None
+
+
+def beside(story: RealStory) -> str:
+    """The checked facts, put beside his request: far away in her brief they were passed over."""
+    return (
+        "(For you, not from him. Tell him exactly this true story, as a story of 150 to 300 "
+        "words. The first character is \U0001f4d6, then a title; no line before it. Name the "
+        "people and the company as given here. Only these facts: add no number, date, place or "
+        "quote, use no tool, mention no reminder. Only if he named another company or "
+        f"person, tell that one instead, with nothing you are not sure of. {story.told()})"
+    )

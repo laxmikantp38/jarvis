@@ -7,8 +7,6 @@ checked for facts, because no tool result stands behind a story.
 
 from __future__ import annotations
 
-from aos.domain.team.business_stories import real_story
-
 MARK = "📖"
 
 _TELLING = (
@@ -31,7 +29,7 @@ _BUSINESS = (
     "ended, the decision, the rise; energy by day, soft at night. Every name, date, figure and "
     "event is true, and no quote is invented; if he names a company, tell only what you are "
     "sure of. Aloud, take the facts from story_time (business=true; do=next for another); in "
-    "writing always tell the next real story given below, no other, and look nothing up. End "
+    "writing tell the one given beside his request, and look nothing up. End "
     "on the one idea, for someone building his own online shop. At bedtime no tasks, reports or "
     "his own numbers. "
 )
@@ -46,13 +44,9 @@ _CHILDREN_ONLY = (
 )
 
 
-def telling(*, alone: bool = True, turn: int = 0) -> str:
-    """How she tells a story now; `alone` is False when someone else is talking to her.
-
-    `turn` is which of the real stories comes next.
-    """
-    real = f"The next real story: {real_story(turn).told()} "
-    return _TELLING + _BUSINESS + real + (_ROMANTIC if alone else _CHILDREN_ONLY)
+def telling(*, alone: bool = True) -> str:
+    """How she tells a story now; `alone` is False when someone else is talking to her."""
+    return _TELLING + _BUSINESS + (_ROMANTIC if alone else _CHILDREN_ONLY)
 
 
 def is_story(text: str) -> bool:

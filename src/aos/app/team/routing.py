@@ -16,9 +16,10 @@ from aos.app.team.shared import Wiring
 from aos.domain.ai.registry import QUICK_LIST
 from aos.domain.team.complexity import Level, level_of
 from aos.domain.team.job import Job
-from aos.domain.team.members import Member
+from aos.domain.team.members import ASSISTANT, Member
 from aos.ports.model import Completion
 
+SEP = "\n\n"
 PROMOTED = "promoted to level 2"
 PLAN_NOTE = (
     "This is multi-step work. Before you act, write a short plan in your reply: the steps, "
@@ -69,6 +70,7 @@ class Routes:
 
     if TYPE_CHECKING:
         _lock: threading.RLock
+        _chat_jobs: set[str]
 
         def job(self, job_id: str) -> Job | None: ...
 
@@ -107,8 +109,11 @@ class Routes:
             parent = self.job(job.parent)
             boss = self._member(parent.member).name if parent else "the team"
             text = f"Assigned to you by {boss} (job {job.id}):\n{job.brief}"
+        elif self.wiring.companion is not None and job.member == ASSISTANT:
+            if job.id in self._chat_jobs:
+                text = SEP.join(p for p in (text, self.wiring.companion.beside(text)) if p)
         parts = [self._project_context(job.project, job.brief), self._thread(job), text]
-        return "\n\n".join(p for p in parts if p)
+        return SEP.join(p for p in parts if p)
 
 
 def understood(level: Level) -> str:
