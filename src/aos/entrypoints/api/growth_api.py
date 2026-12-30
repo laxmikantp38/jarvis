@@ -32,6 +32,7 @@ def growth_of(service: GrowthService) -> dict[str, Any]:
     return {
         "daily": service.latest("daily"),
         "weekly": service.latest("weekly"),
+        "days": service.days(),
         "recommendations": [r.to_dict() for r in service.recommendations()],
         "budget": service.budget_status(now),
         "entries": [e.to_dict() for e in reversed(service.budget().entries)][:20],

@@ -40,6 +40,15 @@ class FileGrowthStore:
     def latest_report(self, kind: str) -> dict[str, Any] | None:
         return self._read(self._root / "reports" / f"{kind}-latest.json", None)
 
+    def daily_revenue(self, days: int) -> list[dict[str, str]]:
+        found = {}
+        for path in sorted((self._root / "reports").glob("daily-2*.json"))[-days:]:
+            report = self._read(path, {})
+            shown = report.get("metrics", {}).get("revenue")
+            if report.get("available", True) and shown:
+                found[str(report["period"]["to"])] = str(shown)
+        return [{"day": day, "revenue": shown} for day, shown in sorted(found.items())]
+
     def recommendations(self) -> list[Recommendation]:
         found: list[Recommendation] = []
         for raw in self._read(self._root / "recommendations.json", []):

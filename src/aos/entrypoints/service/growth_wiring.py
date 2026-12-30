@@ -35,6 +35,7 @@ from aos.domain.notification.plain_words import tidy
 from aos.domain.scheduling.trigger import NotificationClass
 from aos.domain.team.members import GROWTH
 from aos.entrypoints.service.keychain import secret
+from aos.entrypoints.service.learning_wiring import attach_learning
 from aos.ports.business import BusinessApi
 from aos.ports.execution import Tool
 from aos.ports.notification import NotificationRequest, Notifier
@@ -148,6 +149,7 @@ def attach_growth(
             ),
         )
     )
+    service.learning = attach_learning(settings, team, tools, lambda: paused.paused, notifier)
     if briefs is not None:
         tools.update(chiku_brief_tools(briefs))
     executor.gates[SPEND] = service.spend_gate

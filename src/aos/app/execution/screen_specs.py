@@ -1,9 +1,9 @@
 """The catalogue families that act on his screen or look through his folders.
 
 `desktop.*` (from `desktop_specs.py`), `browser.*` over the assistant's own browser window,
-`media.*` in the browser he uses himself, and the read-only file finder. Opening, searching, reading, scrolling, tabs and media
-are L0; filling is L1; a click is L1, raised to L2 when its control sends, pays, signs in,
-posts or the like.
+`media.*` in the browser he uses himself, and the read-only file finder. Opening, searching,
+reading, scrolling, tabs and media are L0; filling is L1; a click is L1, raised to L2 when its
+control sends, pays, signs in, posts or the like.
 """
 
 from __future__ import annotations
@@ -141,8 +141,9 @@ BROWSER = (
         optional=("kind",),
         guidance=(
             "query is what to play, keeping his year and language words. kind: song, playlist "
-            "or video. For 'another one' use media.control next, not this. It opens in his own browser by "
-            f"itself: never give him a link instead. Advertisements are skipped by themselves. {_RESULT}"
+            "or video. For 'another one' use media.control next, not this. It opens in his "
+            "own browser by itself: never give him a link instead. Advertisements are skipped by "
+            f"themselves. {_RESULT}"
         ),
     ),
     _spec(

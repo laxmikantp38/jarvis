@@ -1,6 +1,6 @@
 """Builds both offices from the owner's two designs: the picture without people, and the people.
 
-    python scripts/office_designs.py
+    python scripts/office_designs.py [windows] [mac]     (both when none is named)
 
 Reads scripts/art/office-{windows,mac}-design.webp and the outlines in scripts/office_people.json,
 and writes frontend/public/assets/studio/offices/{windows,mac}/: scene.webp and <key>-{body,head}.webp,
@@ -14,6 +14,7 @@ the growth officer on the other pages are cut from the Mac design too.
 from __future__ import annotations
 
 import json
+import sys
 import tempfile
 from pathlib import Path
 
@@ -114,10 +115,14 @@ def save(rgb: np.ndarray, alpha: np.ndarray, path: Path) -> list[int]:
 
 
 def build(system: str, people: dict[str, dict]) -> dict[str, dict]:
+    img = unlettered(read(HERE / f"art/office-{system}-design.webp"), system)
+    return figures_of(system, img, {key: cut(img, spec["body"]) for key, spec in people.items()}, people)
+
+
+def figures_of(system: str, img: np.ndarray, masks: dict[str, np.ndarray], people: dict[str, dict]) -> dict[str, dict]:
+    """The room without its people, and each person's pictures; "calm" is somebody in one piece."""
     out = OUT / system
     out.mkdir(parents=True, exist_ok=True)
-    img = unlettered(read(HERE / f"art/office-{system}-design.webp"), system)
-    masks = {key: cut(img, spec["body"]) for key, spec in people.items()}
     holes = np.zeros((H, W), np.uint8)
     for m in masks.values():
         holes = np.maximum(holes, cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))))
@@ -127,6 +132,10 @@ def build(system: str, people: dict[str, dict]) -> dict[str, dict]:
     for key, spec in people.items():
         rgb, whole, turn = img, masks[key], spec
         whole = soft(whole, 0.8)
+        if turn.get("calm"):
+            figures[key] = {"body": save(rgb, whole, out / f"{key}-body.webp"), **{k: turn[k] for k in ("head", "neck", "seat", "eyes", "lid", "skin", "calm")}}
+            seen = over(seen, rgb, whole)
+            continue
         nx, ny = turn["neck"]
         reach = max(10, round((ny - min(p[1] for p in turn["head"])) * 0.16))
         rows = np.arange(H)
@@ -205,10 +214,18 @@ def main() -> None:
     mark("mac", (396, 146, 494, 258))
     portraits()
     people = json.loads((HERE / "office_people.json").read_text(encoding="utf-8"))
-    figures = {system: build(system, spec) for system, spec in people.items()}
-    in_line(OUT / "mac/scene.webp", figures["mac"])
+    seats = ROOT / "src/pages/office/seats.json"
+    wanted = sys.argv[1:] or list(people)
+    if "windows" in wanted:
+        import office_windows  # noqa: PLC0415 - it builds on this file
+
+        office_windows.main()
+        wanted.remove("windows")
+    figures = {**json.loads(seats.read_text(encoding="utf-8")), **{system: build(system, people[system]) for system in wanted}}
+    if "mac" in wanted:
+        in_line(OUT / "mac/scene.webp", figures["mac"])
     globe()
-    (ROOT / "src/pages/office/seats.json").write_text(json.dumps(figures) + "\n", encoding="utf-8")
+    seats.write_text(json.dumps(figures) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

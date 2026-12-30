@@ -39,6 +39,7 @@ PER_MESSAGE_CHARS = 2000
 CHIEF = "chief"
 TEAM = "team"
 """Every member's thread shown as one chat; never a thread of its own."""
+LONG = 80
 SAME_MESSAGE = timedelta(seconds=5)
 
 spoken: contextvars.ContextVar[bool] = contextvars.ContextVar("spoken", default=False)
@@ -83,15 +84,15 @@ def _clean_payload(payload: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def _once(messages: list[Message]) -> list[Message]:
-    """One message he sent to several people at once is stored in each thread: shown once."""
+    """One message he sent to several people at once, or an idea kept in two threads: shown once."""
     kept: list[Message] = []
     for m in messages:
-        twin = next((k for k in reversed(kept[-6:]) if k.speaker == OWNER), None)
+        same = (k for k in reversed(kept[-6:]) if k.speaker == m.speaker and k.text == m.text)
+        twin = next(same, None)
         if (
-            m.speaker == OWNER
+            (m.speaker == OWNER or len(m.text) > LONG)
             and twin is not None
             and twin.member != m.member
-            and twin.text == m.text
             and abs(m.at - twin.at) <= SAME_MESSAGE
         ):
             continue

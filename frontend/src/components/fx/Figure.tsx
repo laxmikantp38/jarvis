@@ -11,14 +11,14 @@ import { Mouth } from "./Mouth";
  */
 
 /** Bumped whenever scripts/office_designs.py makes new cut-outs. */
-export const ART_VERSION = "5";
+export const ART_VERSION = "8";
 export const artUrl = (system: System, file: string) => `/assets/studio/offices/${system}/${file}.webp?v=${ART_VERSION}`;
 
 /** Which way each person's screen is, so a glance at work goes the right way (1 is to the right). */
 const LEFT_SCREEN: Record<System, string[]> = { windows: [], mac: ["owner", "assistant", "engineer"] };
 /** Where the hands are, in shares of the body's picture. */
 const HANDS: Record<System, Record<string, number[]>> = {
-  windows: { owner: [0.42, 0.78, 0.56, 0.2], assistant: [0.2, 0.78, 0.33, 0.2], engineer: [0.5, 0.78, 0.45, 0.17], growth: [0.42, 0.8, 0.56, 0.18], manager: [0.5, 0.78, 0.46, 0.2], qa: [0.35, 0.8, 0.38, 0.2], producer: [0.35, 0.78, 0.5, 0.2] },
+  windows: { engineer: [0.36, 0.86, 0.46, 0.14], growth: [0.62, 0.84, 0.24, 0.16], manager: [0.4, 0.86, 0.38, 0.14], qa: [0.4, 0.86, 0.44, 0.14], producer: [0.5, 0.84, 0.46, 0.14] },
   mac: { owner: [0.5, 0.82, 0.35, 0.17], assistant: [0.3, 0.82, 0.4, 0.16], engineer: [0.5, 0.82, 0.45, 0.16], growth: [0.3, 0.8, 0.32, 0.2], manager: [0.3, 0.8, 0.36, 0.18], qa: [0.08, 0.7, 0.6, 0.28], producer: [0, 0.82, 0.2, 0.17] },
 };
 const RHYTHM: Record<string, number> = { owner: 0, assistant: 1, growth: 2, engineer: 3, qa: 4, manager: 5, producer: 6 };
@@ -38,6 +38,20 @@ const HER_MOVES = {
 /** A place inside a box, both in the design's pixels. */
 const inside = (r: number[], b: number[]): CSSProperties => at([r[0] - b[0], r[1] - b[1], r[2], r[3]]);
 const about = (p: number[], b: number[]) => `${p[0] - b[0]}px ${p[1] - b[1]}px`;
+
+const SOFT = "radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%)";
+const EYELID = "linear-gradient(#a35f3d, #d98d62 45%, #d28459 80%, #8a5236)";
+
+/** A large face seen from the side: the lid is shaded and has its lashes. */
+function SideLids({ f }: { f: FigureSpec }) {
+  const [w, h] = f.lid;
+  return f.eyes.map((e) => (
+    <span key={e[0]} className="life-blink absolute" style={{ ...inside([e[0] - w / 2, e[1] - h / 2, w, h], f.body), rotate: "-24deg" }}>
+      <i className="absolute inset-0" style={{ background: EYELID, maskImage: SOFT, WebkitMaskImage: SOFT }} />
+      <i className="absolute" style={{ left: "4%", right: "4%", top: "38%", height: "48%", borderBottom: "1.8px solid rgba(24,12,10,0.9)", borderRadius: "0 0 50% 50%", filter: "blur(0.25px)" }} />
+    </span>
+  ));
+}
 
 function Lids({ f, winks }: { f: FigureSpec; winks: boolean }) {
   const [w, h] = f.lid;
@@ -60,6 +74,22 @@ function Hands({ system, memberKey, f }: { system: System; memberKey: string; f:
   return <span data-life="typing" className="life-type absolute" style={{ ...at([x, y, hw, hh]), backgroundImage: `url(${artUrl(system, `${memberKey}-body`)})`, backgroundSize: `${w}px ${h}px`, backgroundPosition: `${-x}px ${-y}px`, WebkitMaskImage: mask, maskImage: mask }} />;
 }
 
+/** Somebody in one piece, in talk with whoever sits beside them: they breathe, blink and speak, and stay turned to each other. */
+function Calm({ system, memberKey, f, talking, life }: { system: System; memberKey: string; f: FigureSpec; talking: boolean; life: CSSProperties }) {
+  const picture = artUrl(system, `${memberKey}-body`);
+  return (
+    <div aria-hidden data-figure-of={memberKey} data-mood={talking ? "talking" : "relaxed"} className="life pointer-events-none absolute inset-0" style={life}>
+      <div className={memberKey === LIVELY ? "life-near absolute" : "absolute"} style={{ ...at(f.body), transformOrigin: about(f.seat, f.body) }}>
+        <div className="life-breathe absolute inset-0" style={{ transformOrigin: about(f.seat, f.body) }}>
+          <img alt="" draggable={false} src={picture} className="absolute inset-0 h-full w-full" />
+          {talking && <Mouth system={system} memberKey={memberKey} picture={picture} size={[f.body[2], f.body[3]]} from={f.body} />}
+          <SideLids f={f} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Figure({ system, memberKey, busy = false, talking = false, still = false }: { system: System; memberKey: string; busy?: boolean; talking?: boolean; still?: boolean }) {
   const f = PEOPLE[system][memberKey];
   if (!f) return null;
@@ -73,6 +103,7 @@ export function Figure({ system, memberKey, busy = false, talking = false, still
     "--blink": `${4.3 + (n % 5) * 0.8}s`,
     ...(memberKey === LIVELY ? { ...HER_MOVES, "--look": busy ? "8s" : "11s" } : {}),
   } as CSSProperties;
+  if (f.calm) return <Calm system={system} memberKey={memberKey} f={f} talking={talking && !still} life={life} />;
   const mood = still ? "still" : talking ? "talking" : busy ? "busy" : "relaxed";
   return (
     <div aria-hidden data-figure-of={memberKey} data-mood={mood} className="life pointer-events-none absolute inset-0" style={life}>

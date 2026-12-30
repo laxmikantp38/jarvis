@@ -14,27 +14,26 @@ export interface LifeSpec {
   light: BgSpec;
 }
 
-const NEON = { windows: "190,245,255", mac: "255,205,150" };
+const NEON = { windows: "255,214,150", mac: "255,205,150" };
 const line = (system: System, speed: number, ...pts: number[]) => ({ pts, colour: NEON[system], speed, pulses: 2 });
 
 export const LIFE: Record<System, LifeSpec> = {
   windows: {
-    globe: { left: 1228, top: 86, scale: 0.65, platform: false },
+    globe: { left: 1093, top: 232, scale: 0.5, platform: false }, // the face on the wall is painted; only its place counts
     plants: [
-      { r: [486, 332, 100, 118], s: 9.4 }, { r: [922, 326, 60, 80], s: 8.1 }, { r: [1156, 330, 66, 80], s: 7.6 }, { r: [134, 552, 60, 62], s: 6.8 },
-      { r: [408, 806, 106, 88], s: 8.8 }, { r: [1036, 752, 62, 76], s: 7.2 }, { r: [1414, 332, 96, 82], s: 7.9 }, { r: [1462, 738, 54, 54], s: 6.4 },
-      { r: [1890, 680, 70, 66], s: 7 }, { r: [1128, 488, 60, 54], s: 6.6 },
+      { r: [0, 380, 112, 170], s: 9.4 }, { r: [0, 655, 92, 165], s: 7.4 }, { r: [494, 425, 68, 120], s: 8.1 }, { r: [562, 138, 256, 160], s: 10.2 },
+      { r: [1596, 122, 250, 175], s: 9.8 }, { r: [828, 500, 78, 66], s: 6.8 }, { r: [910, 538, 48, 36], s: 6.2 }, { r: [1902, 592, 146, 162], s: 8.6 },
+      { r: [858, 652, 92, 66], s: 7.2 }, { r: [1394, 546, 40, 30], s: 6.4 },
     ],
-    cups: { assistant: [614, 588], manager: [592, 862], qa: [1151, 812] },
-    screens: { owner: [915, 480], assistant: [432, 520], engineer: [1325, 480], growth: [1692, 480], manager: [755, 760], qa: [1308, 740], producer: [1752, 690] },
+    cups: {},
+    screens: { producer: [196, 650], engineer: [345, 645], growth: [505, 635], qa: [660, 630], manager: [798, 622], assistant: [1236, 800], owner: [1560, 800] },
     light: {
-      vw: 2048, vh: 1152, seed: 21, ceiling: [], glows: [[902, 716, 100, 98]], windows: [[14, 215, 80, 300], [175, 280, 130, 230], [1680, 260, 250, 190]],
+      vw: 2048, vh: 1152, seed: 21, ceiling: [], glows: [[748, 818, 104, 104]], windows: [[4, 220, 104, 170], [320, 330, 170, 110], [410, 250, 80, 140]],
       paths: [
-        line("windows", 1, 300, 165, 440, 104, 560, 101, 1000, 131, 1185, 158), line("windows", -0.8, 1160, 205, 1500, 162, 2048, 92),
-        line("windows", 0.9, 320, 965, 440, 976, 1075, 905, 1580, 842, 1990, 785), line("windows", 0.7, 1290, 1085, 1650, 1025, 1990, 965),
-        line("windows", -0.9, 40, 870, 105, 930, 290, 925), line("windows", 1.1, 448, 118, 448, 480),
+        line("windows", 1, 115, 908, 480, 866, 862, 822), line("windows", -0.8, 80, 712, 480, 690, 948, 668), line("windows", 0.9, 590, 995, 1250, 998, 1920, 998),
+        line("windows", -1, 1003, 1150, 940, 1008, 700, 1006), line("windows", 1, 1592, 1150, 1650, 1008, 1920, 1006), line("windows", 0.7, 1850, 150, 1852, 520), line("windows", -0.8, 1866, 770, 1952, 804),
       ],
-      floor: [0, 960, 2048, 118], dust: { far: 0, near: 0 },
+      floor: [0, 910, 560, 230], dust: { far: 0, near: 0 },
     },
   },
   mac: {

@@ -114,7 +114,7 @@ it("opens on this computer's own design, with the company's name, live cards and
   expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(fixture.name.toUpperCase());
   await waitFor(() => expect(screen.getByTestId("plate-manager").textContent).toContain("Post the saree reel"));
   await waitFor(() => expect(screen.getByTestId("plate-engineer").textContent).toContain("Build the wishlist"));
-  expect(screen.getByTestId("plate-owner").textContent).toContain("Founder & CEO");
+  expect(screen.getByTestId("plate-owner").textContent).toContain("CEO & Founder");
 }, 15000);
 
 it("the other kind of computer has the wall of cabins instead", async () => {
@@ -149,12 +149,12 @@ it("each control does one real thing", async () => {
 });
 
 it("fits any window without cutting anybody off", () => {
-  for (const [office, left, right] of [[OFFICES.windows, 200, 1840], [OFFICES.mac, 19, 2029]] as const) {
+  for (const [office, left, right] of [[OFFICES.windows, 47, 2040], [OFFICES.mac, 19, 2029]] as const) {
     for (const [w, h] of [[1600, 870], [1920, 1010], [1280, 900], [2560, 1300], [1440, 1400]]) {
       const { scale, shown: seen } = fit(office, w, h);
       expect((2048 - seen) / 2).toBeLessThanOrEqual(left);
       expect((2048 + seen) / 2).toBeGreaterThanOrEqual(right);
-      expect((office.bottom - office.header) * scale).toBeLessThanOrEqual(h + 1);
+      expect((office.bottom - office.from) * scale).toBeLessThanOrEqual(h + 1);
     }
   }
 });
@@ -223,6 +223,22 @@ it("gives the assistant her own cabin, with her live state, when six are on the 
   expect(screen.getAllByTestId(/^plate-/)).toHaveLength(six.team.length); // the owner has a seat, the chief of staff is the voice itself
 });
 
+it("shows her speaking when the voice gives her first name", async () => {
+  const mona = { key: "assistant", name: "Mona Kapoor", title: "Personal Assistant", colour: "#ff8fc8", initials: "M", state: "idle", doing: "", job: "", today: 0 };
+  const base = globalThis.fetch;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => url.includes("/api/overview")
+    ? { ok: true, status: 200, json: async () => ({ ...fixture, team: [...fixture.team, mona] }) }
+    : url.includes("/api/voice/live")
+      ? { ok: true, status: 200, json: async () => ({ state: "speaking", phase: "responding", muted: false, member: "Mona", mic_ok: true, enabled: true, level: 0.6, text: "" }) }
+      : base(url, init)));
+  shown();
+  await waitFor(() => expect(document.querySelector('[data-figure-of="assistant"]')?.getAttribute("data-mood")).toBe("talking"));
+  expect(document.querySelector('[data-figure-of="assistant"] [data-life="mouth"]')).toBeTruthy();
+  expect(document.querySelector(".office-camera")?.getAttribute("data-near")).toBe("true"); // the camera goes closer
+  expect(screen.getByTestId("plate-assistant").textContent).toContain("Speaking");
+  expect(document.querySelector('[data-figure-of="owner"] [data-life="mouth"]')).toBeNull();
+});
+
 // --- the meeting --------------------------------------------------------------------------------
 
 it("a meeting fills the screen with everybody, and both ways out work", async () => {
@@ -261,4 +277,17 @@ it("the assistant's globe is in the room with its name, and a click opens the me
   expect(within(await screen.findByRole("group", { name: "Office controls" })).getByRole("button", { name: "Message the team" })).toBeTruthy();
   expect(document.querySelector("[data-life=typing]")).toBeTruthy(); // the one with a running job types
   expect(screen.getByTestId("plate-owner").textContent).not.toContain("Idle");
+});
+
+it("the boards on the wall show the shop's real numbers, or say there are none", async () => {
+  const base = globalThis.fetch;
+  const weekly = { available: true, period: { from: "2026-12-21", to: "2026-12-27" }, metrics: { revenue: "Rs 1,280.00", "orders.counted": "3" }, web: { conversion: { pct: "0.18%" } } };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("/api/growth")
+    ? { ok: true, status: 200, json: async () => ({ ok: true, weekly, budget: { spent: "Rs 0.00" }, days: [{ day: "2026-12-26", revenue: "Rs 1,280.00" }] }) } : base(url)));
+  shown();
+  const board = await screen.findByRole("button", { name: /Business overview/ });
+  await waitFor(() => expect(board.textContent).toContain("₹1,280"));
+  for (const said of ["Orders3", "Conversion0.18%", "Marketing₹0"]) expect(board.textContent).toContain(said);
+  expect(screen.getByRole("region", { name: "Mission Hub" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Meeting room" })).toBeTruthy();
 });

@@ -16,6 +16,7 @@ from enum import StrEnum
 from typing import Any
 
 from aos.domain.team.formerly import FORMERLY
+from aos.domain.team.learning import LEARNING_WORK, learners
 from aos.domain.team.personas import HONESTY, TEXTURE, VETERAN, persona_of
 from aos.domain.work.project import Division, resolve_key
 from aos.platforms import part
@@ -179,7 +180,7 @@ def _brief(key: str, role: str, work: str) -> str:
 def roster(chief_name: str, growth_name: str = "Zara") -> tuple[Member, ...]:
     """The Chief of Staff, the Personal Assistant and five employees (the Chief Growth Officer
     last). Fixed order: the office never rearranges."""
-    return (
+    return learners((
         Member(
             key=CHIEF,
             name=chief_name,
@@ -206,7 +207,8 @@ def roster(chief_name: str, growth_name: str = "Zara") -> tuple[Member, ...]:
                 "back in a few plain lines. When he asks you to call him, use "
                 "telegram.call_owner (now, or later with in_minutes or at)."
                 + _SEND_FILE_WORK
-                + _GROWTH_WORK,
+                + _GROWTH_WORK
+                + LEARNING_WORK,
             ),
             tools=(
                 *_TEAM_TOOLS,
@@ -215,9 +217,8 @@ def roster(chief_name: str, growth_name: str = "Zara") -> tuple[Member, ...]:
                 "task.",
                 "files.",
                 "system.",
-                "desktop.", "browser.", "media.",
-                "shell.run",
-                "site.",
+                "desktop.", "browser.", "media.", "learning.", "growth.latest", "marketing.insights",
+                "marketing.what_works", "shell.run", "site.",
                 "telegram.send_file",
                 "automation.create",
             ),
@@ -475,7 +476,7 @@ def roster(chief_name: str, growth_name: str = "Zara") -> tuple[Member, ...]:
             workspaces=("ghumr",),
             division=Division.BUSINESS,
         ),
-    )
+    ))  # fmt: skip
 
 
 def roster_of(settings: Any) -> tuple[Member, ...]:

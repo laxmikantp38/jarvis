@@ -21,6 +21,7 @@ from aos.app.growth import report as reports
 from aos.app.growth.brevity import compact
 from aos.app.growth.advisor import Assessment, assess
 from aos.app.growth.collect import NO_TRAFFIC_GAP, collect
+from aos.app.growth.learning import StudyTime
 from aos.app.growth.merchant import NOT_CONNECTED as MERCHANT_NOT_CONNECTED
 from aos.app.growth.merchant import collect_merchant
 from aos.app.growth.web import collect_web
@@ -94,6 +95,8 @@ class GrowthService:
         self._message = message
         self._max_messages = max_messages_per_day
         self._message_max = message_max
+        self.learning: StudyTime | None = None
+        """Free time spent on other brands' marketing; set by the wiring."""
 
     # --- talking to the owner ----------------------------------------------------------------
 
@@ -199,6 +202,9 @@ class GrowthService:
 
     def latest(self, kind: str) -> dict[str, Any] | None:
         return self._store.latest_report(kind)
+
+    def days(self, count: int = 14) -> list[dict[str, str]]:
+        return self._store.daily_revenue(count)
 
     def newest(self) -> dict[str, Any] | None:
         found = [r for r in (self.latest("daily"), self.latest("weekly")) if r]

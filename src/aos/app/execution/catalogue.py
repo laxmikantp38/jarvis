@@ -16,6 +16,7 @@ from aos.app.execution.automation_specs import SPECS as AUTOMATION
 from aos.app.execution.routine_specs import ROUTINE
 from aos.app.execution.screen_specs import OPEN_THING, SCREEN
 from aos.app.growth.chiku_tools import SPECS as GROWTH_CHIKU
+from aos.app.growth.learning_tools import SPECS as LEARNING
 from aos.app.growth.tools import SPECS as GROWTH
 from aos.app.marketing.package_specs import SPECS as PACKAGE
 from aos.app.marketing.qa import SPECS as CONTENT_QA
@@ -486,7 +487,7 @@ def build_registry(*, trusted_shell: bool = False, auto_publish: bool = False) -
     registry = Registry()
     marketing = (*_marketing(auto_publish), *PACKAGE, *YOUTUBE, *CONTENT_QA, *WHAT_WORKS)
     families = (*_FILES, *_SITES, *_REPOS, *_machine(trusted_shell), *marketing)
-    owner = (*ESCALATION, *CALL_OWNER, *SEND_FILE)
+    owner = (*ESCALATION, *CALL_OWNER, *SEND_FILE, *LEARNING)
     for spec in (*families, *_TEAM, *owner, *ROUTINE, *AUTOMATION, *SCREEN, *GROWTH, *GROWTH_CHIKU):
         registry.register(spec)
     return registry

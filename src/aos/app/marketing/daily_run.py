@@ -216,7 +216,9 @@ def lead_brief(  # noqa: PLR0913 - the day's facts
     discuss = (
         "1. READ: your latest growth report (growth.latest daily and weekly), "
         "marketing.insights, marketing.what_works and marketing.assets, so you know what worked "
-        "yesterday and which products were featured in the last 7 days.\n"
+        "yesterday and which products were featured in the last 7 days. Also memory.recall "
+        "'Marketing plan' and 'Lesson' (project ghumr): today's plan follows the weekly plan the "
+        "owner agreed to, and uses what we learned from other brands.\n"
         "2. DISCUSS with the team before you decide: ask Meera (team.delegate member manager) "
         "what to feature, which looks and what timing, and Zoya (member producer) which products "
         "have enough photos for a good reel; wait for both (team.wait). Pick "

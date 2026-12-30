@@ -20,6 +20,7 @@ import { MeetingRoom } from "./office/MeetingRoom";
 import { MemberModal } from "./office/MemberModal";
 import { Rail } from "./office/Rail";
 import type { RailTab } from "./office/Rail";
+import { Plates, Studio } from "./office/Studio";
 import { useOffice } from "./office/data";
 import { LIFE } from "./office/life";
 import { useMeeting } from "./office/meeting";
@@ -29,6 +30,9 @@ import { useTilt } from "./office/tilt";
 
 /** The eighth place in the Mac's wall of cabins: the assistant's own. */
 const GLOBE_CABIN = [1554, 543, 475, 391];
+
+/** A window wider than the design: the room fades into its own blurred edge. */
+const SIDES = "linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent)";
 
 /** The page's box, measured. */
 function useSize() {
@@ -95,7 +99,10 @@ export function Office() {
   const globe = LIFE[system].globe;
   const { scale, shown } = fit(office, width, height);
   // A taller window than the design: the wall of cabins sits in the middle; the room stays under its ceiling.
-  const spare = system === "mac" ? Math.max(0, (height / scale - office.bottom + office.header) / 2) : 0;
+  const spare = system === "mac" ? Math.max(0, (height / scale - office.bottom + office.from) / 2) : 0;
+  /** A window taller than the Windows design shows the ceiling too. */
+  const more = system === "windows" ? Math.min(office.from, Math.max(0, height / scale - (1152 - office.from))) : 0;
+  const top = office.from - more;
   /** The Windows room goes on under its desks; the Mac's wall of cabins ends. */
   const end = system === "mac" ? office.bottom : 1152;
   const picked = members.find((m) => m.key === selected) ?? null;
@@ -105,9 +112,10 @@ export function Office() {
   const step = voice.state === "speaking" || voice.phase === "responding" ? "answer" : voice.member && voice.phase === "listening" ? "owner" : "";
   // The voice gives a first name; the seats go by key.
   const speaker = members.find((m) => voice.member !== "" && (m.key === voice.member || m.name.split(" ")[0] === voice.member.split(" ")[0]))?.key;
+  const withHer = speaker === "assistant";
   const speaks = (key: string) => (step === "owner" && key === OWNER) || (step === "answer" && speaker === key);
 
-  const chief: Seated = { key: OWNER, name: overview?.owner || "Owner", title: "Founder & CEO", pose: "idle", task: "", progress: null };
+  const chief: Seated = { key: OWNER, name: overview?.owner || "Owner", title: system === "mac" ? "Founder & CEO" : "CEO & Founder", pose: "idle", task: "", progress: null };
   const seated: Seated[] = [chief, ...members].filter((m) => office.plate[m.key]);
 
   return (
@@ -115,14 +123,15 @@ export function Office() {
       <div className="absolute left-0 top-0 origin-top-left" style={{ width: shown, height: height / scale, transform: `scale(${scale})` }}>
         {!overview ? <p className="p-10 text-[22px] text-ink-dim">Loading...</p> : (
           <>
-            <div className="absolute" style={{ left: (shown - DESIGN_W) / 2, top: spare - office.header, width: DESIGN_W, height: end, overflow: "clip", clipPath: `inset(${office.header}px 0 0 0)` }}>
-              <div className="absolute inset-0" style={{ perspective: system === "mac" ? 6000 : 3000 }}>
+            {system === "windows" && shown > DESIGN_W && <img alt="" draggable={false} src={artUrl(system, "scene")} className="absolute max-w-none blur-[14px] brightness-75" style={{ left: -20, top: -top - 20, width: shown + 40, height: 1192 }} />}
+            <div className="absolute" style={{ left: (shown - DESIGN_W) / 2, top: spare - top, width: DESIGN_W, height: end, overflow: "clip", clipPath: `inset(${top}px 0 0 0)`, ...(shown > DESIGN_W ? { maskImage: SIDES, WebkitMaskImage: SIDES } : {}) }}>
+              <div className="office-camera absolute inset-0" data-near={system === "windows" && withHer && step !== ""} style={{ perspective: system === "mac" ? 6000 : 3000 }}>
                 <div ref={room} data-testid="office-room" className="office-room absolute inset-0" style={{ "--over": system === "mac" ? 1 : 1.015 } as CSSProperties}>
                   <img alt="" draggable={false} src={artUrl(system, "scene")} className="absolute left-0 top-0 max-w-none" style={{ width: DESIGN_W, height: 1152 }} />
                   <RoomBack system={system} />
-                  <WallSign office={office} system={system} company={overview.company} />
+                  {system === "windows" ? <Studio data={overview} office={office} onAssistant={() => setChat(true)} onMeeting={() => { if (meeting) setCabins(false); else void toggleMeeting(); }} /> : <WallSign office={office} system={system} company={overview.company} />}
                   {system === "mac" && <div aria-hidden className="absolute rounded-[18px] border border-[#ff7a2f]/45" style={{ ...at(GLOBE_CABIN), background: "radial-gradient(circle at 50% 45%, #2a1408, #0b0a10 72%)" }} />}
-                  <Hologram name={overview.name} {...globe} warm={system === "mac"} onClick={() => setChat(true)} />
+                  {system === "mac" && <Hologram name={overview.name} {...globe} warm onClick={() => setChat(true)} />}
                   {seated.map((m) => <DeskLife key={m.key} system={system} memberKey={m.key} busy={m.pose === "working" && !paused} />)}
                   {seated.map((m) => <Figure key={m.key} system={system} memberKey={m.key} busy={m.pose === "working"} talking={speaks(m.key)} still={paused && m.key !== OWNER && m.pose === "working"} />)}
                   {system === "mac" && seated.filter((m) => speaks(m.key)).map((m) => <span key={m.key} aria-hidden className="pointer-events-none absolute rounded-[18px] border-[3px]" style={{ ...at(office.cabin[m.key]), borderColor: office.accent, boxShadow: `0 0 26px ${office.accent}` }} />)}
@@ -133,7 +142,7 @@ export function Office() {
                     const c = glow === "work" ? office.accent : GLOW_COLOUR[glow];
                     return <span key={`${m.key}-${m.pose}`} aria-hidden data-glow={glow} className={`pointer-events-none absolute rounded-[22px] ${glow === "ok" ? "fx-success" : "fx-pulse"}`} style={{ ...at((system === "mac" ? office.cabin : office.plate)[m.key]), "--pulse-s": "2.4s", boxShadow: `0 0 26px 5px ${c}` } as CSSProperties} />;
                   })}
-                  {seated.map((m) => <NameCard key={m.key} who={m} system={system} office={office} talking={speaks(m.key)} edge={(DESIGN_W + shown) / 2} state={meeting?.attendees.includes(m.key) ? "In meeting" : undefined} />)}
+                  {system === "windows" ? <Plates people={seated} speaks={speaks} office={office} inMeeting={meeting?.attendees ?? []} /> : seated.map((m) => <NameCard key={m.key} who={m} system={system} office={office} talking={speaks(m.key)} edge={(DESIGN_W + shown) / 2} state={meeting?.attendees.includes(m.key) ? "In meeting" : undefined} />)}
                   <Beams beams={beams} core={[globe.left + 243 * globe.scale, globe.top + 205 * globe.scale]} owner={faceOf(system, OWNER) ?? [0, 0]} place={(key) => faceOf(system, key)} />
                   {seated.map((m) => (
                     <button key={m.key} type="button" onClick={() => (m.key === OWNER ? setOpen("camera") : setSelected(m.key))} aria-label={m.key === OWNER ? `${m.name}: show the camera` : `Open ${m.name}, ${m.title}`} title={m.task || m.title}
@@ -141,7 +150,7 @@ export function Office() {
                   ))}
                 </div>
               </div>
-              <CameraPreview camera={camera} onOpen={() => setOpen("camera")} left={DESIGN_W / 2} top={office.header + 10} />
+              <CameraPreview camera={camera} onOpen={() => setOpen("camera")} left={system === "windows" ? 690 : DESIGN_W / 2} top={top + 8} />
             </div>
           </>
         )}

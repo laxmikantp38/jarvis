@@ -51,6 +51,8 @@ export interface GrowthReels {
 
 export interface GrowthDoc {
   reels?: GrowthReels | null;
+  /** The last daily reports' revenue, oldest first. */
+  days?: { day: string; revenue: string }[];
   ok: boolean; daily: GrowthReport | null; weekly: GrowthReport | null; recommendations: GrowthRec[];
   budget: { ceiling: string; spent: string; remaining: string; paid_ads: string };
   entries: { id: string; at: string; amount: string; purpose: string }[];

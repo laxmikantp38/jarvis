@@ -37,8 +37,9 @@ function Attendee({ place, system, talking, index }: { place: Place; system: Sys
   const f = PEOPLE[system][place.who.key];
   if (!f) return null;
   const k = place.head / f.head[3];
-  const [left, top] = [place.x - f.neck[0] * k, place.table - (f.head[1] + f.head[3] * SHOWN) * k];
-  const cut = Math.max(0, TALL - f.head[1] - f.head[3] * SHOWN);
+  const low = f.chest ?? f.head[1] + f.head[3] * SHOWN;
+  const [left, top] = [place.x - f.neck[0] * k, place.table - low * k];
+  const cut = Math.max(0, TALL - low);
   const walk = { "--dx": `${f.neck[0] - f.neck[0] * k - left}px`, "--dy": `${f.neck[1] - f.neck[1] * k - top}px`, "--wait": `${index * STEP_S}s` } as CSSProperties;
   return (
     <div className="meeting-walk absolute" style={{ left, top, ...walk }}>

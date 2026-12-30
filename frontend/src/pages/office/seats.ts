@@ -17,13 +17,18 @@ export interface FigureSpec {
   eyes: [number, number][];
   lid: [number, number];
   skin: [number, number, number];
+  /** In one piece: the head does not turn by itself. */
+  calm?: boolean;
+  /** Seen down to here at the meeting table, when a laptop hides the rest. */
+  chest?: number;
 }
 export const PEOPLE = people as unknown as Record<System, Record<string, FigureSpec>>;
 
 export const OWNER = "owner";
 
 export interface OfficeSpec {
-  /** The part of the design the office shows is from `header` to `bottom`; the page's own header and footer frame it. */
+  /** The part of the design the office shows is from `from` to `bottom`; the page's own header (this tall) and footer frame it. */
+  from: number;
   bottom: number;
   header: number;
   /** The least of the width that must stay in view, so nobody is cut off in a narrow window. */
@@ -36,20 +41,20 @@ export interface OfficeSpec {
 }
 
 const WINDOWS: OfficeSpec = {
-  bottom: 974, header: 84, seen: 1900, accent: "#22d3ee",
+  from: 122, bottom: 1096, header: 84, seen: 2036, accent: "#22d3ee",
   plate: {
-    owner: [773, 576, 282, 66], assistant: [228, 649, 232, 65], engineer: [1247, 544, 237, 66], growth: [1687, 534, 212, 61],
-    manager: [634, 899, 239, 67], qa: [1194, 845, 233, 66], producer: [1664, 791, 249, 67],
+    producer: [68, 422, 132, 42], engineer: [233, 422, 132, 42], growth: [402, 422, 132, 42], qa: [543, 422, 128, 42], manager: [677, 422, 130, 42],
+    assistant: [956, 876, 222, 68], owner: [1568, 876, 234, 68],
   },
   cabin: {
-    owner: [700, 310, 370, 335], assistant: [70, 385, 545, 332], engineer: [1160, 345, 325, 267], growth: [1540, 365, 365, 232],
-    manager: [520, 620, 540, 348], qa: [1085, 615, 400, 298], producer: [1560, 600, 410, 262],
+    producer: [47, 455, 140, 245], engineer: [232, 453, 140, 235], growth: [392, 465, 140, 215], qa: [545, 462, 130, 215], manager: [692, 458, 135, 205],
+    assistant: [1015, 475, 290, 385], owner: [1330, 462, 470, 405],
   },
-  sign: [570, 200, 320, 122],
+  sign: [1030, 160, 370, 92],
 };
 
 const MAC: OfficeSpec = {
-  bottom: 942, header: 132, seen: 2036, accent: "#ff7a2f",
+  from: 132, bottom: 942, header: 132, seen: 2036, accent: "#ff7a2f",
   plate: {
     owner: [28, 458, 271, 64], assistant: [536, 458, 280, 64], engineer: [1038, 458, 254, 64], growth: [1542, 458, 266, 64],
     manager: [28, 862, 275, 64], qa: [544, 862, 254, 64], producer: [1049, 862, 304, 64],
@@ -70,6 +75,6 @@ export const DESIGN_W = 2048;
 
 /** How the design fits the room between the header and the footer: the scale, and the slice of its width that shows. */
 export function fit(office: OfficeSpec, width: number, height: number): { scale: number; shown: number } {
-  const scale = Math.min(height / (office.bottom - office.header), width / office.seen);
+  const scale = Math.min(height / (office.bottom - office.from), width / office.seen);
   return { scale, shown: width / scale };
 }

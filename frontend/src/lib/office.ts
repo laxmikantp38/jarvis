@@ -66,7 +66,7 @@ export function cabinKeys(keys: string[]): CabinKey[] {
 
 /** The members with a portrait in the design art; anyone else gets the initials avatar. */
 /** Bumped whenever the portraits are replaced, so a cached old face is never shown. */
-export const PORTRAITS = "2026-12-28";
+export const PORTRAITS = "2026-12-30";
 
 const PAINTED = new Set(["chief", "assistant", "engineer", "qa", "manager", "producer", "growth"]);
 

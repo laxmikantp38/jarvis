@@ -97,7 +97,8 @@ class SystemPlayer:
         import comtypes  # noqa: PLC0415
         from pycaw.pycaw import AudioUtilities  # noqa: PLC0415
 
-        comtypes.CoInitialize()
+        begin: Any = comtypes.CoInitialize
+        begin()
         name = app.lower()
         return [
             s.SimpleAudioVolume

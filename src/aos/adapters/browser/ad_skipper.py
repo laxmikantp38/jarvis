@@ -44,7 +44,8 @@ class Pages:
         import comtypes  # noqa: PLC0415 - Windows only
         import comtypes.client  # noqa: PLC0415
 
-        comtypes.CoInitialize()
+        begin: Any = comtypes.CoInitialize
+        begin()
         comtypes.client.GetModule("UIAutomationCore.dll")
         comtypes.client.GetModule("oleacc.dll")
         from comtypes.gen import Accessibility, UIAutomationClient  # noqa: PLC0415
@@ -70,14 +71,16 @@ class Pages:
         top = self._ui.ElementFromHandle(window)
         of_kind = self._ui.CreatePropertyCondition
         kind = u.UIA_ControlTypePropertyId
-        page = top.FindFirst(u.TreeScope_Descendants, of_kind(kind, u.UIA_DocumentControlTypeId))
+        page: Any = top.FindFirst(
+            u.TreeScope_Descendants, of_kind(kind, u.UIA_DocumentControlTypeId)
+        )
         if not page:
             self._wake(window)  # the browser shows its page only once somebody reads it
             return None
         buttons = page.FindAll(u.TreeScope_Descendants, of_kind(kind, u.UIA_ButtonControlTypeId))
         for n in range(buttons.Length):
             button = buttons.GetElement(n)
-            if is_skip(button.CurrentClassName or "") and not button.CurrentIsOffscreen:
+            if is_skip(str(button.CurrentClassName)) and not button.CurrentIsOffscreen:
                 return button
         return None
 

@@ -18,7 +18,11 @@ no remote debugging port.
 | `media.play`, `media.control` | YouTube: play, pause, resume, next, previous, volume, mute, status | L0 |
 
 Every result is `done` (read back from the page or player), `unverified` or a failure with its
-reason. `media.play` says done only when the video is not paused and its time moves forward.
+reason. On Windows songs open once in the owner's own default browser (`own_browser.py`) and are read back from
+Windows' media controls; elsewhere in the assistant's own window. While one plays, a small program
+(`ad_skipper.py`) presses YouTube's own Skip button as soon as it is offered, with a pointer of its own:
+the owner's mouse never moves.
+`media.play` says done only when the video is not paused and its time moves forward.
 
 The Chief of Staff holds `browser.*`, `media.*` and `files.*`. The browser and media tools are held
 while the system is switched off or this computer is on standby (`browser.read` and `browser.close`

@@ -24,6 +24,7 @@ from aos.adapters.system.computer_settings import ComputerSettings
 from aos.adapters.system.device_settings import DevicesSettings
 from aos.adapters.system.growth_settings import GrowthSettings
 from aos.adapters.system.identity_settings import IdentitySettings
+from aos.adapters.system.learning_settings import LearningSettings
 from aos.adapters.system.marketing_settings import (  # noqa: F401
     MAX_REELS,
     MIN_REELS,
@@ -392,6 +393,7 @@ class Settings(BaseSettings):
     marketing: MarketingSettings = Field(default_factory=MarketingSettings)
     team: TeamSettings = Field(default_factory=TeamSettings)
     growth: GrowthSettings = Field(default_factory=GrowthSettings)
+    learning: LearningSettings = Field(default_factory=LearningSettings)
     talking: TalkingSettings = Field(default_factory=TalkingSettings)
     conversation: ConversationSettings = Field(default_factory=ConversationSettings)
     voice: VoiceSettings = Field(default_factory=VoiceSettings)

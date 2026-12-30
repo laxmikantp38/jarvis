@@ -400,3 +400,13 @@ window_height = 960
 # ga4_property_id = ""           # numeric, e.g. "123456789"
 # search_console_site = ""       # "sc-domain:ghumr.in" or "https://ghumr.in/"
 # merchant_account_id = ""       # numeric Merchant Center account id; empty = not connected
+
+# Free time: each member studies their own field in turn and brings you the best idea, unasked,
+# on this screen when you are at it, on Telegram when you are not.
+# [learning]
+# enabled = true
+# per_day = 7                    # studies in a day, one each (each is one team job); 0 = never
+# from_time = "10:00"
+# until_time = "21:00"
+# gap_minutes = 75
+# free_minutes = 10              # the team had nothing to do for this long

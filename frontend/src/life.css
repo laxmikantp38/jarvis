@@ -55,7 +55,7 @@
 .life-jaw { transform: translateY(calc(var(--open) * var(--drop))); }
 /* Behind the jaw, so it is uncovered from the top: a little of the teeth first, then the dark. */
 .life-mouth {
-  opacity: min(1, calc(var(--open) * 5)); border-radius: 50% / 12% 12% 88% 88%;
+  opacity: min(1, calc(var(--open) * 5)); border-radius: 50% / 38% 38% 62% 62%;
   background: radial-gradient(ellipse 40% 30% at 50% 22%, rgba(214,190,176,.8) 40%, transparent 100%), linear-gradient(#4a1417, #260609 60%, #4d1519);
 }
 
@@ -107,6 +107,20 @@
 .life[data-mood="still"] :is(.life-shift, .life-breathe, .life-look, .life-blink, .life-glow) { animation: none; }
 [data-motion="off"] :is(.life-shift, .life-breathe, .life-look, .life-blink, .life-glow, .life-type, .life-steam) { animation: none; }
 :is([data-rest="on"], [data-paced="on"]) :is(.life-shift, .life-breathe, .life-look, .life-blink, .life-glow, .life-type, .life-steam) { animation-play-state: paused !important; }
+
+/* pages/office/Studio.tsx: work going on, somebody leaning in, and the camera going closer while they talk. */
+@keyframes life-turn { to { rotate: 360deg; } }
+.talk-turn { animation: life-turn 1.4s linear infinite; }
+[data-motion="off"] .talk-turn { animation: none; }
+:is([data-rest="on"], [data-paced="on"]) .talk-turn { animation-play-state: paused !important; }
+@keyframes life-near { 0%, 20%, 100% { transform: none; } 34%, 52% { transform: rotate(.7deg) translateY(-.3%); } 68%, 84% { transform: rotate(-.6deg); } }
+.life-near { animation: life-near 13s ease-in-out infinite; will-change: transform; }
+.life[data-mood="talking"] .life-near { animation-duration: 5s; }
+[data-motion="off"] .life-near { animation: none; }
+:is([data-rest="on"], [data-paced="on"]) .life-near { animation-play-state: paused !important; }
+.office-camera { transition: transform 1.4s cubic-bezier(.4,0,.2,1); transform-origin: 1420px 640px; }
+.office-camera[data-near="true"] { transform: scale(1.1); }
+[data-motion="off"] .office-camera { transition: none; }
 
 /* components/Modal.tsx */
 @keyframes modal-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }

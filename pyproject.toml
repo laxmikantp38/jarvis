@@ -136,7 +136,7 @@ mypy_path = "src"
 packages = ["aos"]
 
 [[tool.mypy.overrides]]
-module = ["keyring.*", "riva.*", "sounddevice", "pywebrtc_audio", "sherpa_onnx", "sentencepiece", "webview", "webview.*", "winrt.*", "pycaw.*", "comtypes", "comtypes.*"]
+module = ["keyring.*", "riva.*", "sounddevice", "pywebrtc_audio", "sherpa_onnx", "sentencepiece", "webview", "webview.*", "winrt.*", "pycaw.*", "comtypes", "comtypes.*", "win32gui"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
