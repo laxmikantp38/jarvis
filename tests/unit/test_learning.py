@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -49,7 +50,9 @@ def test_two_studies_a_day_apart_and_each_on_another_subject(tmp_path: Path) -> 
     assert made.run_if_due(NOON + timedelta(hours=4))
     assert not made.run_if_due(NOON + timedelta(hours=8))
     assert made.run_if_due(NOON + timedelta(days=1))
-    assert [title for *_, title in jobs] == [f"Learning - {s}" for s, _ in FIELDS[CHIEF].subjects[:3]]
+    assert [title for *_, title in jobs] == [
+        f"Learning - {s}" for s, _ in FIELDS[CHIEF].subjects[:3]
+    ]
 
 
 def test_never_while_there_is_work_or_outside_the_hours(tmp_path: Path) -> None:
@@ -63,6 +66,32 @@ def test_never_while_there_is_work_or_outside_the_hours(tmp_path: Path) -> None:
     made.paused = lambda: True
     assert not made.run_if_due(NOON)
     assert jobs == []
+
+
+def test_a_study_that_failed_is_done_again_but_not_for_ever(tmp_path: Path) -> None:
+    given: list[str] = []
+    broken = {"now": True}
+
+    def assign(who: str, brief: str, title: str) -> SimpleNamespace:
+        given.append(title)
+        return SimpleNamespace(id=f"job{len(given)}")
+
+    made = StudyTime(
+        Notebook(tmp_path / "learning.json"), assign, lambda: NOON - timedelta(hours=1), ZONE,
+        per_day=1, failed=lambda job_id: broken["now"],
+    )  # fmt: skip
+    assert made.run_if_due(NOON)
+    assert not made.run_if_due(NOON + timedelta(minutes=5)), "the internet gets a moment"
+    assert made.run_if_due(NOON + timedelta(minutes=25)), "though the day's studies are used up"
+    broken["now"] = False
+    assert not made.run_if_due(NOON + timedelta(hours=2)), "it worked, so nothing is repeated"
+    broken["now"] = True
+    assert made.run_if_due(NOON + timedelta(hours=3))
+    assert not made.run_if_due(NOON + timedelta(hours=5)), "three times is enough"
+    assert len(given) == 3
+    assert len(set(given)) == 1
+    assert made.run_if_due(NOON + timedelta(days=1))
+    assert given[3] != given[0], "then the next subject"
 
 
 def talk(tmp_path: Path, here: bool):

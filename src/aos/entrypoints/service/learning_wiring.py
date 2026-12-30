@@ -17,6 +17,7 @@ from aos.app.team.team import Team, current_job
 from aos.common import paths
 from aos.common.timeutil import utc_now
 from aos.domain.scheduling.trigger import NotificationClass
+from aos.domain.team.job import JobStatus
 from aos.domain.team.members import CHIEF
 from aos.platforms import part
 from aos.ports.execution import Tool
@@ -91,6 +92,10 @@ def attach_learning(
             )
         )
 
+    def failed(job_id: str) -> bool:
+        job = team.job(job_id)
+        return job is not None and job.status is JobStatus.FAILED
+
     discussion = Discussion(
         notebook, utc_now, settings.zone, at_screen=lambda: presence().state == "desk",
         on_screen=on_screen, on_phone=on_phone, paused=paused, per_day=max(plan.per_day, 1),
@@ -117,4 +122,5 @@ def attach_learning(
         free_for=timedelta(minutes=plan.free_minutes),
         paused=paused,
         enabled=plan.enabled,
+        failed=failed,
     )

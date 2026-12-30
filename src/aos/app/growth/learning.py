@@ -40,6 +40,9 @@ PLAN_EVERY = timedelta(days=7)
 STUDIES_FIRST = 3
 """A plan rests on at least this many studies since the last one."""
 PLAN_TITLE = "Marketing plan - "
+TRIES = 3
+"""A study that failed (no internet, no model free) is done again, this often in all."""
+AGAIN_AFTER = timedelta(minutes=20)
 _WORDS = re.compile(r"[a-z0-9]{3,}")
 
 
@@ -174,6 +177,8 @@ class StudyTime:
     free_for: timedelta = timedelta(minutes=10)
     paused: Callable[[], bool] = lambda: False
     enabled: bool = True
+    failed: Callable[[str], bool] = lambda job_id: False
+    """Whether the job with this id failed."""
 
     def run_if_due(self, now: datetime) -> bool:
         local = now.astimezone(self.zone)
@@ -183,13 +188,21 @@ class StudyTime:
         day = local.date().isoformat()
         done = kept.get("studies", 0) if kept.get("day") == day else 0
         last = kept.get("last", "")
-        if done >= self.per_day or (last and now - datetime.fromisoformat(last) < self.gap):
+        again = self._to_repeat(kept)
+        gap = AGAIN_AFTER if again else self.gap
+        if (done >= self.per_day and not again) or (
+            last and now - datetime.fromisoformat(last) < gap
+        ):
             return False
         if self.paused():
             return False
         free = self.free_since()
         if free is None or now - free < self.free_for:
             return False
+        if again:  # the same study once more; it was counted the first time
+            self.notebook.change(lambda state: state.update(last=now.isoformat()))
+            self._give(again["who"], again["brief"], again["title"], again["tries"] + 1)
+            return True
         turn = int(kept.get("turn", 0))
         learners = [key for key in FIELDS if key in self.members]
         if not learners:
@@ -210,12 +223,27 @@ class StudyTime:
                 state.update(planned=now.isoformat(), since_plan=0)
 
             self.notebook.change(planned)
-            self.assign(CHIEF, plan_brief(str(kept.get("plan", ""))), f"{PLAN_TITLE}{local:%d %b}")
+            self._give(CHIEF, plan_brief(str(kept.get("plan", ""))), f"{PLAN_TITLE}{local:%d %b}")
             return True
         self.notebook.change(mark)
         brief = study_brief(FIELDS[who], subject, query, self.notebook.ideas(now))
-        self.assign(who, brief, f"{TITLE}{subject}")
+        self._give(who, brief, f"{TITLE}{subject}")
         return True
+
+    def _give(self, who: str, brief: str, title: str, tries: int = 1) -> None:
+        job = self.assign(who, brief, title)
+        given = {"who": who, "brief": brief, "title": title, "tries": tries}
+        given["job"] = str(getattr(job, "id", ""))
+        self.notebook.change(lambda state: state.update(given=given))
+
+    def _to_repeat(self, kept: dict[str, Any]) -> dict[str, Any] | None:
+        """The last study, when it failed and may be tried again."""
+        given = kept.get("given")
+        if not given or not given["job"] or given["tries"] >= TRIES:
+            return None
+        if given["who"] not in self.members or not self.failed(given["job"]):
+            return None
+        return dict(given)
 
     @staticmethod
     def _plan_due(kept: dict[str, Any], now: datetime) -> bool:
