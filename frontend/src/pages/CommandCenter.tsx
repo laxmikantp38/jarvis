@@ -107,7 +107,8 @@ function OfficeBackdrop() {
   );
 }
 
-export function CommandCenter() {
+/** `under`: the cards alone, below the office, which already has the assistant and the background. */
+export function CommandCenter({ under = false }: { under?: boolean }) {
   const { overview, error, checks, connected, project, setProject, lastEvent } = useLive();
   const cue = overview?.last_event_id ?? 0;
   const modelCue = lastEvent && MODEL_EVENTS.has(lastEvent.type) ? lastEvent.id : null;
@@ -146,10 +147,10 @@ export function CommandCenter() {
   const completed = report.data?.kpis?.tasks_completed ?? null;
   return (
     <>
-    <OfficeBackdrop />
+    {!under && <OfficeBackdrop />}
     <div className="space-y-[17px]">
       {error && <p role="alert" className="rounded-xl bg-warn/15 px-3 py-2 text-sm text-warn">Showing the last data; {error}.</p>}
-      <div className="grid items-start pb-[7px] xl:grid-cols-[458fr_385fr_522fr]">
+      <div className={`grid items-start pb-[7px] ${under ? "gap-[26px] xl:grid-cols-2" : "xl:grid-cols-[458fr_385fr_522fr]"}`}>
         <div className="min-w-0 space-y-[23px]">
           <div className="grid grid-cols-5 gap-[9px]">
             <Tile icon={ICON.layers} tone="#00BFFF" value={<Count value={spaces.length} />} label="Workspaces" to="/workspaces" />
@@ -158,7 +159,7 @@ export function CommandCenter() {
             <Tile icon={ICON.check} tone="#20D98A" value={completed === null ? "—" : <Count value={completed} />} loading={completed === null && report.loading} label="Completed" hint="(30 days)" to="/reports" />
             <Tile icon={ICON.clock} tone="#FF4D7A" value={<Count value={k.approvals} />} label="Pending Approval" to="/approvals" />
           </div>
-          <Panel icon={ICON.briefcase} title="Business Operations" sub="Websites, Products, Marketing & Growth" className="ml-[23px] mr-[49px] h-[227px]">
+          <Panel icon={ICON.briefcase} title="Business Operations" sub="Websites, Products, Marketing & Growth" className={`${under ? "" : "ml-[23px] mr-[49px]"} h-[227px]`}>
             {business.length === 0 ? <Empty action={{ label: "Add a workspace", to: "/workspaces" }}>No business workspaces yet.</Empty> : (
               <div className="min-h-0 flex-1 space-y-2 overflow-hidden">
                 {business.map((s) => <OpsRow key={s.key} s={s} check={checkOf.get(s.key)} />)}
@@ -166,7 +167,7 @@ export function CommandCenter() {
             )}
           </Panel>
         </div>
-        <Hero data={data} />
+        {!under && <Hero data={data} />}
         <div className="min-w-0 space-y-[23px]">
           <div className="grid grid-cols-5 gap-[11px]">
             <Tile icon={ICON.people} tone="#00BFFF" value={<Count value={employees.length} />} label="AI Employees" hint={data.online ? "Online" : "Offline"} to="/team" />
@@ -175,7 +176,7 @@ export function CommandCenter() {
             <NotConnected icon={ICON.bolt} tone="#FFB547" label="Content Reach" />
             <NotConnected icon={ICON.play} tone="#FF4D5E" label="YT Subscribers" />
           </div>
-          <Panel icon={ICON.camera} title="Creator Operations" sub="Vlogging, Travel & Lifestyle" className="ml-[51px] mr-[55px] h-[227px]">
+          <Panel icon={ICON.camera} title="Creator Operations" sub="Vlogging, Travel & Lifestyle" className={`${under ? "" : "ml-[51px] mr-[55px]"} h-[227px]`}>
             {creator.length === 0 ? <Empty action={{ label: "Add a workspace", to: "/workspaces" }}>No creator workspace yet.</Empty> : (
               <div className="scroll min-h-0 flex-1 space-y-2 overflow-y-auto">
                 {creator.map((s) => <CreatorRow key={s.key} s={s} check={checkOf.get(s.key)} />)}

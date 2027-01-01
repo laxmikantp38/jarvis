@@ -11,14 +11,14 @@ import { Mouth } from "./Mouth";
  */
 
 /** Bumped whenever scripts/office_designs.py makes new cut-outs. */
-export const ART_VERSION = "10";
+export const ART_VERSION = "16";
 export const artUrl = (system: System, file: string) => `/assets/studio/offices/${system}/${file}.webp?v=${ART_VERSION}`;
 
 /** Which way each person's screen is, so a glance at work goes the right way (1 is to the right). */
 const LEFT_SCREEN: Record<System, string[]> = { windows: [], mac: ["owner", "assistant", "engineer"] };
 /** Where the hands are, in shares of the body's picture. */
 const HANDS: Record<System, Record<string, number[]>> = {
-  windows: { engineer: [0.36, 0.86, 0.46, 0.14], growth: [0.62, 0.84, 0.24, 0.16], manager: [0.4, 0.86, 0.38, 0.14], qa: [0.4, 0.86, 0.44, 0.14], producer: [0.5, 0.84, 0.46, 0.14] },
+  windows: {} /* behind their laptops */,
   mac: { owner: [0.5, 0.82, 0.35, 0.17], assistant: [0.3, 0.82, 0.4, 0.16], engineer: [0.5, 0.82, 0.45, 0.16], growth: [0.3, 0.8, 0.32, 0.2], manager: [0.3, 0.8, 0.36, 0.18], qa: [0.08, 0.7, 0.6, 0.28], producer: [0, 0.82, 0.2, 0.17] },
 };
 const RHYTHM: Record<string, number> = { owner: 0, assistant: 1, growth: 2, engineer: 3, qa: 4, manager: 5, producer: 6 };
@@ -40,17 +40,25 @@ const inside = (r: number[], b: number[]): CSSProperties => at([r[0] - b[0], r[1
 const about = (p: number[], b: number[]) => `${p[0] - b[0]}px ${p[1] - b[1]}px`;
 
 const SOFT = "radial-gradient(ellipse 50% 50% at 50% 50%, #000 62%, transparent 100%)";
-const EYELID = "linear-gradient(#a35f3d, #d98d62 45%, #d28459 80%, #8a5236)";
 
-/** A large face seen from the side: the lid is shaded and has its lashes. */
-export function Eyelids({ eyes, body, slant }: { eyes: number[][]; body: number[]; slant: number }) {
+/** A closed lid in somebody's own skin colour, darker at the crease and at the lashes. */
+const lidOf = (skin: number[]) => {
+  const c = `rgb(${skin.join(",")})`;
+  return `linear-gradient(color-mix(in srgb, ${c} 80%, #6b3018), ${c} 45%, ${c} 78%, color-mix(in srgb, ${c} 66%, #4a2014))`;
+};
+
+/** A large face: the lid is shaded and has its lashes. */
+export function Eyelids({ eyes, body, slant, shade, line = 1.8 }: { eyes: number[][]; body: number[]; slant: number; shade: string; line?: number }) {
   return eyes.map(([x, y, w, h = w / 2]) => (
     <span key={x} className="life-blink absolute" style={{ ...inside([x - w / 2, y - h / 2, w, h], body), rotate: `${slant}deg` }}>
-      <i className="absolute inset-0" style={{ background: EYELID, maskImage: SOFT, WebkitMaskImage: SOFT }} />
-      <i className="absolute" style={{ left: "4%", right: "4%", top: "38%", height: "48%", borderBottom: "1.8px solid rgba(24,12,10,0.9)", borderRadius: "0 0 50% 50%", filter: "blur(0.25px)" }} />
+      <i className="absolute inset-0" style={{ background: shade, maskImage: SOFT, WebkitMaskImage: SOFT }} />
+      <i className="absolute" style={{ left: "4%", right: "4%", top: "38%", height: "48%", borderBottom: `${line}px solid rgba(24,12,10,0.9)`, borderRadius: "0 0 50% 50%", filter: "blur(0.25px)" }} />
     </span>
   ));
 }
+
+/** How far the head is tipped, in degrees: the line through the eyes. */
+const slantOf = (eyes: number[][]) => (eyes.length < 2 ? 0 : (Math.atan2(eyes[1][1] - eyes[0][1], eyes[1][0] - eyes[0][0]) * 180) / Math.PI);
 
 function Lids({ f, winks }: { f: FigureSpec; winks: boolean }) {
   const [w, h] = f.lid;
@@ -82,7 +90,7 @@ function Calm({ system, memberKey, f, talking, life }: { system: System; memberK
         <div className="life-breathe absolute inset-0" style={{ transformOrigin: about(f.seat, f.body) }}>
           <img alt="" draggable={false} src={picture} className="absolute inset-0 h-full w-full" />
           {talking && <Mouth system={system} memberKey={memberKey} picture={picture} size={[f.body[2], f.body[3]]} from={f.body} />}
-          <Eyelids eyes={f.eyes.map((e) => [...e, ...f.lid])} body={f.body} slant={-24} />
+          <Eyelids eyes={f.eyes.map((e) => [...e, ...f.lid])} body={f.body} slant={slantOf(f.eyes)} shade={lidOf(f.skin)} />
         </div>
       </div>
     </div>
@@ -113,7 +121,7 @@ export function Figure({ system, memberKey, busy = false, talking = false, still
           <div className="life-look absolute" style={{ ...inside(f.head, f.body), transformOrigin: about(f.neck, f.head) }}>
             <img alt="" draggable={false} src={artUrl(system, `${memberKey}-head`)} className="absolute inset-0 h-full w-full" />
             {talking && !still && <Mouth system={system} memberKey={memberKey} picture={artUrl(system, `${memberKey}-head`)} size={[f.head[2], f.head[3]]} />}
-            <Lids f={f} winks={memberKey === LIVELY} />
+            {system === "windows" ? <Eyelids eyes={f.eyes.map((e) => [...e, ...f.lid])} body={f.head} slant={slantOf(f.eyes)} shade={lidOf(f.skin)} line={1.1} /> : <Lids f={f} winks={memberKey === LIVELY} />}
           </div>
           {busy && !still && <Hands system={system} memberKey={memberKey} f={f} />}
         </div>

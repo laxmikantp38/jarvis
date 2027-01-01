@@ -118,11 +118,7 @@
 .life[data-mood="talking"] .life-near { animation-duration: 5s; }
 [data-motion="off"] .life-near { animation: none; }
 :is([data-rest="on"], [data-paced="on"]) .life-near { animation-play-state: paused !important; }
-/* the two at the front desk: the new pose comes in fully before the old one goes */
-.office-pose { opacity: 0; visibility: hidden; transition: opacity .5s ease .4s, visibility 0s .9s; }
-.office-pose[data-on="true"] { opacity: 1; visibility: visible; transition: opacity .5s ease; }
-[data-motion="off"] .office-pose { transition: none; }
-.office-camera { transition: transform 1.4s cubic-bezier(.4,0,.2,1); transform-origin: 1420px 640px; }
+.office-camera { transition: transform 1.4s cubic-bezier(.4,0,.2,1); transform-origin: 1140px 700px; }
 .office-camera[data-near="true"] { transform: scale(1.1); }
 [data-motion="off"] .office-camera { transition: none; }
 

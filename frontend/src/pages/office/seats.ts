@@ -23,19 +23,14 @@ export interface FigureSpec {
   chest?: number;
 }
 export const PEOPLE = people as unknown as Record<System, Record<string, FigureSpec>>;
-/** The two at the Windows front desk (scripts/office_front.py): facing the room, him talking to her, her talking. */
-export type Pose = "front" | "listen" | "answer";
-interface Sitting { seat: [number, number]; body: Rect }
-/** `eyes`: each one's middle and width. */
-export interface PoseSpec { desk: Rect; eyes: [number, number, number][]; slant: number; assistant: Sitting; owner: Sitting }
-export const POSES = people.poses as unknown as Record<Pose, PoseSpec>;
-
 export const OWNER = "owner";
 
 export interface OfficeSpec {
   /** The part of the design the office shows is from `from` to `bottom`; the page's own header (this tall) and footer frame it. */
   from: number;
   bottom: number;
+  /** Where the picture ends: a window with room to spare shows on to here. */
+  end: number;
   header: number;
   /** The least of the width that must stay in view, so nobody is cut off in a narrow window. */
   seen: number;
@@ -47,20 +42,20 @@ export interface OfficeSpec {
 }
 
 const WINDOWS: OfficeSpec = {
-  from: 122, bottom: 1096, header: 84, seen: 2036, accent: "#22d3ee",
+  from: 88, bottom: 1004, end: 1076, header: 84, seen: 2036, accent: "#22c8ff",
   plate: {
-    producer: [68, 422, 132, 42], engineer: [233, 422, 132, 42], growth: [402, 422, 132, 42], qa: [543, 422, 128, 42], manager: [677, 422, 130, 42],
-    assistant: [956, 876, 222, 68], owner: [1568, 876, 234, 68],
+    engineer: [264, 750, 138, 44], qa: [478, 750, 128, 44], producer: [670, 750, 122, 44], manager: [1514, 750, 142, 44], growth: [1731, 750, 144, 44],
+    assistant: [816, 930, 188, 58], owner: [1330, 930, 188, 58],
   },
   cabin: {
-    producer: [47, 455, 140, 245], engineer: [232, 453, 140, 235], growth: [392, 465, 140, 215], qa: [545, 462, 130, 215], manager: [692, 458, 135, 205],
-    assistant: [1015, 475, 290, 385], owner: [1330, 462, 470, 405],
+    engineer: [208, 506, 242, 240], qa: [454, 500, 212, 246], producer: [672, 512, 138, 234], manager: [1448, 510, 226, 236], growth: [1676, 510, 226, 236],
+    assistant: [775, 552, 316, 366], owner: [1112, 534, 412, 382],
   },
-  sign: [1030, 160, 370, 92],
+  sign: [66, 146, 254, 64],
 };
 
 const MAC: OfficeSpec = {
-  from: 132, bottom: 942, header: 132, seen: 2036, accent: "#ff7a2f",
+  from: 132, bottom: 942, end: 942, header: 132, seen: 2036, accent: "#ff7a2f",
   plate: {
     owner: [28, 458, 271, 64], assistant: [536, 458, 280, 64], engineer: [1038, 458, 254, 64], growth: [1542, 458, 266, 64],
     manager: [28, 862, 275, 64], qa: [544, 862, 254, 64], producer: [1049, 862, 304, 64],
@@ -76,6 +71,9 @@ export const OFFICES: Record<System, OfficeSpec> = { windows: WINDOWS, mac: MAC 
 
 export const systemOf = (raw?: string): System => (raw === "mac" ? "mac" : "windows");
 export const at = ([x, y, w, h]: Rect | number[]) => ({ left: x, top: y, width: w, height: h });
+
+/** The same box, `by` larger on every side. */
+export const around = ([x, y, w, h]: Rect | number[], by: number): Rect => [x - by, y - by, w + 2 * by, h + 2 * by];
 
 export const DESIGN_W = 2048;
 

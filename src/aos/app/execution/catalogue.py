@@ -342,10 +342,12 @@ def _marketing(auto_publish: bool) -> tuple[ToolSpec, ...]:
             "public on Instagram/Facebook/YouTube; deleting later is not unpublishing",
             L1 if auto_publish else L2,
             "asset_id",
-            optional=("platforms", "workspace"),
+            optional=("platforms", "workspace", "scheduled_for"),
             **_MINE,
             guidance=(
                 "platforms: comma list of instagram, facebook, youtube; empty = all. "
+                "scheduled_for: the day and time to go out, like 2027-01-03T10:00:00+05:30; "
+                "left out, it is posted the moment he approves, so pass it for any later time. "
                 "A post only ever goes to the workspace this job belongs to."
             ),
         ),

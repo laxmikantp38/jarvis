@@ -12,6 +12,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
+from typing import Any
 
 from aos.app.execution.approval_context import running_approval
 from aos.app.marketing import package_tools, youtube_post
@@ -205,7 +206,7 @@ def _plan_save(studio: Studio, inputs: dict[str, str]) -> dict[str, str]:
         PlanItem(
             day=date.fromisoformat(str(i["day"])),
             format=str(i.get("format", "image")),
-            platforms=tuple(str(p) for p in i.get("platforms", ["instagram", "facebook"])),
+            platforms=_planned_for(i),
             product_url=str(i.get("product_url", "")),
             angle=str(i.get("angle", "")),
             owner=str(i.get("owner", "")),
@@ -215,6 +216,14 @@ def _plan_save(studio: Studio, inputs: dict[str, str]) -> dict[str, str]:
     ]
     plan = studio.save_plan(inputs["brand"], inputs["title"], inputs.get("strategy", ""), items)
     return {"plan_id": plan.id, "plan": plan.describe(), "landed": f"plan {plan.id} saved"}
+
+
+def _planned_for(item: dict[str, Any]) -> tuple[str, ...]:
+    """Where a planned post goes: a reel always goes to YouTube too (his rule); YouTube takes
+    no pictures, so the other formats keep the platforms they name."""
+    named = tuple(str(p).lower() for p in item.get("platforms") or ("instagram", "facebook"))
+    reel = str(item.get("format", "")).lower() in {"video", "reel"}
+    return (*named, "youtube") if reel and "youtube" not in named else named
 
 
 def _plans(studio: Studio, inputs: dict[str, str]) -> dict[str, str]:

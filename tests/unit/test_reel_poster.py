@@ -14,10 +14,21 @@ from typing import Any
 import pytest
 from PIL import Image, ImageDraw
 
-from aos.adapters.media import reel_check, reel_layer, reel_layout, reel_text
+from aos.adapters.media import photo_clean, reel_check, reel_layer, reel_layout, reel_text
+from aos.adapters.media.compositor import PostCompositor
 from aos.adapters.media.motion_edit import poster_lines
-from aos.adapters.media.motion_plan import HEIGHT, WIDTH, Shot, cover_view, lookbook
-from aos.adapters.media.motion_regions import Regions, heuristic
+from aos.adapters.media.motion_frames import frames, prepare
+from aos.adapters.media.motion_plan import (
+    HEIGHT,
+    WIDTH,
+    ZOOM,
+    Shot,
+    cover_view,
+    lookbook,
+    under,
+)
+from aos.adapters.media.motion_regions import Detail, Regions, heuristic
+from aos.app.execution.catalogue import build_registry
 from aos.app.marketing import tools
 from aos.ports.media import BrandKit, MotionBrief, PosterLine, VideoBrief
 
@@ -51,72 +62,83 @@ def _shot(regions: Regions, headline: str = "Party Pink", tagline: str = "Festiv
     return Shot(0, 1.5, view, view, caption=headline, tagline=tagline)
 
 
-def test_text_goes_in_the_free_area_and_not_over_the_face() -> None:
+def test_the_logo_is_always_top_centre_and_the_words_never_reach_the_photo() -> None:
+    long = "A Very Long Festive Headline For Winter"
+    for headline, tagline in (("", ""), ("Party Pink", "Festive & Chic"), (long, "and " * 9)):
+        layer, placed = reel_layer.build(_shot(_regions(), headline, tagline), KIT)
+        logo = layer.parts[1]
+        assert abs(logo.at[0] * 2 + logo.image.width - WIDTH) <= 1
+        assert logo.at[1] == reel_layout.LOGO_TOP
+        assert placed.header <= reel_layout.MAX_HEADER
+        assert all(p.at[1] + p.image.height + p.rise <= placed.header + 1 for p in layer.parts)
+        assert all(p.at[0] >= 0 and p.at[0] + p.image.width <= WIDTH for p in layer.parts)
+
+
+def test_the_photo_starts_under_the_header_with_the_head_in_it() -> None:
+    regions = replace(_regions((300, 780)), person=True)
+    view = cover_view(regions)
+    for top in (300, 620):
+        shot = under(Shot(0, 1.5, view, view), regions, top)
+        for box in (shot.start, shot.end):
+            k = WIDTH / (box[2] - box[0])
+            assert abs((box[3] - box[1]) * k - HEIGHT) < 1  # still a 9:16 view, not stretched
+            assert (regions.subject[1] - box[1]) * k >= top  # the head is below the header
+
+
+def test_the_header_is_there_from_the_first_frame_and_through_a_cut() -> None:
     regions, photo = _regions(), _photo((238, 228, 214))
-    shot = _shot(regions)
-    layer, placed = reel_layer.build(shot, photo, regions, KIT, person=True)
-    seen = reel_layout.look(shot, photo, regions, person=True)
-    assert placed.block is not None and placed.box is not None
-    assert reel_check.covers(placed.box, seen.zones.head) == 0.0
-    assert reel_check.covers(placed.box, seen.zones.body) < 0.2
-    assert placed.anchor == "left"  # the model is on the right, the free side is the left
-    assert placed.box[2] <= reel_layout.BUTTON_EDGE or placed.box[3] <= reel_layout.BUTTONS_FROM
-    assert placed.box[3] <= reel_layout.BOTTOM_LIMIT  # out of the bottom 20 %
-    assert layer.parts
+    layer, placed = reel_layer.build(_shot(regions), KIT)
+    shot = replace(under(_shot(regions), regions, placed.header), seconds=0.4, into=ZOOM)
+    drawn = list(frames([prepare(shot, photo, layer)]))
+    for frame in (drawn[0], drawn[-1]):
+        assert frame.getpixel((10, 10)) == reel_layout.CREAM
+        assert frame.getpixel((10, placed.header - 12)) == reel_layout.CREAM
 
 
-def test_the_logo_keeps_clear_of_the_head() -> None:
-    regions = _regions((300, 780))  # head at top-centre of the frame
-    seen = reel_layout.look(
-        _shot(regions), _photo((238, 228, 214), (300, 780)), regions, person=True
-    )
-    at, size, anchor = reel_layout._logo_spot(seen, (380, 136))
-    box = (float(at[0]), float(at[1]), float(at[0] + size[0]), float(at[1] + size[1]))
-    assert reel_check.covers(box, seen.zones.head) == 0.0
-    assert anchor in {"left", "right", "centre"}
-
-
-def test_ink_follows_the_light_behind_it() -> None:
-    light = reel_layout.place(_look((235, 228, 215)), "Party Pink", "Festive & Chic")
-    dark = reel_layout.place(_look((30, 14, 22)), "Party Pink", "Festive & Chic")
-    assert light.ink == reel_layout.DARK_DEFAULT and not light.scrim
-    assert dark.ink in {reel_layout.GOLD_DEFAULT, reel_layout.CREAM} and not dark.scrim
-    assert light.contrast >= reel_layout.MIN_CONTRAST
-    assert dark.contrast >= reel_layout.MIN_CONTRAST
-
-
-def test_a_scrim_is_added_only_when_contrast_would_be_poor() -> None:
-    middling = reel_layout.place(_look((125, 125, 125)), "Party Pink", "Festive & Chic")
-    assert middling.scrim
-    assert middling.contrast >= reel_layout.MIN_CONTRAST
-
-
-def test_words_are_dropped_rather_than_laid_over_the_face(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(reel_layout, "HEIGHTS", (None,))
-    regions = Regions(SIZE, (0.0, 0.0, 1080.0, 1920.0), (), found_by="vision")
-    placed = reel_layout.place(
-        reel_layout.look(_shot(regions), _photo((235, 228, 215), (0, 1080)), regions, person=True),
-        "Party Pink",
-        "Festive & Chic",
-    )
-    assert placed.block is None and placed.note.startswith("words dropped")
-
-
-def test_the_rendered_words_are_readable_and_clear_of_the_face() -> None:
-    regions, photo = _regions(), _photo((238, 228, 214))
-    shot = _shot(regions)
-    layer, placed = reel_layer.build(shot, photo, regions, KIT, person=True)
-    frame = photo.convert("RGBA")
-    layer.apply(frame, 40)  # every part has arrived by now
+def test_the_rendered_words_are_readable() -> None:
+    layer, placed = reel_layer.build(_shot(_regions()), KIT)
+    frame = _photo((30, 14, 22)).convert("RGBA")
+    layer.apply(frame, 40)
     assert placed.box is not None
-    assert reel_check.measured_contrast(frame, placed.box, placed.ink) >= 4.5
-    head = reel_layout.look(shot, photo, regions, person=True).zones.head
-    assert reel_check.covers(placed.box, head) == 0.0
+    assert reel_check.measured_contrast(frame, placed.box, reel_layer.palette(KIT)[0]) >= 4.5
+
+
+def _catalogue_page() -> Regions:
+    return Regions(
+        (1000, 1500), (100.0, 20.0, 560.0, 1480.0),
+        (Detail("print", (150.0, 500.0, 500.0, 900.0)),
+         Detail("sleeve", (640.0, 500.0, 900.0, 700.0), inset=True)),
+        ((600.0, 90.0, 950.0, 200.0),), "vision", person=True,
+    )  # fmt: skip
+
+
+def test_a_catalogue_page_is_cut_down_to_the_model() -> None:
+    page, photo = _catalogue_page(), Image.new("RGB", (1000, 1500))
+    cut, left = photo_clean.clean(photo, page)
+    assert not left.text and [d.kind for d in left.details] == ["print"]
+    assert cut.size == left.size and cut.width < cut.height
+    plain = replace(page, text=(), details=page.details[:1])
+    assert photo_clean.clean(photo, plain) == (photo, plain)  # nothing printed: left alone
+    assert photo_clean.usable([page, left]) == [1]
+    assert photo_clean.usable([page]) == [0]
+
+
+def test_a_still_post_uses_the_model_without_the_suppliers_print(tmp_path: Path) -> None:
+    Image.new("RGB", (1000, 1500), (90, 60, 40)).save(tmp_path / "page.png")
+    finder = SimpleNamespace(regions=lambda _still, _style: _catalogue_page())
+    maker = PostCompositor(finder)  # type: ignore[arg-type]
+    chosen = maker._model_shot((str(tmp_path / "page.png"),), tmp_path)
+    assert chosen is not None and chosen.name == "page-bare.png"
+
+
+def test_the_team_can_ask_for_a_post_at_a_later_time() -> None:
+    spec = build_registry().get("marketing.publish")
+    assert spec is not None and "scheduled_for" in spec.optional
 
 
 def test_the_words_arrive_in_turn() -> None:
-    regions, photo = _regions(), _photo((238, 228, 214))
-    layer, _ = reel_layer.build(_shot(regions), photo, regions, KIT, person=True)
+    photo = _photo((238, 228, 214))
+    layer, _ = reel_layer.build(_shot(_regions()), KIT)
     starts = sorted({p.start for p in layer.parts})
     assert starts[0] == 0 and starts[-1] > starts[1] > 0  # logo, then headline, rule, tagline
     first = photo.convert("RGBA")
@@ -209,11 +231,6 @@ def test_mid_frames_come_out_of_a_video_with_ffmpeg(tmp_path: Path) -> None:
     frames = reel_check.extract_mid_frames(video, times, tmp_path / "frames")
     assert [f.name for f in frames] == ["mid-1.png", "mid-2.png"]
     assert all(f.is_file() and Image.open(f).size == (216, 384) for f in frames)
-
-
-def _look(colour: tuple[int, int, int]) -> reel_layout.Look:
-    regions = _regions()
-    return reel_layout.look(_shot(regions), Image.new("RGB", SIZE, colour), regions, person=True)
 
 
 def test_the_canvas_is_the_reels_size() -> None:

@@ -59,8 +59,11 @@ def route(agent: Agent, level: Level, quick_steps: int) -> None:
 
 
 def with_plan(text: str, level: Level, *, child: bool = False) -> str:
-    """The request, with the plan paragraph for multi-step work a lead has not planned yet."""
-    if level is not Level.MULTI_STEP or child:
+    """The request, with the plan paragraph for multi-step work a lead has not planned yet.
+
+    A brief with numbered steps is a plan: asked for another, a small model wrote that and stopped.
+    """
+    if level is not Level.MULTI_STEP or child or ("\n1. " in text and "\n2. " in text):
         return text
     return f"{text}\n\n{PLAN_NOTE}"
 

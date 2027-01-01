@@ -13,13 +13,13 @@ import random
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from aos.adapters.media import reel_layer
+from aos.adapters.media import photo_clean, reel_layer
 from aos.adapters.media.canvas import open_image
 from aos.adapters.media.ffmpeg_editor import _end_frame, _workspace
 from aos.adapters.media.ffmpeg_tools import duration, run
 from aos.adapters.media.ffmpeg_video import pick_track
 from aos.adapters.media.motion_frames import Prepared, prepare
-from aos.adapters.media.motion_plan import FLASH, Shot, flatlay, lookbook, single
+from aos.adapters.media.motion_plan import FLASH, Shot, flatlay, lookbook, single, under
 from aos.adapters.media.render_worker import render
 from aos.adapters.media.motion_regions import FLATLAY, RegionFinder, Regions
 from aos.adapters.media.reel_layout import Placement
@@ -42,6 +42,10 @@ MAX_PHOTOS = 5
 MAX_BEATS = 3
 """Shots that carry words; the others show only the logo."""
 END_SECONDS = 1.9
+NO_MODEL = (
+    "poster-warning: no photo of this product shows a model; choose another product if the reel "
+    "needs one"
+)
 MUSIC_IN, MUSIC_OUT = 0.6, 1.4
 VOICE_MUSIC = 0.18
 """Under a voiceover, music at about a fifth of full volume stays out of its way."""
@@ -73,8 +77,11 @@ class MotionEdit:
         if not usable:
             msg = "there is no product photo to edit"
             raise MediaError(msg)
-        photos = [open_image(s) for s in usable]
-        regions = [self._regions.regions(s, brief.style) for s in usable]
+        cleaned = [
+            photo_clean.clean(open_image(s), self._regions.regions(s, brief.style)) for s in usable
+        ]
+        kept = photo_clean.usable([r for _, r in cleaned])
+        photos, regions = [cleaned[i][0] for i in kept], [cleaned[i][1] for i in kept]
         recipe = flatlay if brief.style == FLATLAY else lookbook
         lines = poster_lines(brief)
         shots = recipe(
@@ -85,15 +92,15 @@ class MotionEdit:
             if any(r.found_by == "vision" for r in regions)
             else ["crops placed by fixed proportions (no vision answer)"]
         )
+        if brief.style != FLATLAY and not any(r.person for r in regions):
+            notes.append(NO_MODEL)
         with _workspace(out) as work:
             ready = []
             for shot in shots:
-                layer, placed = reel_layer.build(
-                    shot, photos[shot.photo], regions[shot.photo], kit,
-                    person=brief.style != FLATLAY,
-                )  # fmt: skip
+                layer, placed = reel_layer.build(shot, kit)
                 notes += poster_notes(shot, placed, kit)
-                ready.append(prepare(shot, photos[shot.photo], layer))
+                below = under(shot, regions[shot.photo], placed.header)
+                ready.append(prepare(below, photos[shot.photo], layer))
             ready.append(_end_card(brief, kit, work))
             silent = work / "picture.mp4"
             render(ready, silent)

@@ -59,6 +59,8 @@ class Regions:
     details: tuple[Detail, ...]
     text: tuple[Box, ...] = ()
     found_by: str = "heuristic"
+    person: bool = False
+    """Someone wears it (seen by the vision model, never assumed)."""
 
 
 class RegionFinder:
@@ -123,7 +125,8 @@ def parse(answer: str, size: tuple[int, int]) -> Regions | None:
         return None
     if not isinstance(raw, dict):
         return None
-    subject = _box(raw.get("person"), size) or _box(raw.get("product"), size)
+    person = _box(raw.get("person"), size)
+    subject = person or _box(raw.get("product"), size)
     details_raw = raw.get("details")
     if subject is None or not isinstance(details_raw, list):
         return None
@@ -139,7 +142,7 @@ def parse(answer: str, size: tuple[int, int]) -> Regions | None:
     texts = raw.get("text")
     lines = texts if isinstance(texts, list) else []
     text = tuple(b for t in lines if (b := _box(t, size, smallest=0.005)))
-    return Regions(size, subject, tuple(details), text, found_by="vision")
+    return Regions(size, subject, tuple(details), text, "vision", person is not None)
 
 
 # --- geometry ------------------------------------------------------------------------------

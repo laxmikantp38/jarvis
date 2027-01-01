@@ -35,6 +35,11 @@ class GrowthSettings(BaseModel):
     monthly_ceiling: float = Field(default=1000.0, ge=0, le=1000.0)
     """Rupees per month; may be lowered here, never raised above Rs 1,000."""
 
+    watch_shop: bool = True
+    """Look at the shop every five minutes and tell the owner when it is down."""
+    watch_also: list[str] = []
+    """Other sites of the owner looked at the same way, by host name (`shop.example.com`)."""
+
     ideas_per_day: int = Field(default=3, ge=0, le=10)
     """The most growth ideas put to the owner in one day."""
     idea_memory_days: int = Field(default=30, ge=1, le=365)

@@ -326,3 +326,9 @@ def test_the_team_routes_an_evaluation_case_like_a_real_job() -> None:
     assert team.route_eval(agent, "plan and launch a campaign").endswith(PLAN_NOTE)
     assert isinstance(agent.talk, ModelLadder)
     team.shutdown()
+
+
+def test_a_brief_that_has_its_steps_is_not_asked_for_a_plan() -> None:
+    brief = "Learn this.\n1. Read the page.\n2. Save the lesson."
+    assert with_plan(brief, Level.MULTI_STEP) == brief
+    assert with_plan("Learn this.", Level.MULTI_STEP) != "Learn this."

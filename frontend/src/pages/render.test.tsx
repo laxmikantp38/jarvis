@@ -25,9 +25,12 @@ afterEach(() => { vi.unstubAllGlobals(); cleanup(); });
 
 import { cleanup } from "@testing-library/react";
 
-it("renders the Command Center and the sidebar name from the real payload", async () => {
-  render(<MemoryRouter><App /></MemoryRouter>);
-  await waitFor(() => expect(screen.getByText(/Good (morning|afternoon|evening)/i)).toBeTruthy());
+it("opens on the office with the Command Center's cards under it, and /office leads there", async () => {
+  render(<MemoryRouter initialEntries={["/office"]}><App /></MemoryRouter>);
+  await waitFor(() => expect(screen.getByTestId("hologram")).toBeTruthy());
+  expect(screen.getByText("Pending Approval")).toBeTruthy();
+  expect(screen.getAllByTestId("office")).toHaveLength(1);
+  expect(screen.queryByText(/Good (morning|afternoon|evening)/i)).toBeNull(); // the room greets already
   expect(screen.getAllByText(fixture.name.toUpperCase()).length).toBeGreaterThan(0);
 });
 

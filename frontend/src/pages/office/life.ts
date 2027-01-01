@@ -19,21 +19,20 @@ const line = (system: System, speed: number, ...pts: number[]) => ({ pts, colour
 
 export const LIFE: Record<System, LifeSpec> = {
   windows: {
-    globe: { left: 1093, top: 232, scale: 0.5, platform: false }, // the face on the wall is painted; only its place counts
+    globe: { left: 975, top: 160, scale: 0.5, platform: false }, // the commander on the wall is painted; only the face's place counts
     plants: [
-      { r: [0, 380, 112, 170], s: 9.4 }, { r: [0, 655, 92, 165], s: 7.4 }, { r: [494, 425, 68, 120], s: 8.1 }, { r: [562, 138, 256, 160], s: 10.2 },
-      { r: [1596, 122, 250, 175], s: 9.8 }, { r: [828, 500, 78, 66], s: 6.8 }, { r: [910, 538, 48, 36], s: 6.2 }, { r: [1902, 592, 146, 162], s: 8.6 },
-      { r: [858, 652, 92, 66], s: 7.2 }, { r: [1394, 546, 40, 30], s: 6.4 },
+      { r: [428, 488, 112, 100], s: 8.1 }, { r: [0, 516, 112, 190], s: 9.4 }, { r: [130, 642, 72, 70], s: 6.8 }, { r: [1354, 522, 92, 74], s: 7.2 }, { r: [1840, 528, 94, 76], s: 7.6 },
+      { r: [1974, 584, 74, 108], s: 8.9 }, { r: [500, 836, 118, 80], s: 6.4 }, { r: [1812, 822, 206, 110], s: 10.2 }, { r: [0, 304, 46, 100], s: 9.8 },
     ],
     cups: {},
-    screens: { producer: [196, 650], engineer: [345, 645], growth: [505, 635], qa: [660, 630], manager: [798, 622], assistant: [1236, 800], owner: [1560, 800] },
+    screens: { engineer: [335, 660], qa: [565, 660], producer: [752, 660], manager: [1565, 662], growth: [1785, 662], assistant: [1040, 780], owner: [1250, 780] },
     light: {
-      vw: 2048, vh: 1152, seed: 21, ceiling: [], glows: [[748, 818, 104, 104]], windows: [[4, 220, 104, 170], [320, 330, 170, 110], [410, 250, 80, 140]],
+      vw: 2048, vh: 1152, seed: 21, ceiling: [], glows: [[607, 864, 98, 98]], windows: [[334, 220, 62, 330], [1936, 520, 50, 110], [2016, 290, 32, 270]],
       paths: [
-        line("windows", 1, 115, 908, 480, 866, 862, 822), line("windows", -0.8, 80, 712, 480, 690, 948, 668), line("windows", 0.9, 590, 995, 1250, 998, 1920, 998),
-        line("windows", -1, 1003, 1150, 940, 1008, 700, 1006), line("windows", 1, 1592, 1150, 1650, 1008, 1920, 1006), line("windows", 0.7, 1850, 150, 1852, 520), line("windows", -0.8, 1866, 770, 1952, 804),
+        line("windows", 1, 44, 772, 250, 816, 810, 818), line("windows", -0.9, 1520, 818, 1860, 812, 2036, 768), line("windows", 0.8, 14, 1000, 330, 1032, 1024, 1040, 1720, 1032, 2034, 1000),
+        line("windows", 0.9, 205, 88, 356, 172), line("windows", -0.9, 1802, 88, 1642, 178), line("windows", 0.7, 330, 88, 480, 180), line("windows", -0.7, 1950, 88, 1764, 190),
       ],
-      floor: [0, 910, 560, 230], dust: { far: 0, near: 0 },
+      floor: [700, 985, 700, 56], dust: { far: 0, near: 0 },
     },
   },
   mac: {

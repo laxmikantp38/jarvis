@@ -45,8 +45,8 @@ LANCZOS, BILINEAR, BICUBIC = (
 TURN_MARGIN = 1.08
 """How much wider a turning frame is drawn, so its corners never show the edge."""
 CARD_RADIUS, CARD_DROP = 30, 22
-CARD_CENTRE = 0.45
-"""A card sits a little above the middle, leaving the lower third to the caption."""
+CARD_CENTRE = 0.47
+"""A card sits a little above the middle of the picture, clear of the platform's own caption."""
 CAPTION_FADE = 7
 # Each cut as frames before it (out) and after it (in): (zoom, sideways shift, blur, white).
 OUT = {
@@ -188,7 +188,7 @@ def _prepare_card(
     shot: Shot, photo: Image.Image, overlay: Image.Image | PosterLayer | None
 ) -> Prepared:
     region = shot.start
-    scale = min(MAX_UPSCALE, WIDTH * CARD_W / _w(region), HEIGHT * CARD_H / _h(region))
+    scale = min(MAX_UPSCALE, WIDTH * CARD_W / _w(region), (HEIGHT - shot.top) * CARD_H / _h(region))
     size = (max(1, round(_w(region) * scale)), max(1, round(_h(region) * scale)))
     card = _crisp(photo.resize(size, LANCZOS, box=region), scale).convert("RGBA")
     card.putalpha(round_mask(size, CARD_RADIUS))
@@ -219,7 +219,7 @@ def _draw_card(item: Prepared, e: float) -> Image.Image:
     if shot.turn:
         card = card.rotate(shot.turn * e, BICUBIC, expand=True)
         shadow = shadow.rotate(shot.turn * e, BICUBIC, expand=True)
-    cy = round(HEIGHT * CARD_CENTRE)
+    cy = shot.top + round((HEIGHT - shot.top) * CARD_CENTRE)
     frame.paste(shadow, ((WIDTH - shadow.width) // 2, cy - shadow.height // 2), shadow)
     frame.paste(card, ((WIDTH - card.width) // 2, cy - card.height // 2), card)
     return frame

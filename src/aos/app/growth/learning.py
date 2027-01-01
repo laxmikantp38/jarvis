@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from aos.app.growth import day_study
 from aos.app.growth.brevity import compact, one_line
 from aos.app.growth.study_fields import CHIEF, FIELDS, Field
 
@@ -43,6 +44,10 @@ PLAN_TITLE = "Marketing plan - "
 TRIES = 3
 """A study that failed (no internet, no model free) is done again, this often in all."""
 AGAIN_AFTER = timedelta(minutes=20)
+NIGHT = (
+    "\nIt is night and the owner sleeps: message nobody and do not use learning.discuss. What is "
+    "good goes into memory; a study by day brings it."
+)
 _WORDS = re.compile(r"[a-z0-9]{3,}")
 
 
@@ -179,18 +184,26 @@ class StudyTime:
     enabled: bool = True
     failed: Callable[[str], bool] = lambda job_id: False
     """Whether the job with this id failed."""
+    night: tuple[time, time] = (time(0, 30), time(6))
+    night_per_day: int = 0
+    """Studies while the owner sleeps, on top of the day's; they only fill the memory."""
+    talk: Callable[[], list[str]] = list
+    """The owner's own latest lines, for the daily study of their days."""
 
     def run_if_due(self, now: datetime) -> bool:
         local = now.astimezone(self.zone)
-        if not self.enabled or not self.window[0] <= local.time() < self.window[1]:
+        by_day = self.window[0] <= local.time() < self.window[1]
+        if not self.enabled or not (by_day or self.night[0] <= local.time() < self.night[1]):
             return False
+        count, most = ("studies", self.per_day) if by_day else ("nights", self.night_per_day)
         kept = self.notebook.read()
         day = local.date().isoformat()
-        done = kept.get("studies", 0) if kept.get("day") == day else 0
+        same_day = kept.get("day") == day
+        done = kept.get(count, 0) if same_day else 0
         last = kept.get("last", "")
         again = self._to_repeat(kept)
         gap = AGAIN_AFTER if again else self.gap
-        if (done >= self.per_day and not again) or (
+        if (done >= most and not (again and by_day)) or (
             last and now - datetime.fromisoformat(last) < gap
         ):
             return False
@@ -199,10 +212,23 @@ class StudyTime:
         free = self.free_since()
         if free is None or now - free < self.free_for:
             return False
-        if again:  # the same study once more; it was counted the first time
+        if again and by_day:  # the same study once more; it was counted the first time
             self.notebook.change(lambda state: state.update(last=now.isoformat()))
             self._give(again["who"], again["brief"], again["title"], again["tries"] + 1)
             return True
+
+        def counted(state: dict[str, Any]) -> None:
+            if not same_day:
+                state.update(studies=0, nights=0)
+            state.update({"day": day, count: done + 1, "last": now.isoformat()})
+
+        if by_day and CHIEF in self.members and kept.get("talked") != day:
+            lines = self.talk()
+            if len(lines) >= day_study.FEWEST:
+                self.notebook.change(counted)
+                self.notebook.change(lambda state: state.update(talked=day))
+                self._give(CHIEF, day_study.brief(lines), day_study.TITLE)
+                return True
         turn = int(kept.get("turn", 0))
         learners = [key for key in FIELDS if key in self.members]
         if not learners:
@@ -212,14 +238,15 @@ class StudyTime:
         subject, query = subjects[turn // len(learners) % len(subjects)]
 
         def mark(state: dict[str, Any]) -> None:  # first: a failure must not repeat all day
-            state.update(day=day, studies=done + 1, last=now.isoformat(), turn=turn + 1)
+            counted(state)
+            state["turn"] = turn + 1
             state["since_plan"] = state.get("since_plan", 0) + 1
 
         since = kept.get("since_plan", 0)
-        if who == CHIEF and since >= STUDIES_FIRST and self._plan_due(kept, now):
+        if by_day and who == CHIEF and since >= STUDIES_FIRST and self._plan_due(kept, now):
 
             def planned(state: dict[str, Any]) -> None:
-                state.update(day=day, studies=done + 1, last=now.isoformat())
+                counted(state)
                 state.update(planned=now.isoformat(), since_plan=0)
 
             self.notebook.change(planned)
@@ -227,6 +254,7 @@ class StudyTime:
             return True
         self.notebook.change(mark)
         brief = study_brief(FIELDS[who], subject, query, self.notebook.ideas(now))
+        brief += "" if by_day else NIGHT
         self._give(who, brief, f"{TITLE}{subject}")
         return True
 
@@ -265,6 +293,8 @@ class Discussion:
     paused: Callable[[], bool] = lambda: False
     per_day: int = 7
     name_of: Callable[[str], str] = str
+    awake: tuple[time, time] = (time(8), time(23))
+    """Ideas and plans are brought between these hours only."""
 
     def bring(self, title: str, idea: str, why: str, source: str, who: str = CHIEF) -> str:
         """Where it went: 'screen' or 'telegram'. Each member one a day."""
@@ -274,10 +304,11 @@ class Discussion:
         if missing := [name for name, text in said.items() if not text.strip()]:
             raise LearningError(f"an idea needs: {', '.join(missing)}")
         kept = self.notebook.read()
-        if source.strip() not in kept.get("links", []):
+        if source.strip() not in (day_study.SOURCE, *kept.get("links", [])):
             raise LearningError("source must be a link learning.market gave you, exactly")
         if self.paused():
             raise LearningError("everything is paused; keep the idea in memory for later")
+        self._refuse_at_night(now)
         wanted = set(_WORDS.findall(title.lower()))
         for old in self.notebook.ideas(now):
             if wanted and wanted == set(_WORDS.findall(old.lower())):
@@ -311,6 +342,7 @@ class Discussion:
                 raise LearningError(f"the plan needs: {name}")
         if self.paused():
             raise LearningError("everything is paused; bring the plan later")
+        self._refuse_at_night(self.now())
         today = self.now().astimezone(self.zone).date().isoformat()
         if self.notebook.read().get("plan_brought") == today:
             raise LearningError("a plan went to him today; change it in the conversation instead")
@@ -323,6 +355,10 @@ class Discussion:
         went = self._send(f"{head}\n\n{body}\n\nShall we start, or change something?")
         self.notebook.change(lambda state: state.update(plan=body, plan_brought=today))
         return went
+
+    def _refuse_at_night(self, now: datetime) -> None:
+        if not self.awake[0] <= now.astimezone(self.zone).time() < self.awake[1]:
+            raise LearningError("he sleeps now; keep it in memory, a study by day brings it")
 
     def _send(self, text: str, who: str = CHIEF) -> str:
         here = self.at_screen()

@@ -13,12 +13,13 @@ import { useChrome } from "./chrome";
 /** The mark and the company's name; a click goes home. */
 function Brand({ data, system, office, size }: { data: Overview; system: System; office: OfficeSpec; size: number }) {
   const company = data.company;
+  const mac = system === "mac";
   return (
     <Link to="/" aria-label={`${company?.name || data.name}: home`} className="flex shrink-0 items-center gap-[12px] rounded-xl px-1 text-white hover:bg-white/5">
       <Logo logo={company?.logo} system={system} height={size * 1.55} />
       <span>
-        <b className="block font-display font-semibold leading-none" style={{ fontSize: size, letterSpacing: "0.06em" }}>{lettered(company?.name || data.name)}</b>
-        <span className="mt-[6px] block whitespace-nowrap uppercase leading-none" style={{ fontSize: size * 0.46, letterSpacing: system === "mac" ? "0.2em" : "0.06em", color: office.accent }}>{company?.tagline}</span>
+        <b className="block font-display font-semibold leading-none" style={{ fontSize: size, letterSpacing: "0.06em" }}>{mac ? lettered(company?.name || data.name) : (company?.name || data.name).toUpperCase()}</b>
+        <span className="mt-[6px] block whitespace-nowrap uppercase leading-none" style={{ fontSize: size * 0.46, letterSpacing: mac ? "0.2em" : "0.06em", color: office.accent }}>{company?.tagline}</span>
       </span>
     </Link>
   );
@@ -44,7 +45,7 @@ export function AppHeader({ office, system, scale, height, page }: Props) {
   const again = useRestart(data?.name ?? "");
   const mac = system === "mac";
   const room = page / scale;
-  const icons = <PageIcons waiting={waiting} words={room >= (mac ? 1420 : 1900)} />;
+  const icons = <PageIcons office={mac} waiting={waiting} words={room >= (mac ? 1420 : 1900)} />;
   const online = data?.online ? data.team.filter((m) => office.plate[m.key]).length + 1 : 0;
   const title = <h1 className="font-display text-[25px] font-bold leading-none" style={{ color: office.accent }}>{data?.name.toUpperCase()}</h1>;
   const count = data && <p className="flex items-center gap-[8px] whitespace-nowrap text-[14px] leading-none text-white/85"><i className="h-[9px] w-[9px] rounded-full" style={{ background: data.online ? "#2ee56b" : "#ff5a3c" }} />{online} online</p>;

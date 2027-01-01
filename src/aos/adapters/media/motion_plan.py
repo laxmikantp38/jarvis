@@ -21,8 +21,12 @@ WIDTH, HEIGHT = 1080, 1920
 MAX_UPSCALE = 1.6
 MIN_VIEW = WIDTH / MAX_UPSCALE
 """The narrowest crop, in source pixels, that may fill the frame's width."""
-CARD_W, CARD_H = 0.84, 0.66
-"""The largest a close-up card may be, as a share of the frame."""
+CARD_W, CARD_H = 0.84, 0.78
+"""The largest a close-up card may be, as a share of the picture under the header."""
+HEAD_ROOM = 0.03
+"""Space left above a head, as a share of the picture's height."""
+WHOLE_LOOK = 0.95
+"""A view this wide beside the person is a look, not a close-up: it shows the head."""
 CUT, FLASH, WHIP, ZOOM = "cut", "flash", "whip", "zoom"
 PUSH, PULL, PAN, TURN = "push", "pull", "pan", "turn"
 DETAIL_ORDER = ("neckline", "embroidery", "print", "sleeve", "hem", "buttons", "texture")
@@ -47,6 +51,8 @@ class Shot:
     caption: str = ""
     """The poster headline shown on this shot (empty: no words)."""
     tagline: str = ""
+    top: int = 0
+    """The row the photo starts at: above it is the header with the logo and the words."""
 
 
 def lookbook(
@@ -80,11 +86,16 @@ def opening_photo(photos: list[Regions]) -> int:
     """The photo the reel opens on: a clean full look, never a catalogue collage or a size chart.
 
     The first frame is the whole photo, so a collage of insets (or one covered in printed words)
-    showed up as a grid on frame 1. Prefer a photo with no inset panels, then the least text; the
-    product page's own order breaks ties."""
+    showed up as a grid on frame 1. Prefer a photo with no inset panels, then one with a model in
+    it, then the least text; the product page's own order breaks ties."""
     return min(
         range(len(photos)),
-        key=lambda i: (any(d.inset for d in photos[i].details), _text_share(photos[i]), i),
+        key=lambda i: (
+            any(d.inset for d in photos[i].details),
+            not photos[i].person,
+            _text_share(photos[i]),
+            i,
+        ),
     )
 
 
@@ -233,6 +244,28 @@ def _frame_beat(shots: list[Shot], at: int, taken: set[int]) -> int | None:
 
 
 # --- views ---------------------------------------------------------------------------------
+
+
+def under(shot: Shot, regions: Regions, top: int) -> Shot:
+    """The same shot in the part of the frame below a header `top` pixels tall."""
+    if shot.card:
+        return replace(shot, top=top)
+    start, end = (_below(view, regions, top) for view in (shot.start, shot.end))
+    return replace(shot, start=start, end=end, top=top)
+
+
+def _below(view: Box, regions: Regions, top: int) -> Box:
+    """A view whose visible part (under the header) is as wide as before, never cutting off a head
+    the view had in it. The rest reaches up behind the header, where nothing is seen."""
+    wide_, high = view[2] - view[0], float(regions.size[1])
+    tall = wide_ * (HEIGHT - top) / WIDTH
+    y = _centre(view)[1] - tall / 2
+    x0, head, x1, _ = regions.subject
+    whole = regions.person and wide_ >= (x1 - x0) * WHOLE_LOOK
+    if whole or view[1] <= head:
+        y = min(y, head - tall * HEAD_ROOM)
+    y = 0.0 if tall >= high else min(max(y, 0.0), high - tall)
+    return (view[0], y + tall - wide_ * HEIGHT / WIDTH, view[2], y + tall)
 
 
 def frame_view(centre: tuple[float, float], width: float, size: tuple[int, int]) -> Box:

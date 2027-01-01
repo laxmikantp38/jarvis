@@ -9,6 +9,8 @@ import { PORTRAITS, artOf, cabinKeys, poseOf } from "../lib/office";
 import { Office } from "./Office";
 import { places } from "./office/MeetingRoom";
 import { OFFICES, fit } from "./office/seats";
+import { warped } from "./office/warp";
+import type { Corners } from "./office/warp";
 
 class Quiet {
   readyState = 1;
@@ -111,7 +113,7 @@ it("shows no growth cabin when he is not on the roster", async () => {
 it("opens on this computer's own design, with the company's name, live cards and a seat per person", async () => {
   shown();
   expect((await screen.findByTestId("office")).dataset.office).toBe("windows");
-  await waitFor(() => expect(screen.getByTestId("company-sign").textContent).toBe("ΛCMEWorks"));
+  await waitFor(() => expect(screen.getByTestId("company-sign").textContent).toBe("ACMECommand Center"));
   expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(fixture.name.toUpperCase());
   await waitFor(() => expect(screen.getByTestId("plate-manager").textContent).toContain("Post the saree reel"));
   await waitFor(() => expect(screen.getByTestId("plate-engineer").textContent).toContain("Build the wishlist"));
@@ -277,7 +279,7 @@ it("the assistant's globe is in the room with its name, and a click opens the me
   const globe = await screen.findByTestId("hologram");
   expect(globe.textContent).toContain(fixture.name.toUpperCase());
   expect(within(await screen.findByRole("group", { name: "Office controls" })).getByRole("button", { name: "Message the team" })).toBeTruthy();
-  expect(document.querySelector("[data-life=typing]")).toBeTruthy(); // the one with a running job types
+  await waitFor(() => expect(document.querySelector("[data-figure-of=engineer]")?.getAttribute("data-mood")).toBe("busy")); // the one with a running job
   expect(screen.getByTestId("plate-owner").textContent).not.toContain("Idle");
 });
 
@@ -291,26 +293,17 @@ it("the boards on the wall show the shop's real numbers, or say there are none",
   await waitFor(() => expect(board.textContent).toContain("₹1,280"));
   for (const said of ["Orders3", "Conversion0.18%", "Marketing₹0"]) expect(board.textContent).toContain(said);
   expect(screen.getByRole("region", { name: "Mission Hub" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Meeting room" })).toBeTruthy();
+  expect(within(screen.getByRole("navigation", { name: "On the wall" })).getByRole("link", { name: /^Tasks/ }).getAttribute("href")).toBe("/tasks");
 });
 
-it("has the two in front face the room, and turn to each other only while they talk", async () => {
-  const base = globalThis.fetch;
-  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => url.includes("/api/overview")
-    ? { ok: true, status: 200, json: async () => ({ ...fixture, team: [...fixture.team, mona] }) } : base(url, init)));
-  shown();
-  await screen.findByTestId("plate-assistant");
-  const desk = await screen.findByTestId("front-desk");
-  const pose = (change: Partial<typeof UNKNOWN>) => {
-    act(() => setVoiceLive({ ...UNKNOWN, ...change }));
-    return desk.getAttribute("data-pose");
-  };
-  expect(pose({})).toBe("front");
-  expect(pose({ state: "listening", phase: "listening", member: "Mona" })).toBe("listen");
-  expect(pose({ state: "speaking", phase: "responding", member: "Mona" })).toBe("answer");
-  expect(pose({ state: "listening", phase: "follow_up", member: "Mona" })).toBe("listen");
-  expect(pose({ state: "speaking", phase: "responding", member: "Kiara" })).toBe("front");
-  expect(pose({})).toBe("front");
+it("lays a flat board exactly on its four corners", () => {
+  const corners: Corners = [[74, 142], [314, 184], [314, 612], [74, 642]];
+  const m = warped(240, 478, corners).slice(9, -1).split(",").map(Number);
+  const placed = [[0, 0], [240, 0], [240, 478], [0, 478]].map(([x, y]) => {
+    const w = m[3] * x + m[7] * y + m[15];
+    return [(m[0] * x + m[4] * y + m[12]) / w, (m[1] * x + m[5] * y + m[13]) / w];
+  });
+  placed.forEach(([x, y], i) => { expect(x).toBeCloseTo(corners[i][0], 0); expect(y).toBeCloseTo(corners[i][1], 0); });
 });
 
 it("shows the owner speaking while they are heard", async () => {

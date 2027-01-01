@@ -7,10 +7,10 @@ the video editor (Zoya), the content manager (Meera), the growth lead (Kabir) an
 
 <!-- brief:start -->
 GHUMR POSTER STYLE (refs: assets/design-refs/festive-posters/STYLE.md, poster-2..11.png).
-Every reel beat: full-bleed portrait photo of the model in the product; the real GHUMR logo
-(never redrawn) centred at the top; a large italic serif HEADLINE in 2 lines; a thin divider with
-a small star; a small serif TAGLINE; text in the photo's empty area, never over the face or the
-garment, clear of the bottom 20% and the right edge. Maroon on light, gold/cream on dark.
+Every reel beat: the real GHUMR logo (never redrawn) centred in a cream header; under it a large
+italic serif HEADLINE, a thin divider with a small star and a small serif TAGLINE; the photo of
+the model in the product starts below the header, so no text is ever over the face or the
+garment. The reel tool places all of this itself. Maroon on cream.
 CATCHY = headline 1-3 words, tagline max 6 words; occasion-, colour- or mood-led ("Party Pink",
 "Christmas Red", "Sparkle Gold", "New Year Looks"); vivid, active, a feeling not a spec; a
 different headline and pattern on every reel of the day and week. No filler ("Beautiful dress",
@@ -21,6 +21,8 @@ no Diwali. Pass `headlines` to marketing.make_video as one "headline | tagline" 
 
 ## Layout
 
+- Reels (the owner's rule, 2026-12-31): logo and words live in a cream header, the photo fills the
+  frame below it. Nothing is laid on the photo. The points below are for still posters.
 - Canvas 9:16 portrait. The photo is full bleed: model, garment and a soft festive atmosphere
   (warm bokeh lights, pine branches, red baubles, gold gift boxes, lanterns, fireworks, a palace
   at golden hour). Props sit at the edges and never cover the garment.

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from aos.app.team.team import Team, TeamError
+from aos.app.team.team import Team, TeamError, current_job
 from aos.ports.execution import ToolResult
 
 
@@ -56,6 +56,12 @@ class Wait:
             timeout = float(inputs.get("timeout_seconds") or 600)
         except ValueError:
             timeout = 600.0
+        if own := self._own(ids):
+            error = (
+                f"job {own} is the work you are doing now (or the work it is part of): it cannot "
+                "finish while you wait for it. Do it with your own tools and answer"
+            )
+            return ToolResult(ok=False, error=error, stage="inputs")
         jobs = self.team.wait(ids, timeout)
         lines = [f"job {j.id} ({j.member}) {j.status.value}:\n{j.result or j.doing}" for j in jobs]
         files = [f for j in jobs for f in j.files]
@@ -63,6 +69,18 @@ class Wait:
         if files:
             outputs["files"] = "\n".join(files)
         return ToolResult(ok=True, outputs=outputs)
+
+    def _own(self, ids: list[str]) -> str:
+        """The first of these that is the running job, or one waiting on it; empty if none."""
+        seen: set[str] = set()
+        above = current_job()
+        while above and above not in seen:
+            if above in ids:
+                return above
+            seen.add(above)
+            job = self.team.job(above)
+            above = job.parent if job else ""
+        return ""
 
 
 @dataclass(frozen=True)

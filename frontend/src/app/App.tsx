@@ -8,12 +8,11 @@ import { AlarmBanner } from "../pages/alarms/Banner";
 import { Approvals } from "../pages/Approvals";
 import { Automations } from "../pages/Automations";
 import { Calendar } from "../pages/Calendar";
-import { CommandCenter } from "../pages/CommandCenter";
 import { Creator } from "../pages/Creator";
 import { Desktop } from "../pages/Desktop";
 import { Dev } from "../pages/Dev";
 import { Notifications } from "../pages/Notifications";
-import { Office } from "../pages/Office";
+import { Home, OfficePage } from "../pages/Home";
 import { Projects } from "../pages/Projects";
 import { Reports } from "../pages/Reports";
 import { Settings } from "../pages/Settings";
@@ -40,9 +39,9 @@ function NotFound() {
 function Routed() {
   return (
     <Routes>
-      <Route index element={<CommandCenter />} />
+      <Route index element={<Home />} />
       <Route path="approvals" element={<Approvals />} />
-      <Route path="office/*" element={<Office />} />
+      <Route path="office/*" element={<OfficePage />} />
       <Route path="ai/*" element={<AiControl />} />
       <Route path="projects/*" element={<Projects />} />
       <Route path="calendar/*" element={<Calendar />} />

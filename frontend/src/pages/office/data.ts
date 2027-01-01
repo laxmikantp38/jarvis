@@ -63,7 +63,7 @@ export function useOffice() {
     return cabinKeys(cards.map((c) => c.key)).flatMap((key) => {
       const card = cards.find((c) => c.key === key);
       if (!card) return [];
-      const full = team.data?.members.find((m) => m.key === key);
+      const full = team.data?.members?.find((m) => m.key === key);
       const current = full?.current ?? null;
       const state = full?.state ?? card.state;
       return [{

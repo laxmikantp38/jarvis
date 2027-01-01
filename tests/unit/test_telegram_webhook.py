@@ -9,11 +9,12 @@ from __future__ import annotations
 import asyncio
 import os
 from collections.abc import Iterator
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
-from telegram import Update
+from telegram import Message, Update
+from telegram.ext import Application
 
 from examples.telegram_webhook_example import (
     Settings,
@@ -36,15 +37,11 @@ def configured_environment(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 @pytest.fixture
 def fake_application() -> Application:
-    """A real Application and update queue with all network calls mocked."""
-    with patch("telegram.request.HTTPXRequest") as request_class:
-        request = AsyncMock()
-        request_class.return_value = request
-        application = build_bot(Settings(TOKEN, WEBHOOK_URL, SECRET))
-        application.bot._bot_user = None  # type: ignore[attr-defined]
-        # Avoid network during Application.initialize(); parsing updates needs only bot identity for some fields.
-        application.bot._me = None  # type: ignore[attr-defined]
-        return application
+    """An Application with a real update queue; its life cycle and its bot never reach the network."""
+    application = MagicMock(spec=Application)
+    application.update_queue = asyncio.Queue()
+    application.bot = MagicMock(defaults=None, set_webhook=AsyncMock(), delete_webhook=AsyncMock())
+    return application
 
 
 @pytest.fixture
@@ -52,14 +49,7 @@ def client(
     configured_environment: None,
     fake_application: Application,
 ) -> Iterator[TestClient]:
-    """Use the app's real lifecycle with only Telegram's two network calls mocked."""
-    fake_application.initialize = AsyncMock()  # type: ignore[method-assign]
-    fake_application.start = AsyncMock()  # type: ignore[method-assign]
-    fake_application.stop = AsyncMock()  # type: ignore[method-assign]
-    fake_application.shutdown = AsyncMock()  # type: ignore[method-assign]
-    fake_application.bot.set_webhook = AsyncMock(return_value=True)  # type: ignore[method-assign]
-    fake_application.bot.delete_webhook = AsyncMock(return_value=True)  # type: ignore[method-assign]
-
+    """Use the app's real lifecycle with the Telegram side mocked."""
     with patch("examples.telegram_webhook_example.build_bot", return_value=fake_application):
         with TestClient(app) as test_client:
             yield test_client
@@ -163,14 +153,14 @@ def test_echo_replies_only_to_the_sender() -> None:
     update = Update.de_json(message_payload(text="hello"), bot=application.bot)
     assert update is not None
     assert update.effective_message is not None
-    update.effective_message.reply_text = AsyncMock()  # type: ignore[method-assign]
     context = type("Context", (), {})()
 
     from examples.telegram_webhook_example import echo
 
-    asyncio.run(echo(update, context))
+    with patch.object(Message, "reply_text", AsyncMock()) as reply_text:
+        asyncio.run(echo(update, context))
 
-    update.effective_message.reply_text.assert_awaited_once_with("Echo: hello")
+    reply_text.assert_awaited_once_with("Echo: hello")
 
 
 @pytest.mark.parametrize(

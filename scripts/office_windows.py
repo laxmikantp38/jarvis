@@ -1,5 +1,5 @@
-"""The Windows office from the owner's design of 30 December 2026: one room, the team at a long desk,
-the owner and the personal assistant talking in front.
+"""The Windows office from the owner's design of 31 December 2026: the commander on the wall, the team at the
+long desk, the personal assistant and the owner side by side in front.
 
     python scripts/office_windows.py
 
@@ -17,78 +17,132 @@ import cv2
 import numpy as np
 import office_designs as base
 
-SX, SY = 2048 / 1670, 1152 / 941
+# The owner's file is 1672 x 941; everything below is measured on it, in enlarged parts.
+SX, SY = 2048 / 1672, 1152 / 941
+Points = list[list[int]]
 
 
-def team(*points: tuple[int, int]) -> list[list[int]]:
-    """Outlines drawn on the team's part of the picture, at twice its size."""
-    return [[round((20 + x / 2) * SX), round((350 + y / 2) * SY)] for x, y in points]
+def placed(x0: int, y0: int, by: float, points: tuple[tuple[int, int], ...]) -> Points:
+    return [[round((x0 + x / by) * SX), round((y0 + y / by) * SY)] for x, y in points]
 
 
-def front(*points: tuple[int, int]) -> list[list[int]]:
-    """The same for the two in front."""
-    return [[round((790 + x / 2) * SX), round((360 + y / 2) * SY)] for x, y in points]
+def left(*points: tuple[int, int]) -> Points:
+    return placed(160, 400, 3.5, points)
+
+
+def right(*points: tuple[int, int]) -> Points:
+    return placed(1160, 400, 4, points)
+
+
+def front(*points: tuple[int, int]) -> Points:
+    return placed(620, 420, 3, points)
+
+
+def whole(*points: tuple[int, int]) -> Points:
+    return placed(0, 0, 1, points)
 
 
 OUTLINES = {
-    "producer": team((68, 235), (108, 180), (112, 110), (135, 70), (175, 58), (215, 75), (240, 120), (250, 180), (262, 260), (290, 332), (272, 345), (262, 395), (258, 432), (190, 440), (45, 440), (40, 400), (38, 300), (50, 250)),
-    "engineer": team((390, 90), (388, 55), (430, 38), (465, 48), (472, 75), (505, 95), (522, 140), (522, 200), (515, 230), (545, 270), (572, 323), (538, 330), (522, 385), (520, 415), (440, 422), (425, 425), (438, 333), (342, 333), (335, 265), (360, 235), (412, 200), (398, 150)),
-    "growth": team((640, 140), (655, 90), (715, 63), (770, 85), (790, 150), (802, 230), (828, 295), (828, 312), (802, 318), (785, 372), (788, 405), (752, 405), (745, 360), (698, 356), (697, 322), (598, 322), (592, 250), (610, 210)),
-    "qa": team((905, 130), (925, 75), (965, 55), (1010, 70), (1030, 120), (1037, 200), (1057, 230), (1070, 302), (1040, 305), (1025, 360), (1028, 388), (985, 395), (938, 393), (952, 312), (852, 310), (848, 240), (890, 205)),
-    "manager": team((1140, 110), (1160, 70), (1205, 50), (1250, 75), (1262, 130), (1277, 200), (1300, 240), (1308, 290), (1272, 293), (1250, 345), (1253, 372), (1215, 380), (1175, 380), (1188, 300), (1090, 298), (1088, 225), (1112, 190)),
-    "assistant": front((55, 505), (75, 420), (130, 330), (190, 220), (225, 130), (270, 80), (340, 53), (430, 62), (480, 98), (502, 150), (500, 225), (488, 262), (522, 282), (530, 320), (518, 370), (540, 390), (553, 430), (576, 490), (470, 494), (490, 665), (467, 665), (467, 612), (355, 612), (350, 640), (340, 670), (165, 672), (155, 650), (78, 642)),
-    "owner": front((797, 100), (803, 60), (850, 30), (930, 26), (990, 48), (1032, 110), (1030, 190), (1015, 243), (1060, 262), (1200, 305), (1252, 380), (1312, 520), (1353, 630), (1348, 692), (1230, 706), (1130, 700), (1040, 706), (942, 703), (928, 612), (916, 505), (745, 497), (650, 495), (620, 440), (588, 365), (612, 358), (680, 395), (696, 348), (725, 348), (735, 335), (780, 322), (773, 280), (763, 240), (778, 150)),
+    "engineer": left((430, 62), (500, 85), (545, 140), (560, 230), (580, 330), (578, 395), (605, 410), (625, 470), (680, 580), (722, 680), (720, 725), (680, 742), (640, 745), (600, 726), (598, 540), (198, 533), (196, 726), (160, 745), (80, 745), (42, 720), (45, 680), (95, 570), (140, 470), (165, 405), (200, 360), (260, 260), (290, 180), (340, 100)),
+    "qa": left((1040, 48), (1095, 70), (1105, 95), (1155, 130), (1168, 200), (1180, 250), (1155, 290), (1130, 340), (1200, 380), (1240, 410), (1270, 500), (1300, 590), (1340, 680), (1335, 725), (1270, 735), (1250, 720), (1248, 530), (858, 528), (858, 728), (780, 735), (748, 710), (755, 660), (810, 560), (840, 420), (870, 390), (920, 365), (925, 280), (960, 240), (955, 170), (975, 130), (962, 90), (990, 55)),
+    "producer": left((1660, 85), (1730, 110), (1770, 170), (1790, 280), (1825, 380), (1830, 420), (1860, 500), (1862, 560), (1810, 640), (1792, 715), (1788, 532), (1400, 530), (1402, 722), (1370, 722), (1362, 690), (1375, 620), (1410, 500), (1425, 410), (1455, 395), (1500, 310), (1510, 200), (1560, 120), (1600, 90)),
+    "manager": right((370, 88), (450, 105), (510, 160), (545, 250), (570, 330), (625, 430), (600, 455), (650, 465), (680, 530), (720, 640), (780, 740), (797, 790), (790, 816), (700, 820), (695, 606), (230, 602), (228, 822), (110, 822), (92, 800), (100, 740), (140, 620), (170, 500), (185, 460), (210, 420), (235, 350), (240, 260), (270, 170), (320, 105)),
+    "growth": right((1085, 82), (1150, 90), (1210, 130), (1260, 220), (1285, 300), (1330, 370), (1360, 420), (1355, 445), (1410, 455), (1430, 500), (1460, 600), (1520, 700), (1557, 790), (1550, 822), (1480, 822), (1427, 820), (1425, 606), (945, 602), (943, 822), (850, 822), (832, 800), (840, 740), (890, 610), (925, 480), (960, 455), (955, 420), (1000, 300), (1000, 200), (1030, 110)),
+    "assistant": front((455, 100), (540, 125), (600, 180), (650, 250), (670, 330), (700, 400), (735, 460), (745, 500), (750, 540), (770, 590), (800, 650), (826, 716), (665, 720), (650, 735), (648, 945), (635, 965), (600, 980), (500, 975), (350, 976), (250, 978), (100, 962), (38, 940), (33, 900), (60, 800), (100, 700), (130, 620), (148, 540), (170, 490), (215, 400), (235, 330), (270, 250), (310, 170), (370, 115)),
+    "owner": front((1180, 52), (1260, 60), (1330, 100), (1360, 160), (1365, 235), (1388, 245), (1385, 310), (1370, 340), (1372, 400), (1420, 425), (1500, 450), (1640, 490), (1680, 560), (1740, 660), (1800, 760), (1865, 880), (1868, 940), (1800, 960), (1680, 975), (1560, 975), (1330, 980), (1318, 900), (1318, 740), (1300, 720), (862, 716), (880, 680), (920, 600), (950, 510), (1040, 480), (1170, 450), (1135, 410), (1120, 380), (1095, 310), (1095, 250), (1062, 170), (1080, 100)),
 }
-EYES = {"producer": [[133.7, 516], [155.8, 515.6]], "engineer": [[314.2, 519.2], [333.4, 518.4]], "growth": [[470, 514.8], [487, 514.6]], "qa": [[622, 509.6], [639.6, 509.4]], "manager": [[765.8, 504.6], [782.6, 505]]}
-NECKS = {"producer": [124, 562], "engineer": [308, 562], "growth": [460, 558], "qa": [611, 552], "manager": [756, 546]}
-SEATS = {"producer": [120, 690], "engineer": [310, 680], "growth": [465, 670], "qa": [612, 660], "manager": [758, 650]}
+EYES = {"engineer": left((430, 215), (497, 225)), "qa": left((1068, 232), (1130, 243)), "producer": left((1625, 228), (1698, 238)), "manager": right((342, 268), (430, 248)), "growth": right((1055, 268), (1140, 245))}
+NECKS = {"engineer": left((385, 375))[0], "qa": left((1040, 365))[0], "producer": left((1625, 372))[0], "manager": right((420, 420))[0], "growth": right((1165, 405))[0]}
+SEATS = {"engineer": left((390, 730))[0], "qa": left((1050, 730))[0], "producer": left((1610, 720))[0], "manager": right((450, 830))[0], "growth": right((1190, 830))[0]}
 # Above what the laptops hide: at the meeting table everybody is seen down to here.
-CHEST = {"producer": 630, "engineer": 628, "growth": 616, "qa": 612, "manager": 602, "assistant": 736, "owner": 738}
+CHEST = {"engineer": 672, "qa": 671, "producer": 671, "manager": 673, "growth": 673, "assistant": 783, "owner": 783}
+
+
+def calm(head: Points, neck: Points, seat: Points, eyes: Points | None = None) -> dict:
+    (x0, y0), (x1, y1) = head
+    return {"head": [x0, y0, x1 - x0, y1 - y0], "neck": neck[0], "seat": seat[0], "eyes": eyes or [], "lid": [31, 17] if eyes else [0, 0], "skin": [0, 0, 0], "calm": True}
+
+
 CALM = {
-    "assistant": {"head": [1130, 482, 145, 160], "neck": [1200, 640], "seat": [1160, 845], "eyes": [[1234.5, 562.5]], "lid": [25, 13], "skin": [0, 0, 0], "calm": True},
-    "owner": {"head": [1435, 455, 175, 190], "neck": [1540, 640], "seat": [1590, 870], "eyes": [], "lid": [0, 0], "skin": [0, 0, 0], "calm": True},
+    "assistant": calm(front((330, 100), (600, 470)), front((470, 480)), front((420, 970)), front((453, 317), (549, 291))),
+    "owner": calm(front((1060, 52), (1390, 490)), front((1270, 490)), front((1370, 970))),
 }
 
-# Lettering lifted off things (x0, y0, x1, y1), and boards whose whole face is cleared.
-LETTERS = [
-    (212, 650, 258, 684), (380, 645, 422, 680), (535, 638, 578, 673), (684, 630, 727, 664), (823, 623, 860, 656),
-    (336, 604, 354, 618), (484, 596, 512, 614), (650, 594, 666, 608), (787, 588, 808, 602),
-    (1106, 706, 1164, 750), (1564, 694, 1616, 732), (1196, 836, 1250, 882),
-    (690, 696, 806, 822),
+# Painted words and numbers: each plain surface is filled from its own colours.
+PLAIN = [
+    whole((60, 120), (254, 156), (254, 424), (238, 446), (228, 470), (210, 498), (206, 507), (60, 520)),  # the menu on the left wall, up to her hair
+    whole((345, 211), (585, 222), (585, 353), (345, 358)),  # Mission Hub
+    whole((1157, 214), (1396, 208), (1396, 405), (1157, 405)),  # Business Overview
+    whole((222, 560), (325, 560), (325, 600), (222, 600)), whole((410, 558), (512, 558), (512, 600), (410, 600)), whole((566, 558), (666, 558), (666, 600), (566, 600)),
+    whole((1222, 558), (1328, 558), (1328, 600), (1222, 600)), whole((1402, 558), (1512, 558), (1512, 600), (1402, 600)),
+    whole((1284, 526), (1317, 526), (1319, 547), (1284, 547)),  # a badge on green cloth
+    whole((649, 532), (675, 532), (677, 549), (649, 549)),  # and on red
+    whole((880, 680), (1020, 680), (1020, 766), (880, 766)),
+    whole((217, 613), (328, 613), (336, 648), (209, 648)), whole((391, 613), (493, 613), (501, 648), (383, 648)), whole((548, 613), (652, 613), (658, 648), (541, 648)),
+    whole((1237, 613), (1350, 613), (1358, 648), (1229, 648)), whole((1414, 613), (1530, 613), (1538, 648), (1406, 648)),
+    whole((666, 760), (820, 760), (828, 806), (656, 806)), whole((1086, 760), (1239, 760), (1248, 806), (1077, 806)),
 ]
-# Wood in upright slats: each column carried down across the sign.
-SLATS = (984, 150, 1446, 262)
-BOARDS = [(1050, 1008, 1540, 1124), (822, 278, 1040, 470), (1108, 406, 1322, 466), (1390, 274, 1628, 466), (1352, 796, 1456, 868), (962, 882, 1172, 942), (1578, 882, 1794, 942)]
+# Lettering on clothes, on the cube and across the commander's chest (x0, y0, x1, y1).
+LETTERS = [(300, 530, 326, 552), (478, 524, 506, 550), (1476, 530, 1502, 548), (718, 634, 766, 664), (1078, 616, 1122, 645), (124, 726, 182, 780), (778, 354, 1002, 418)]
+# Her blouse, closed up to under the pendant.
+BLOUSE = front((432, 636), (470, 652), (520, 660), (560, 652), (590, 632), (600, 700), (592, 790), (560, 850), (525, 886), (488, 850), (466, 770), (448, 700))
+
+
+def plain(img: np.ndarray, points: Points) -> np.ndarray:
+    """A flat surface without its writing: a smooth colour fitted to its own darker pixels."""
+    mask = base.poly(points)
+    ys, xs = np.nonzero(mask)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    part, inner = img[y0:y1, x0:x1].astype(np.float32), mask[y0:y1, x0:x1] > 0
+    gy, gx = np.mgrid[-1 : 1 : (y1 - y0) * 1j, -1 : 1 : (x1 - x0) * 1j]
+    terms = np.stack([np.ones_like(gx), gx, gy, gx * gy, gx * gx, gy * gy], axis=2)
+    light = part.max(axis=2)
+    dark = inner & (light <= np.percentile(light[inner], 42))
+    fill = terms @ np.linalg.lstsq(terms[dark], part[dark], rcond=None)[0]
+    fill += np.random.default_rng(3).normal(0, 1.2, fill.shape)
+    layer = img.copy()
+    layer[y0:y1, x0:x1] = np.clip(fill, 0, 255)
+    return base.over(img, layer, base.soft(cv2.erode(mask, np.ones((3, 3), np.uint8)), 2.5))
+
+
+def closed(img: np.ndarray) -> np.ndarray:
+    """Her blouse goes up to the collarbone: its own white, folded in the middle, in the jacket's shade."""
+    mask = base.poly(BLOUSE)
+    ys, xs = np.nonzero(mask)
+    x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+    gy, gx = np.mgrid[0 : base.H, 0 : base.W].astype(np.float32)
+    u, v = (gx - (x0 + x1) / 2) / ((x1 - x0) / 2), (gy - y0) / (y1 - y0)
+    shade = 0.97 - 0.2 * np.abs(u) ** 1.8 - 0.1 * v
+    for middle, deep in ((0.02 + 0.03 * v, 0.13), (-0.42 + 0.3 * v, 0.06), (0.46 - 0.3 * v, 0.06)):
+        shade -= deep * np.exp(-(((u - middle) / 0.055) ** 2)) * np.clip(v * 3, 0, 1)
+    white = np.clip(shade[..., None] * np.array([238, 232, 240], np.float32), 0, 255).astype(np.uint8)
+    edge = np.clip(1 - np.abs(cv2.distanceTransform(255 - mask, cv2.DIST_L2, 5) - 2) / 4, 0, 1) * (gy < y0 + 0.16 * (y1 - y0))
+    shadowed = (img * (1 - 0.28 * edge[..., None])).astype(np.uint8)
+    return base.over(shadowed, white, base.soft(mask, 1.3))
 
 
 def cleared(img: np.ndarray) -> np.ndarray:
     out = img.copy()
     mask = np.zeros((base.H, base.W), np.uint8)
-    for x0, y0, x1, y1 in LETTERS:
+    for box in LETTERS:
+        x0, y0, x1, y1 = (round(n * k) for n, k in zip(box, (SX, SY, SX, SY), strict=True))
         part = img[y0:y1, x0:x1].astype(int)
-        size = 61 if y1 - y0 > 80 else 31
-        behind = np.dstack([cv2.medianBlur(img[y0:y1, x0:x1, c].copy(), size) for c in range(3)]).astype(int)
-        mask[y0:y1, x0:x1] = np.where((part - behind).max(axis=2) > 12, 255, 0)
-    out = cv2.inpaint(out, cv2.dilate(mask, np.ones((5, 5), np.uint8)), 5, cv2.INPAINT_TELEA)
-    x0, y0, x1, y1 = SLATS
-    down = np.linspace(0, 1, y1 - y0)[:, None, None]
-    above, below = (np.median(out[y : y + 6, x0:x1], axis=0, keepdims=True) for y in (y0, y1 - 6))
-    wood = out.copy()
-    wood[y0:y1, x0:x1] = np.clip(above * (1 - down) + below * down + np.random.default_rng(5).normal(0, 1.5, (y1 - y0, x1 - x0, 3)), 0, 255)
-    inner = np.zeros((base.H, base.W), np.uint8)
-    inner[y0 + 6 : y1 - 4, x0 + 14 : x1 - 14] = 255
-    out = base.over(out, wood, base.soft(inner, 5))
-    for x0, y0, x1, y1 in BOARDS:
-        ramp = np.linspace(0, 1, x1 - x0)[None, :, None]
-        left, right = (np.median(out[y0:y1, x : x + 4], axis=1, keepdims=True) for x in (x0, x1 - 4))
-        fill = cv2.GaussianBlur((left * (1 - ramp) + right * ramp).astype(np.float32), (0, 0), 6)
-        fill += np.random.default_rng(3).normal(0, 1.2, fill.shape)
-        edge = np.zeros((base.H, base.W), np.uint8)
-        edge[y0 + 2 : y1 - 2, x0 + 2 : x1 - 2] = 255
-        layer = out.copy()
-        layer[y0:y1, x0:x1] = np.clip(fill, 0, 255)
-        out = base.over(out, layer, base.soft(edge, 7 if (x0, y0) == (1108, 406) else 1.5))
-    return out
+        behind = np.dstack([cv2.medianBlur(img[y0:y1, x0:x1, c].copy(), 41) for c in range(3)]).astype(int)
+        mask[y0:y1, x0:x1] = np.where((part - behind).max(axis=2) > (45 if x1 - x0 > 200 else 16), 255, 0)
+    out = cv2.inpaint(out, cv2.dilate(mask, np.ones((7, 7), np.uint8)), 6, cv2.INPAINT_TELEA)
+    for points in PLAIN:
+        out = plain(out, points)
+    return closed(out)
+
+
+def brow(img: np.ndarray, eyes: Points) -> list[int]:
+    """The skin between and above the eyes: what a closed lid looks like."""
+    (ax, ay), (bx, by) = eyes[0], eyes[1]
+    wide = bx - ax
+    x, y = round((ax + bx) / 2 + (by - ay) * 0.55), round((ay + by) / 2 - wide * 0.55)
+    r = max(2, round(wide * 0.12))
+    tone = np.median(img[y - r : y + r + 1, x - r : x + r + 1].reshape(-1, 3), axis=0) * (0.8, 0.88, 0.97)
+    return [int(c) for c in tone[::-1]]  # OpenCV keeps blue first
 
 
 def main() -> None:
@@ -105,9 +159,15 @@ def main() -> None:
     masks = {key: base.cut(img, outline) for key, outline in OUTLINES.items()}
     seats = base.ROOT / "src/pages/office/seats.json"
     figures = json.loads(seats.read_text(encoding="utf-8"))
+    figures.pop("poses", None)
     figures["windows"] = base.figures_of("windows", img, masks, people)
     for key, y in CHEST.items():
         figures["windows"][key]["chest"] = y
+        who = figures["windows"][key]
+        if key not in CALM:  # this picture has large eyes
+            who["lid"] = [round(who["lid"][0] * 1.4, 1), round(who["lid"][1] * 1.9, 1)]
+        if who["eyes"]:
+            who["skin"] = brow(img, who["eyes"])
     seats.write_text(json.dumps(figures) + "\n", encoding="utf-8")
 
 

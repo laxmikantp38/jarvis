@@ -18,12 +18,13 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from aos.app.growth import report as reports
-from aos.app.growth.brevity import compact
 from aos.app.growth.advisor import Assessment, assess
+from aos.app.growth.brevity import compact
 from aos.app.growth.collect import NO_TRAFFIC_GAP, collect
 from aos.app.growth.learning import StudyTime
 from aos.app.growth.merchant import NOT_CONNECTED as MERCHANT_NOT_CONNECTED
 from aos.app.growth.merchant import collect_merchant
+from aos.app.growth.shop_watch import ShopWatch
 from aos.app.growth.web import collect_web
 from aos.app.growth.web_report import NOT_CONNECTED
 from aos.domain.growth import budget as ledger
@@ -96,6 +97,7 @@ class GrowthService:
         self._max_messages = max_messages_per_day
         self._message_max = message_max
         self.learning: StudyTime | None = None
+        self.shops: list[ShopWatch] = []
         """Free time spent on other brands' marketing; set by the wiring."""
 
     # --- talking to the owner ----------------------------------------------------------------
@@ -133,7 +135,10 @@ class GrowthService:
             return []
         today = local.date().isoformat()
         due = ["daily"] if self._store.last_run("daily") != today else []
-        if WEEKDAYS[local.weekday()] == self._weekly_day and self._store.last_run("weekly") != today:
+        if (
+            WEEKDAYS[local.weekday()] == self._weekly_day
+            and self._store.last_run("weekly") != today
+        ):
             due.append("weekly")
         for kind in due:
             self._store.mark_run(kind, today)  # first: a failure must not repeat all day
@@ -278,7 +283,9 @@ class GrowthService:
                 m,
                 m.replace(".", " ").replace("_", " "),
                 known[m],
-                str(basis.get("contribution_basis", "actual")) if m.startswith("margin") else "actual",
+                str(basis.get("contribution_basis", "actual"))
+                if m.startswith("margin")
+                else "actual",
             )
             for m in metrics
         )

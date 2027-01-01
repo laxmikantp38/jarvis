@@ -185,10 +185,10 @@ def globe() -> None:
     Image.fromarray(np.dstack([part[..., ::-1], alpha]).astype(np.uint8), "RGBA").save(OUT / "globe.webp", quality=92, method=6)
 
 
-def mark(system: str, box: tuple[int, int, int, int]) -> None:
+def mark(system: str, art: str, box: tuple[int, int, int, int]) -> None:
     """The company's mark lifted off its board: bright on dark, so its light is its outline."""
     x0, y0, x1, y1 = box
-    part = read(HERE / f"art/office-{system}-design.webp")[y0:y1, x0:x1].astype(np.float32)
+    part = read(HERE / f"art/{art}.webp")[y0:y1, x0:x1].astype(np.float32)
     dark = np.median(np.concatenate([part[0], part[-1]]), axis=0)
     light = np.clip((np.abs(part - dark).max(axis=2) - 22) / 70, 0, 1)
     folder = ROOT / "public/assets/studio/company"
@@ -210,8 +210,8 @@ def portraits() -> None:
 
 
 def main() -> None:
-    mark("windows", (582, 210, 668, 306))
-    mark("mac", (396, 146, 494, 258))
+    mark("windows", "office-windows-new", (48, 5, 122, 81))
+    mark("mac", "office-mac-design", (396, 146, 494, 258))
     portraits()
     people = json.loads((HERE / "office_people.json").read_text(encoding="utf-8"))
     seats = ROOT / "src/pages/office/seats.json"

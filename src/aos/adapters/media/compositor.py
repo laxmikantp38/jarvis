@@ -16,6 +16,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from aos.adapters.media import photo_clean
 from aos.adapters.media.canvas import (
     RGB,
     SANS,
@@ -42,6 +43,7 @@ from aos.adapters.media.canvas import (
     width_of,
     wrap,
 )
+from aos.adapters.media.motion_regions import LOOKBOOK, RegionFinder
 from aos.adapters.media.poster import is_model_shot, poster
 from aos.ports.media import BrandKit, MediaError, PostDesign, Product, Rendered
 
@@ -89,6 +91,9 @@ class Copy:
 class PostCompositor:
     """Implements ImageMaker with Pillow alone; needs no key and no network but the photo."""
 
+    def __init__(self, finder: RegionFinder | None = None) -> None:
+        self._finder = finder
+
     @property
     def name(self) -> str:
         return NAME
@@ -100,20 +105,37 @@ class PostCompositor:
         cache = out.parent / ".cache"
         photo = fetch(product.images[0], cache)
         if design.style == "poster":
-            photo = _model_shot(product.images, cache) or photo
+            photo = self._model_shot(product.images, cache) or photo
         return compose_on(photo, design, kit, out)
 
-
-def _model_shot(images: tuple[str, ...], cache: Path) -> Path | None:
-    """The first of a product's photos that shows the garment worn, full height."""
-    for source in images[:POSTER_CANDIDATES]:
-        try:
-            path = fetch(source, cache)
-            if is_model_shot(open_image(path)):
+    def _model_shot(self, images: tuple[str, ...], cache: Path) -> Path | None:
+        """The first photo showing the garment worn, full height, with no supplier's print on it;
+        with print only when every such photo has some."""
+        printed: Path | None = None
+        for source in images[:POSTER_CANDIDATES]:
+            try:
+                path = fetch(source, cache)
+                if not is_model_shot(open_image(path)):
+                    continue
+                path, bare = self._bare(path)
+            except MediaError as failure:
+                log.debug("poster photo %s skipped: %s", source, failure)
+                continue
+            if bare:
                 return path
-        except MediaError as failure:
-            log.debug("poster photo %s skipped: %s", source, failure)
-    return None
+            printed = printed or path
+        return printed
+
+    def _bare(self, path: Path) -> tuple[Path, bool]:
+        """The photo without a catalogue page's print and panels, and whether none is left."""
+        if self._finder is None:
+            return path, True
+        photo, found = open_image(path), self._finder.regions(path, LOOKBOOK)
+        cut, left = photo_clean.clean(photo, found)
+        if cut is not photo:
+            path = path.with_name(f"{path.stem}-bare.png")
+            cut.save(path)
+        return path, not left.text and not any(d.inset for d in left.details)
 
 
 def compose_on(image_path: Path, design: PostDesign, kit: BrandKit, out: Path) -> Rendered:

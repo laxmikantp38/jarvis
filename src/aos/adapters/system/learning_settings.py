@@ -15,6 +15,8 @@ class LearningSettings(BaseModel):
     until_time: str = "21:00"
     per_day: int = Field(default=7, ge=0, le=14)
     """Studies in a day, seven being one each; each may bring at most one idea to the owner."""
+    night_per_day: int = Field(default=4, ge=0, le=6)
+    """Quiet studies between 00:30 and 06:00: they fill the memory and message nobody."""
     gap_minutes: int = Field(default=75, ge=30, le=720)
     free_minutes: int = Field(default=10, ge=1, le=240)
     """The team must have had nothing to do for this long."""

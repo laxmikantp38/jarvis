@@ -28,10 +28,11 @@ const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><Liv
 
 it.each(["/", "/tasks", "/office"])("has one header with every page as an icon and one footer with the controls on %s", async (path) => {
   open(path);
-  expect((await screen.findByRole("link", { name: /: home$/ })).textContent).toContain("ΛCME");
+  expect((await screen.findByRole("link", { name: /: home$/ })).textContent).toContain("ACME");
   expect(screen.getAllByTestId("topbar")).toHaveLength(1);
   const pages = within(screen.getByRole("navigation", { name: "Sections" }));
-  for (const name of ["Command Center", "Virtual Office", "Workspace Overview", "Task Manager", "Chiku Jobs", "Alarms & Scheduler", "Settings"]) expect(pages.getByRole("link", { name })).toBeTruthy();
+  for (const name of ["Command Center", "Workspace Overview", "Task Manager", "Chiku Jobs", "Alarms & Scheduler", "Settings"]) expect(pages.getByRole("link", { name })).toBeTruthy();
+  expect(pages.queryByRole("link", { name: "Virtual Office" })).toBeNull(); // on Windows the office is Home
   expect(screen.queryByRole("button", { name: "Open menu" })).toBeNull(); // no sidebar
   const bar = within(within(screen.getByTestId("footer")).getByRole("group", { name: "Office controls" }));
   for (const name of [/the voice$/, "Camera", "Desktop control", /the team$/, "More controls", "Shut down"]) expect(bar.getAllByRole("button", { name }).length).toBeGreaterThan(0);

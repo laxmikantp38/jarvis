@@ -14,13 +14,13 @@ const PAGES: [path: string, word: string][] = [
 const TILE: Record<string, string> = { ghumr: "#E8445A", bazaar: "#F58A1F", railzy: "#19B5C8", etu: "#8A5CF6" };
 const ALL_PAGES = [...SECTIONS, ...MODULE_NAV, WORKSPACE_OVERVIEW];
 
-/** All pages as icons, in the header of every page. `words` is off where the window is too narrow for them. */
-export function PageIcons({ waiting, words }: { waiting: number; words: boolean }) {
+/** All pages as icons, in the header of every page. `words` is off where the window is too narrow for them; `office` where the office is a page of its own. */
+export function PageIcons({ waiting, words, office }: { waiting: number; words: boolean; office: boolean }) {
   const { overview, workspaces } = useLive();
   const spaces = selectorOptions(workspaces, overview?.projects);
   return (
     <nav aria-label="Sections" className="page-icons flex min-w-0 items-center overflow-x-auto">
-      {PAGES.map(([path, word]) => {
+      {PAGES.filter(([path]) => office || path !== "office").map(([path, word]) => {
         const page = ALL_PAGES.find((s) => s.path === path)!;
         return (
           <span key={path} className="contents">

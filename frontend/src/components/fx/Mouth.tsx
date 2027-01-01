@@ -27,7 +27,7 @@ export interface MouthSpec {
 }
 const MOUTHS: Record<System, Record<string, MouthSpec>> = {
   // On the design itself: `from` is where the picture lies on it.
-  windows: { assistant: { lips: [[1241.5, 599.4], [1247.5, 600.6], [1253.5, 600.8], [1259, 599.8], [1264, 598]], chin: 622, drop: 5, cheek: 3, shift: 1, smiling: true } },
+  windows: { assistant: { lips: [[956, 678.4], [965, 679.6], [974, 679.6], [981, 677.6], [987, 671.6]], chin: 702, drop: 5, cheek: 3, shift: 1, smiling: true } },
   mac: { assistant: { lips: [[48.5, 87.2], [55, 88.5], [62, 88.7], [69, 87.6], [76, 85.4]], chin: 108, drop: 6.5 } },
 };
 const CHEEK = 9;

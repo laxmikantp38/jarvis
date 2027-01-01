@@ -9,8 +9,10 @@ from uuid import uuid4
 
 from aos.adapters.system.settings import Settings
 from aos.adapters.web.market_watch import market
+from aos.app.growth.day_study import owner_lines
 from aos.app.growth.learning import Discussion, Item, Notebook, StudyTime
 from aos.app.growth.learning_tools import BringPlan, DiscussIdea, LookAtMarket
+from aos.app.growth.reading import unread
 from aos.app.growth.study_fields import FIELDS, SHOP
 from aos.app.system.presence import presence
 from aos.app.team.team import Team, current_job
@@ -22,6 +24,7 @@ from aos.domain.team.members import CHIEF
 from aos.platforms import part
 from aos.ports.execution import Tool
 from aos.ports.notification import NotificationRequest, Notifier
+from aos.ports.web import WebError
 
 log = logging.getLogger(__name__)
 
@@ -104,7 +107,21 @@ def attach_learning(
     idea = DiscussIdea(discussion, working)
 
     def look(query: str, who: str) -> dict[str, list[Item]]:
-        return market(query, prefer=FIELDS[who].sources if who in FIELDS else ())
+        picked = unread(who, notebook.read().get("links", []))
+        try:
+            found = market(query, prefer=FIELDS[who].sources if who in FIELDS else ())
+        except WebError:
+            if not picked:
+                raise
+            found = {"articles": [], "headlines": [], "videos": []}
+        return {**found, "articles": [*picked, *found["articles"]]}
+
+    def talk() -> list[str]:
+        kept = team.wiring.conversation
+        if kept is None:
+            return []
+        keys = [m.key for m in team.members]
+        return owner_lines(kept.repo.page, keys, utc_now(), settings.zone)
 
     for tool in (LookAtMarket(look, notebook, working), idea, BringPlan(discussion)):
         tools[tool.name] = tool
@@ -123,4 +140,6 @@ def attach_learning(
         paused=paused,
         enabled=plan.enabled,
         failed=failed,
+        night_per_day=plan.night_per_day,
+        talk=talk,
     )

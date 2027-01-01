@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from datetime import datetime
+from functools import partial
 from typing import TYPE_CHECKING
 
 from aos.common.workhold import HOLD
@@ -60,6 +61,8 @@ def _pieces(
     growth = getattr(runtime, "growth", None)
     if growth is not None:  # Zara's morning and Monday reports; a cheap check
         pieces.append(("growth reports", lambda: growth.run_if_due(now)))
+    for shop in getattr(growth, "shops", ()):  # a small request every five minutes, paused or not
+        pieces.append((f"the watch on {shop.host}", partial(shop.run_if_due, now)))
     learning = getattr(growth, "learning", None)
     if learning is not None and not paused:  # free time: one short study, when nobody has work
         pieces.append(("learning", lambda: learning.run_if_due(now)))

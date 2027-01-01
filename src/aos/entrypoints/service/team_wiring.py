@@ -24,6 +24,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from aos.adapters.media.compositor import PostCompositor, compose_on
+from aos.adapters.media.motion_regions import RegionFinder
 from aos.adapters.model.claude import ClaudeProvider
 from aos.adapters.model.nvidia import NvidiaProvider
 from aos.adapters.model.vision import image_block
@@ -174,7 +175,7 @@ def brand_kit(brand: BrandSettings) -> BrandKit:
 
 def _makers(media: Media) -> Makers:
     return Makers(
-        compositor=PostCompositor(),
+        compositor=PostCompositor(RegionFinder(media.vision)),
         overlay=compose_on,
         editor=media.template,
         animator=media.cosmos,

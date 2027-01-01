@@ -400,6 +400,8 @@ window_height = 960
 # ga4_property_id = ""           # numeric, e.g. "123456789"
 # search_console_site = ""       # "sc-domain:ghumr.in" or "https://ghumr.in/"
 # merchant_account_id = ""       # numeric Merchant Center account id; empty = not connected
+# watch_shop = true              # looks every five minutes; one message when the shop is down
+# watch_also = []                # other sites of yours to watch the same way, e.g. ["blog.example.com"]
 
 # Free time: each member studies their own field in turn and brings you the best idea, unasked,
 # on this screen when you are at it, on Telegram when you are not.
@@ -410,3 +412,4 @@ window_height = 960
 # until_time = "21:00"
 # gap_minutes = 75
 # free_minutes = 10              # the team had nothing to do for this long
+# night_per_day = 4              # quiet studies 00:30-06:00: into memory only, no message

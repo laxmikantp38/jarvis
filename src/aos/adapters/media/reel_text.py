@@ -111,9 +111,11 @@ def split_headline(text: str) -> list[str]:
     return [" ".join(words[:best]), " ".join(words[best:])]
 
 
-def measure(headline: str, tagline: str, max_width: int, scale: float = 1.0) -> Block:
+def measure(
+    headline: str, tagline: str, max_width: int, scale: float = 1.0, *, one_line: bool = False
+) -> Block:
     """The block for these words, its headline as large as fits `max_width` (times `scale`)."""
-    lines = split_headline(headline.strip())
+    lines = [" ".join(headline.split())] if one_line else split_headline(headline.strip())
     size = round(HEADLINE_SIZES[0] * scale)
     smallest = round(HEADLINE_SIZES[1] * scale)
     while size > smallest and max(width_of(line, font(HEADLINE_FONTS, size)) for line in lines) > (

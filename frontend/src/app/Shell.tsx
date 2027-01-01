@@ -16,6 +16,7 @@ import { AppHeader } from "./AppHeader";
 import { ChromeContext } from "./chrome";
 import { frameOf, useWindow } from "./frame";
 import { sectionFor, subtitleFor } from "./sections";
+import { useDesignZoom } from "./zoom";
 
 function Icon({ d }: { d: string }) {
   return (
@@ -97,20 +98,6 @@ function PageBar({ home: onHome }: { home: boolean }) {
   );
 }
 
-const DESIGN_WIDTH = 1672;
-
-/** The scale that fits the design's width to a narrower window. It never scales up: wide windows get the real width at 1x. */
-function useDesignZoom(on: boolean): number {
-  const [zoom, setZoom] = useState(1);
-  useEffect(() => {
-    const read = () => setZoom(on && window.innerWidth >= 1100 ? Math.min(1, window.innerWidth / DESIGN_WIDTH) : 1);
-    read();
-    window.addEventListener("resize", read);
-    return () => window.removeEventListener("resize", read);
-  }, [on]);
-  return zoom;
-}
-
 /** Lets the page's motion rest. Its own component, so the voice's level never redraws the shell. */
 function RestKeeper() {
   useRest();
@@ -143,11 +130,12 @@ export function Shell({ children }: { children: ReactNode }) {
   // Command Center is laid out for the design's 1672px width: narrower windows scale it down.
   const { pathname, search } = useLocation();
   useEffect(() => { document.documentElement.scrollTop = 0; }, [pathname]); // a page opens at its top
-  const home = pathname === "/";
-  const office = pathname === "/office";
-  const zoom = useDesignZoom(home);
   const { width, height, page } = useWindow();
-  const system = systemOf((office && new URLSearchParams(search).get("office")) || overview?.system);
+  const system = systemOf((pathname === "/office" && new URLSearchParams(search).get("office")) || overview?.system);
+  /** A page that starts with the office's room has no bar of its own; the Windows Home is one. */
+  const office = pathname === "/office" || (pathname === "/" && system === "windows");
+  const home = pathname === "/" && !office;
+  const zoom = useDesignZoom(home);
   const look = OFFICES[system];
   const { head, foot, headPx, footPx } = frameOf(look, width, height);
   const chrome = useMemo(() => ({ chat, setChat, waiting: bell.total, unread, setUnread }), [chat, bell.total, unread]);
